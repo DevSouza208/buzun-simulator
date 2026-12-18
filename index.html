@@ -1,199 +1,43 @@
 <!doctype html>
 <html lang="pt-BR">
 <head>
-  <meta charset="UTF-8" />
-  <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
-  <meta name="theme-color" content="#101e2a" />
-  <meta name="description" content="Buzun Simulator: ruas e calçadas low poly do Grajaú em escala 1:1, traçado OpenStreetMap, relevo Mapzen/SRTM." />
-  <title>Buzun Simulator | McDonald's → Habib's</title>
-  <link rel="stylesheet" href="./src/styles.css" />
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <meta name="theme-color" content="#182624">
+  <title>Buzun Simulator — v0.0.1</title>
+  <link rel="stylesheet" href="./src/styles.css">
 </head>
 <body>
-  <canvas id="game" aria-label="Cenário 3D dirigível do Grajaú"></canvas>
-  <div class="vignette" aria-hidden="true"></div>
-
+  <canvas id="game" aria-label="Área 3D de direção livre"></canvas>
   <header class="topbar">
-    <div class="brand">
-      <span class="brand-icon" aria-hidden="true">B<span class="brand-dot">.</span></span>
-      <span class="brand-name"><strong>BUZUN</strong><small>SIMULATOR <span class="mono" id="brand-version">/ v0.1.0</span></small></span>
-    </div>
-    <div class="region">
-      <span class="region-kicker"><span class="live-dot"></span> MUNDO REAL • SÃO PAULO</span>
-      <span id="road-name" class="region-name">Terminal Grajaú</span>
-      <span id="route-progress" class="route-progress">McDonald’s → Habib’s · 1,16 km</span>
-    </div>
-    <div class="top-actions">
-      <span class="version" id="header-version">LOW POLY · v0.1.0</span>
-      <button id="next-facade" class="icon-button" title="Ir para o próximo ponto da rota" aria-label="Ir para o próximo ponto da rota">⌂</button>
-      <button id="reset-button" class="icon-button" title="Reposicionar veículo (R)" aria-label="Reposicionar veículo">↺</button>
-      <button id="admin-open" class="icon-button admin-top-button" title="Editor das ruas" aria-label="Abrir editor de ruas">⚙</button>
-      <button id="help-button" class="icon-button" title="Ajuda" aria-label="Abrir controles">?</button>
+    <div class="brand"><strong>BUZUN<span>.</span></strong><small>SIMULATOR / 0.0.1</small></div>
+    <div class="actions">
+      <button type="button" id="camera" title="Alternar câmera (C)" aria-label="Alternar câmera">Câmera</button>
+      <button type="button" id="reset" title="Reposicionar (R)">Reiniciar</button>
     </div>
   </header>
-
-  <div class="side-label" aria-hidden="true">SÃO PAULO · GRAJAÚ · PROTÓTIPO 001</div>
-  <div id="toast" class="toast" role="status" aria-live="polite"></div>
-
-  <div class="bottom-interface">
-    <aside class="map-card">
-      <div class="map-heading"><span><span class="pin">◆</span> GRAJAÚ</span><span class="map-compass">N ↑</span></div>
-      <canvas id="minimap" width="440" height="360" aria-label="Minimapa das ruas reais do Grajaú"></canvas>
-      <div class="map-footer"><span class="map-led"></span><span id="map-status">Mapa carregado</span><span class="map-scale">OSM</span></div>
-    </aside>
-
-    <div class="bottom-center">
-      <div id="terrain-label" class="terrain-label">EXPLORAÇÃO LIVRE</div>
-      <div class="keyboard-hint">
-        <span><kbd>W</kbd><kbd>A</kbd><kbd>S</kbd><kbd>D</kbd> <em>Dirigir</em></span>
-        <span class="hint-divide"></span>
-        <span><kbd>Mouse</kbd> <em>Câmera</em></span>
-        <span class="hint-divide"></span>
-        <span><kbd>C</kbd> <em>Visão</em></span>
-      </div>
+  <div class="status" id="status" role="status">Carregando a cena 3D...</div>
+  <section class="dashboard" aria-label="Velocímetro">
+    <div class="speed-top"><span>VELOCIDADE</span><span id="gear">N</span></div>
+    <div class="speed"><strong id="speed">00</strong><span>km/h</span></div>
+    <div class="track"><div id="speed-bar"></div></div>
+  </section>
+  <p class="keyboard"><kbd>W</kbd> <kbd>A</kbd> <kbd>S</kbd> <kbd>D</kbd> / setas · <kbd>Mouse</kbd> câmera · <kbd>C</kbd> visão · <kbd>R</kbd> reiniciar</p>
+  <nav class="touch" id="touch" aria-label="Controles de direção por toque">
+    <div class="steering">
+      <button data-drive="left" aria-label="Virar à esquerda" aria-pressed="false">←</button>
+      <button data-drive="right" aria-label="Virar à direita" aria-pressed="false">→</button>
     </div>
-
-    <div class="drive-card">
-      <div class="drive-top"><span>VELOCIDADE</span><span id="gear" class="gear">D</span></div>
-      <div class="speed-line"><span id="speed">00</span><small>KM/H</small></div>
-      <div class="speed-track"><div id="speed-bar"></div></div>
-      <div class="drive-bottom"><span>CARRO DE PASSEIO</span><span id="distance">0.00 km</span></div>
-    </div>
-  </div>
-
-  <nav id="mobile-controls" class="mobile-controls" aria-label="Controles no celular">
-    <div class="mobile-control-group steering-controls" aria-label="Direção">
-      <button type="button" class="touch-control touch-steer" data-drive="left" aria-label="Virar à esquerda" aria-pressed="false">←</button>
-      <button type="button" class="touch-control touch-steer" data-drive="right" aria-label="Virar à direita" aria-pressed="false">→</button>
-    </div>
-    <div class="mobile-control-group pedal-controls" aria-label="Pedais">
-      <button type="button" class="touch-control touch-pedal touch-brake" data-drive="brake" aria-label="Frear e dar ré" aria-pressed="false"><span class="pedal-icon">▰</span><span>FREIO</span></button>
-      <button type="button" class="touch-control touch-pedal touch-accelerate" data-drive="accelerate" aria-label="Acelerar" aria-pressed="false"><span class="pedal-icon">▰</span><span>ACELERAR</span></button>
+    <div class="pedals">
+      <button data-drive="brake" aria-label="Frear e dar ré" aria-pressed="false">Freio / ré</button>
+      <button data-drive="accelerate" aria-label="Acelerar" aria-pressed="false">Acelerar</button>
     </div>
   </nav>
-  <div id="landing" class="overlay">
-    <section class="welcome">
-      <div class="welcome-badge"><span class="live-dot"></span> PRIMEIRA VERSÃO JOGÁVEL · <span id="landing-version">v0.1.0</span></div>
-      <div class="welcome-logo">BUZUN<span>.</span></div>
-      <h1>O mundo real.<br/><i>Uma nova estrada.</i></h1>
-      <p>Explore ruas conectadas do <b>Grajaú e da Cocaia em escala 1:1</b>. A malha usa dados do <b>OpenStreetMap</b> e gera asfalto, calçadas, meio-fios e relevo em estilo low poly. Os prédios ficam ocultos nesta fase; algumas larguras são estimadas.</p>
-      <div class="welcome-facts"><span><b>01</b> CARRO</span><span><b>GRAJAÚ</b> E COCAIA</span><span><b>1:1</b> ESCALA NOMINAL</span></div>
-      <div class="spawn-pick">
-        <label for="facade-choice">COMEÇAR EM:</label>
-        <select id="facade-choice" aria-label="Escolher fachada de início">
-          <option value="mcdonalds">01 — McDonald’s</option>
-          <option value="habibs">02 — Habib’s</option>
-          
-        </select>
-      </div>
-      <div id="load-status" class="load-status">Preparando a cidade...</div>
-      <button id="start-button" disabled>CARREGANDO MAPA…</button>
-      <small>1 unidade = 1 metro • via OSM com largura estimada onde não há medição • relevo público.</small>
-      <a href="https://www.openstreetmap.org/copyright" target="_blank" rel="noreferrer">Dados © colaboradores do OpenStreetMap</a>
-    </section>
-    <div class="welcome-corner">DEV BUILD / GRAJAÚ 001</div>
-  </div>
-
-  <div id="help-overlay" class="overlay hidden" role="dialog" aria-modal="true" aria-label="Controles do Buzun">
-    <section class="help-modal">
-      <button id="close-help" class="close-help" aria-label="Fechar ajuda">×</button>
-      <div class="welcome-badge">GUIA DO MOTORISTA</div>
-      <h2>Como dirigir</h2>
-      <div class="help-grid">
-        <span><kbd>W</kbd> / <kbd>↑</kbd></span><span>Acelerar</span>
-        <span><kbd>S</kbd> / <kbd>↓</kbd></span><span>Frear / engatar ré</span>
-        <span><kbd>A</kbd> <kbd>D</kbd></span><span>Virar à esquerda / direita</span>
-        <span>Arraste o <b>mouse</b></span><span>Girar a câmera</span>
-        <span><kbd>C</kbd></span><span>Alternar câmera</span>
-        <span><kbd>R</kbd></span><span>Voltar ao ponto de partida</span>
-        <span><b>Gamepad</b></span><span>Analógico esquerdo + gatilhos</span>
-        <span><b>Celular</b></span><span>Segure as setas e pedais ao mesmo tempo</span>
-      </div>
-      <p>Modo Grajaú ampliado: vias conectadas por nós OSM, calçadas e meio-fios low poly. Importação via Overpass quando acessível, com recortes OSM de reserva. Larguras sem medição são estimadas, e altitudes Mapzen/SRTM não são levantamento topográfico.</p>
-      <button id="resume-button">VOLTAR A DIRIGIR</button>
-    </section>
-  </div>
-
-  <!-- Offline authoring only. Credentials are visible to any viewer of this
-       public static site and are NOT server-side authentication. -->
-  <div id="admin-login" class="overlay hidden" role="dialog" aria-modal="true" aria-label="Entrar no editor do Buzun">
-    <form id="admin-login-form" class="admin-login-panel">
-      <div class="welcome-badge">BUZUN CREATE / ACESSO LOCAL</div>
-      <h2>Modelador 3D<span>.</span></h2>
-      <p>Edite asfalto, calçadas, meios-fios e esquinas diretamente na cidade renderizada. O mapa OSM original fica intacto.</p>
-      <label for="admin-username">USUÁRIO</label>
-      <input id="admin-username" name="username" autocomplete="username" required placeholder="Usuário" />
-      <label for="admin-password">SENHA</label>
-      <input id="admin-password" name="password" type="password" autocomplete="off" required placeholder="Senha" />
-      <p id="admin-error" class="admin-error" aria-live="polite"></p>
-      <div class="admin-login-actions">
-        <button id="admin-login-close" type="button">Voltar</button>
-        <button id="admin-login-submit" type="submit">ENTRAR NO EDITOR ↗</button>
-      </div>
-      <small>Acesso demonstrativo: a senha está no código público. Suas alterações ficam somente neste navegador e não modificam a API OSM ou o GitHub.</small>
-    </form>
-  </div>
-
-  <section id="admin-editor" class="admin-editor hidden" aria-label="Editor local das ruas do Grajaú">
-    <div class="admin-header">
-      <div class="admin-title"><div class="admin-icon">B.</div><div><strong>BUZUN CREATE</strong><span>MODELAGEM 3D DAS VIAS · GRAJAÚ 1:1</span></div></div>
-      <div class="admin-header-actions">
-        <span id="admin-edits-count">0 larguras · 0 vértices editados</span>
-        <button id="admin-apply" class="admin-apply">APLICAR NO JOGO ↗</button>
-        <button id="admin-logout" title="Encerrar sessão de demonstração">Sair</button>
-        <button id="admin-close" title="Fechar editor" aria-label="Fechar editor">✕</button>
-      </div>
-    </div>
-    <div class="admin-workspace">
-      <div class="admin-map-area">
-        <div class="admin-toolbar" role="toolbar" aria-label="Ferramentas de edição">
-          <button data-admin-tool="select" class="active" title="Selecionar malha viária">◉ Selecionar pista</button>
-          <button data-admin-tool="pan" title="Mover câmera aérea">✥ Mover câmera</button>
-          <button data-admin-tool="asphalt" title="Arrastar a borda do asfalto">↔ Puxar asfalto</button>
-          <button data-admin-tool="sidewalk" title="Arrastar a calçada">↔ Puxar calçada</button>
-          <span class="admin-tools-separator"></span>
-          <button id="admin-zoom-in" aria-label="Aproximar">＋</button>
-          <button id="admin-zoom-out" aria-label="Afastar">－</button>
-          <button id="admin-center">⌖ Meu carro</button>
-          <button id="admin-fit">▣ Ver região</button>
-        </div>
-        <div id="admin-map-stage" aria-label="Vista ortográfica da geometria 3D real do Grajaú"></div>
-        <div class="admin-map-bottom">
-          <span><i class="admin-dot"></i> Cena 3D real · OSM como referência · modelagem Buzun</span>
-          <span id="admin-map-status" role="status">Clique numa rua para começar</span>
-        </div>
-      </div>
-      <aside class="admin-sidebar">
-        <div class="admin-section-heading">MODELAGEM DA VIA <span>01 / GERADOR 3D</span></div>
-        <h2 id="admin-road-name">Selecione uma rua</h2>
-        <p id="admin-road-meta">Clique no asfalto da cena 3D para selecionar.</p>
-        <div class="admin-selection-status" id="admin-width-origin">Nenhuma via selecionada</div>
-        <div class="admin-fields">
-          <label for="admin-width">Largura do asfalto <small>metros</small></label>
-          <input id="admin-width" type="number" min="2" max="45" step="0.1" disabled />
-          <label for="admin-walk">Calçada por lado <small>metros</small></label>
-          <input id="admin-walk" type="number" min="0.6" max="5" step="0.1" disabled />
-          <label for="admin-curb">Altura do meio-fio <small>metros</small></label>
-          <input id="admin-curb" type="number" min="0" max="0.4" step="0.01" disabled />
-          <label for="admin-corner">Recuo do meio-fio nas esquinas <small>metros</small></label>
-          <input id="admin-corner" type="number" min="0" max="4" step="0.1" disabled />
-          <button id="admin-width-save" disabled>✓ SALVAR MODELAGEM</button>
-          <button id="admin-road-reset" disabled>↶ Reverter esta rua</button>
-        </div>
-        <div class="admin-section-heading">ARQUIVO E HISTÓRICO <span>02 / LOCAL</span></div>
-        <div class="admin-file-actions">
-          <button id="admin-undo">↶ Desfazer</button>
-          <button id="admin-export">⇩ Exportar JSON</button>
-          <label for="admin-import" class="admin-import-label">⇧ Importar JSON</label>
-          <input id="admin-import" type="file" accept=".json,application/json" />
-          <button id="admin-clear">Limpar correções</button>
-        </div>
-        <p class="admin-sidebar-note">Você está vendo as <b>malhas reais em Three.js</b>. Clique na pista, altere medidas ou use Puxar asfalto / Puxar calçada. O destaque colorido é uma prévia; <b>Aplicar no jogo</b> regenera asfalto, meio-fios, calçadas e terreno com suas medidas.</p>
-        <p class="admin-sidebar-note admin-safety">Ajustes locais de <b>modelagem</b>, não de coordenadas geográficas. A senha é demonstrativa e pública. Exporte o JSON para guardar e compartilhar as correções.</p>
-      </aside>
-    </div>
-  </section>
-
-  <footer class="credits">© OpenStreetMap contributors · ODbL · <a href="https://registry.opendata.aws/terrain-tiles/" target="_blank" rel="noreferrer">Mapzen Terrain Tiles</a> <span>BUZUN SIMULATOR — <b id="footer-version">v0.1.0</b></span></footer>
-  <script type="module" src="./src/main.js"></script>
+  <script type="module">
+    import('./src/main.js').catch(error => {
+      document.getElementById('status').textContent = 'Não foi possível iniciar a cena 3D. Verifique a conexão e o suporte a WebGL, depois recarregue a página.';
+      console.error(error);
+    });
+  </script>
 </body>
 </html>
