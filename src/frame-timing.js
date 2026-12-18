@@ -37,11 +37,14 @@ export function createFrameMeter(windowSeconds = 1) {
 export function chaseFraming(aspect, speed, maxSpeed = 26) {
   const portrait=Math.max(0,Math.min(1,(1-aspect)/.5));
   const velocity=Math.max(0,Math.min(1,Math.abs(speed)/maxSpeed));
+  // A aproximação em baixa velocidade se desfaz gradualmente.
+  // Na velocidade máxima reencontra o enquadramento anterior.
+  const zoom=velocity*velocity*(3-2*velocity);
   return {
-    fov: 60+portrait*7+velocity*4,
-    distance: 7.3+portrait*3.3,
-    height: 3.5+portrait*1.5,
-    lookAhead: 3.5-portrait*1.2,
+    fov:60+portrait*7+zoom*4,
+    distance:5.5+portrait*2.8+zoom*(1.8+portrait*.5),
+    height:2.8+portrait*1.2+zoom*(.7+portrait*.3),
+    lookAhead:2.5-portrait*.7+zoom*(1-portrait*.5),
   };
 }
 

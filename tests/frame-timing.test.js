@@ -119,3 +119,25 @@ test('transição não apresenta salto nem desaceleração do deslocamento ao ga
     previous=actual;
   }
 });
+
+test('câmera externa começa próxima e recupera gradualmente o enquadramento antigo em velocidade',()=>{
+  for(const aspect of [.5,.7,1,16/9]){
+    const portrait=Math.max(0,Math.min(1,(1-aspect)/.5));
+    const stopped=chaseFraming(aspect,0);
+    assert.ok(stopped.distance<7.3+portrait*3.3-1.5);
+    const fast=chaseFraming(aspect,26);
+    approx(fast.distance,7.3+portrait*3.3);
+    approx(fast.height,3.5+portrait*1.5);
+    approx(fast.lookAhead,3.5-portrait*1.2);
+    approx(fast.fov,64+portrait*7);
+    let previous=stopped;
+    for(let i=1;i<=260;i++){
+      const framing=chaseFraming(aspect,i/10);
+      assert.ok(framing.distance>previous.distance);
+      assert.ok(framing.height>previous.height);
+      assert.ok(framing.distance-previous.distance<.025);
+      previous=framing;
+    }
+    assert.deepEqual(chaseFraming(aspect,-10),chaseFraming(aspect,10));
+  }
+});

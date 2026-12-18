@@ -1,16 +1,16 @@
 import * as THREE from 'https://cdn.jsdelivr.net/npm/three@0.180.0/build/three.module.js';
-import { createCar } from './car.js?v=0.0.13';
-import { createInput } from './input.js?v=0.0.13';
-import { createTerrain } from './terrain.js?v=0.0.13';
-import { createRoads } from './roads.js?v=0.0.13';
-import { SPAWN, elevation, terrainHeight, drivingHeight } from './world.js?v=0.0.13';
-import { sampleVehicleGround } from './vehicle-ground.js?v=0.0.13';
-import { CHUNK_SIZE } from './chunks.js?v=0.0.13';
-import { bindSettings, getRenderDistance, getControls } from './settings.js?v=0.0.13';
-import { createVehicleState, stepVehicle, MAX_FORWARD_SPEED, FIXED_STEP, worldKphToGameKph, selectGear, GEARS } from './driving.js?v=0.0.13';
-import { getBindings,bindingLabel } from './bindings.js?v=0.0.13';
-import { bindGearSelector } from './gear-controls.js?v=0.0.13';
-import { createFixedClock, createFrameMeter, chaseFraming, createTravelMeter } from './frame-timing.js?v=0.0.13';
+import { createCar } from './car.js?v=0.0.14';
+import { createInput } from './input.js?v=0.0.14';
+import { createTerrain } from './terrain.js?v=0.0.14';
+import { createRoads } from './roads.js?v=0.0.14';
+import { SPAWN, elevation, terrainHeight, drivingHeight } from './world.js?v=0.0.14';
+import { sampleVehicleGround } from './vehicle-ground.js?v=0.0.14';
+import { CHUNK_SIZE } from './chunks.js?v=0.0.14';
+import { bindSettings, getRenderDistance, getControls } from './settings.js?v=0.0.14';
+import { createVehicleState, stepVehicle, MAX_FORWARD_SPEED, FIXED_STEP, worldKphToGameKph, selectGear, GEARS } from './driving.js?v=0.0.14';
+import { getBindings,bindingLabel } from './bindings.js?v=0.0.14';
+import { bindGearSelector } from './gear-controls.js?v=0.0.14';
+import { createFixedClock, createFrameMeter, chaseFraming, createTravelMeter } from './frame-timing.js?v=0.0.14';
 
 const $ = id => document.getElementById(id);
 const canvas = $('game');
