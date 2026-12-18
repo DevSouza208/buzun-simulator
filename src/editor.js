@@ -1,6 +1,7 @@
 import * as THREE from 'https://cdn.jsdelivr.net/npm/three@0.180.0/build/three.module.js';
-import {CITY_MODELS} from './city-models.js?v=0.0.29';
-import {dimensions,keyOf,props,storageKey} from './map-edits.js?v=0.0.29';
+import {partsOf,projection} from './paving.js?v=0.0.30';
+import {CITY_MODELS} from './city-models.js?v=0.0.30';
+import {dimensions,keyOf,props,storageKey} from './map-edits.js?v=0.0.30';
 
 export function bindEditor({canvas,scene,edits,player,heightAt,pause,resume,refresh,focus,canOpen}){
   const button=document.getElementById('edit-map'),panel=document.createElement('aside');
@@ -9,14 +10,15 @@ export function bindEditor({canvas,scene,edits,player,heightAt,pause,resume,refr
   const names=['Casa térrea A','Casa térrea H','Sobrado K','Casa com garagem','Comércio A','Comércio C','Comércio E','Torre A','Torre E','Galpão G','Galpão H','Galpão P'];
   panel.innerHTML=`
     <div class="ed-row"><strong>Editar cidade</strong><button id="leave">Voltar ao jogo</button></div>
-    <select aria-label="Ferramenta" id="tool"><option value="pick">Selecionar e mover</option><option value="walk">Calçada</option>
+    <select aria-label="Ferramenta" id="tool"><option value="pick">Selecionar e mover</option><option value="path">Desenhar calçada</option><option value="walk" hidden>Calçada antiga</option>
     <optgroup label="Construções">${names.map((name,i)=>'<option value="house:'+i+'">'+name+'</option>').join('')}</optgroup>
     <optgroup label="Árvores e objetos">${['Árvore pequena','Árvore grande','Pinheiro','Pinheiro curvo','Banco'].map((name,i)=>'<option value="prop:'+i+'">'+name+'</option>').join('')}</optgroup></select>
     <div class="ed-row"><button id="minus" aria-label="Afastar">−</button><button id="plus" aria-label="Aproximar">+</button><button id="center">Ir ao carro</button></div>
     <div id="work" hidden>
-      <label>Giro <output id="angle"></output><input id="turn" type="range" min="-180" max="180" step="5"></label>
+      <label id="rotation">Giro <output id="angle"></output><input id="turn" type="range" min="-180" max="180" step="5"></label>
       <div id="paving"><label>Largura <output id="widthValue"></output><input id="width" type="range" min="1" max="6" step=".5" value="2"></label>
-      <label>Comprimento <output id="depthValue"></output><input id="depth" type="range" min="1" max="30" step=".5" value="6"></label></div>
+      <label id="lengthControl">Comprimento <output id="depthValue"></output><input id="depth" type="range" min="1" max="30" step=".5" value="6"></label></div>
+      <div id="stroke" hidden><div class="ed-row"><button id="backPoint">Voltar ponto</button><button id="pan">Mover mapa</button></div><small id="metres"></small></div>
       <label id="level">Altura <output id="riseValue"></output><input id="rise" type="range" min="-3" max="3" step=".1" value="0"></label>
       <div class="ed-row"><button id="apply">Aplicar</button><button id="remove">Excluir</button><button id="cancel">Cancelar</button></div>
     </div>
@@ -33,6 +35,49 @@ export function bindEditor({canvas,scene,edits,player,heightAt,pause,resume,refr
   for(const part of [arrow.line,arrow.cone]){
     part.material.depthTest=false;part.material.transparent=true;part.renderOrder=1001;
   }
+  const preview=new THREE.Mesh(new THREE.BufferGeometry(),new THREE.MeshBasicMaterial({
+    side:THREE.DoubleSide,transparent:true,opacity:.72,depthTest:false,depthWrite:false
+  }));
+  preview.renderOrder=1002;preview.visible=false;scene.add(preview);
+  let pan=false;
+  function setPan(value){
+    pan=value;$('pan').textContent=pan?'Continuar desenho':'Mover mapa';
+    canvas.style.cursor=pan?'grab':'';
+  }
+  function strokePreview(o,hover){
+    const points=hover?[...o.points,hover]:o.points;
+    const coords=[];
+    for(const part of partsOf({...o,points})){
+      const poly=part.polygon;
+      for(let i=2;i<poly.length;i++)for(const p of [poly[0],poly[i-1],poly[i]]){
+        coords.push(p.x,projection(part,p.x,p.z).height+.07,p.z);
+      }
+    }
+    preview.geometry.dispose();preview.geometry=new THREE.BufferGeometry();
+    preview.geometry.setAttribute('position',new THREE.Float32BufferAttribute(coords,3));
+    preview.visible=coords.length>0;
+    const error=points.length>=2?edits.check({...o,points},player()):'';
+    preview.material.color.set(error?0xff614b:0xb7f46b);
+    const length=points.reduce((s,p,i)=>i?s+Math.hypot(p.x-points[i-1].x,p.z-points[i-1].z):0,0);
+    $('metres').textContent=length.toFixed(1)+' m · '+o.points.length+' pontos';
+    $('backPoint').disabled=!o.points.length;
+    if(!hover)$('apply').disabled=o.points.length<2||!!error;
+    hint(error||'Arraste para desenhar ou clique ponto a ponto. Aplicar termina a calçada.');
+  }
+  function ground(e){
+    mouse.set(e.clientX/innerWidth*2-1,1-e.clientY/innerHeight*2);ray.setFromCamera(mouse,camera);
+    const hit=ray.intersectObject(scene.getObjectByName('terrain-chunks'),true)[0];
+    if(!hit)return null;
+    const x=Math.round(hit.point.x*10)/10,z=Math.round(hit.point.z*10)/10;
+    return {x,z,y:heightAt(x,z)};
+  }
+  function addPoint(e,min){
+    const p=ground(e);if(!p)return;
+    const last=draft.points.at(-1);
+    if(last&&Math.hypot(last.x-p.x,last.z-p.z)<min)return;
+    if(!last){draft.x=p.x;draft.z=p.z;}
+    draft.points.push(p);draw();
+  }
   const undo=[];
   let x,z,span=50,drag=null,draft=null,source=null,base=0;
   const hint=t=>$('hint').textContent=t;
@@ -45,12 +90,17 @@ export function bindEditor({canvas,scene,edits,player,heightAt,pause,resume,refr
   }
   function center(){x=player().x;z=player().z;view();}
   function reset(){
-    source=draft=null;marker.visible=false;tool.value='pick';$('work').hidden=true;
+    setPan(false);preview.visible=false;source=draft=null;marker.visible=false;tool.value='pick';$('work').hidden=true;
     $('undo').disabled=!undo.length;hint('Toque em um objeto para editar. Arraste o mapa para navegar.');
   }
   function draw(){
     if(!draft)return;
     const o=draft;
+    if(o.type==='path'){
+      o.width=Number($('width').value);o.y=Number($('rise').value);
+      $('widthValue').value=o.width+' m';$('riseValue').value=o.y+' m';
+      strokePreview(o);return;
+    }
     o.yaw=Number($('turn').value)*Math.PI/180;
     o.y=base+Number($('rise').value);
     if(o.type==='walk'){o.width=Number($('width').value);o.depth=Number($('depth').value);}
@@ -64,26 +114,37 @@ export function bindEditor({canvas,scene,edits,player,heightAt,pause,resume,refr
     hint(error||(o.type==='house'?'Toque para posicionar. A seta indica a frente.':'Toque no terreno para posicionar e confirme em Aplicar.'));
   }
   function prepare(o,original=null){
+    setPan(false);marker.visible=preview.visible=false;
     source=original;draft=o;base=o.y;
+    const path=o.type==='path';
+    $('rotation').hidden=path;$('lengthControl').hidden=path;$('stroke').hidden=!path;
+    if(path)o.points=o.points.slice();
     $('turn').value=Math.atan2(Math.sin(o.yaw),Math.cos(o.yaw))*180/Math.PI;
-    $('rise').value=0;$('work').hidden=false;$('remove').hidden=!original;
-    $('level').hidden=o.type==='prop';$('paving').hidden=o.type!=='walk';
+    $('rise').value=path?o.y:0;$('work').hidden=false;$('remove').hidden=!original;
+    $('level').hidden=o.type==='prop';$('paving').hidden=!path&&o.type!=='walk';if(path)$('width').value=o.width;
     if(o.type==='walk'){$('width').value=o.width;$('depth').value=o.depth;}
     draw();
   }
   function select(item){
     const id=keyOf(item),saved=edits.state.items.find(o=>o.id===id);
     const type=item.roadId?'house':'prop';
-    const modelIndex=type==='house'?item.modelIndex:props.findIndex(m=>m.id===item.model.id);
+    const modelIndex=type==='house'?item.modelIndex:props.findIndex(m=>m.id===item.model?.id);
     const o=saved?{...saved}:{id,type,modelIndex,x:item.x,z:item.z,y:item.pad??item.y,yaw:item.yaw};
-    tool.value=o.type==='walk'?'walk':o.type+':'+o.modelIndex;
+    tool.value=['walk','path'].includes(o.type)?o.type:o.type+':'+o.modelIndex;
     prepare(o,{...o});
   }
   function save(next,affected){
     try{localStorage.setItem(storageKey,JSON.stringify(next));$('saved').textContent='Salvo neste navegador';}
     catch{$('saved').textContent='Sem armazenamento. Exporte antes de sair.';}
     edits.apply(next);
-    for(const o of affected)refresh(o.x,o.z);
+    const dirty=new Set();
+    for(const o of affected){
+      if(o.type!=='path'){refresh(o.x,o.z);continue;}
+      for(const part of partsOf(o)){
+        const p=part.polygon[0],key=Math.floor(p.x/16)+','+Math.floor(p.z/16);
+        if(!dirty.has(key)){refresh(p.x,p.z);dirty.add(key);}
+      }
+    }
     reset();
   }
   function commit(remove){
@@ -98,8 +159,11 @@ export function bindEditor({canvas,scene,edits,player,heightAt,pause,resume,refr
   tool.onchange=()=>{
     if(tool.value==='pick')return reset();
     const [type,i]=tool.value.split(':');
+    if(type==='path')return prepare({id:'user:'+crypto.randomUUID(),type,x,z,y:0,yaw:0,width:Number($('width').value),points:[]});
     prepare({id:'user:'+crypto.randomUUID(),type,modelIndex:Number(i??0),x,z,y:heightAt(x,z),yaw:0,width:2,depth:6});
   };
+  $('pan').onclick=()=>setPan(!pan);
+  $('backPoint').onclick=()=>{draft.points.pop();draw();};
   panel.oninput=e=>{if(e.target.type==='range')draw();};
   $('apply').onclick=()=>commit(false);$('remove').onclick=()=>commit(true);$('cancel').onclick=reset;
   $('undo').onclick=()=>{const prev=undo.pop();if(prev)save(prev.state,prev.affected);};
@@ -121,23 +185,40 @@ export function bindEditor({canvas,scene,edits,player,heightAt,pause,resume,refr
   canvas.addEventListener('wheel',e=>{if(!panel.hidden){e.preventDefault();zoom(e.deltaY>0?1.12:.89);}},{passive:false});
   canvas.addEventListener('pointerdown',e=>{
     if(panel.hidden||drag)return;
-    canvas.setPointerCapture(e.pointerId);drag={id:e.pointerId,u:e.clientX,v:e.clientY,x,z,moved:false};
+    canvas.setPointerCapture(e.pointerId);
+    if(draft?.type==='path'&&!pan&&e.button===0){
+      drag={id:e.pointerId,drawing:true};addPoint(e,.25);return;
+    }
+    drag={id:e.pointerId,u:e.clientX,v:e.clientY,x,z,moved:false};
   });
   canvas.addEventListener('pointermove',e=>{
+    if(!drag&&draft?.type==='path'&&!pan&&e.pointerType==='mouse'){
+      const p=ground(e);if(p)strokePreview(draft,p);return;
+    }
     if(!drag||drag.id!==e.pointerId)return;
+    if(drag.drawing){if(draft?.type==='path')addPoint(e,1.5);return;}
     const dx=e.clientX-drag.u,dz=e.clientY-drag.v;
     if(Math.hypot(dx,dz)<5&&!drag.moved)return;
     drag.moved=true;
     x=Math.max(-2990,Math.min(2990,drag.x-dx*2*camera.right/innerWidth));
     z=Math.max(-2990,Math.min(2990,drag.z-dz*2*camera.top/innerHeight*1.047));view();
   });
+  canvas.addEventListener('pointerleave',()=>{if(draft?.type==='path'&&!drag)draw();});
   canvas.addEventListener('pointercancel',()=>drag=null);
   canvas.addEventListener('pointerup',e=>{
     if(!drag||e.pointerId!==drag.id||panel.hidden)return;
+    if(drag.drawing){drag=null;if(draft?.type==='path'){addPoint(e,.25);draw();}return;}
     const moved=drag.moved;drag=null;if(moved)return;
     mouse.set(e.clientX/innerWidth*2-1,1-e.clientY/innerHeight*2);ray.setFromCamera(mouse,camera);
+    if(draft?.type==='path')return;
     if(!draft){
-      const hit=ray.intersectObject(scene.getObjectByName('city-chunks'),true).find(h=>h.object.userData.items);
+      const hit=ray.intersectObject(scene.getObjectByName('city-chunks'),true).find(h=>h.object.userData.items||h.object.userData.paving);
+      if(hit?.object.userData.paving){
+        const {x,z}=hit.point;
+        const part=hit.object.userData.paving.reduce((a,b)=>projection(a,x,z).distance<projection(b,x,z).distance?a:b);
+        const item=edits.state.items.find(o=>o.id===part.roadId);
+        if(item)select(item);return;
+      }
       if(hit)select(hit.object.userData.items[hit.instanceId]);
       else hint('Selecione uma casa, árvore, banco ou calçada criada no editor.');
       return;
@@ -151,7 +232,7 @@ export function bindEditor({canvas,scene,edits,player,heightAt,pause,resume,refr
   window.addEventListener('keydown',e=>{
     if(panel.hidden)return;
     if(e.code==='Escape'){e.preventDefault();if(draft)reset();else $('leave').click();}
-    if(e.code==='KeyZ'&&(e.ctrlKey||e.metaKey)){e.preventDefault();$('undo').click();}
+    if(e.code==='KeyZ'&&(e.ctrlKey||e.metaKey)){e.preventDefault();if(draft?.type==='path')$('backPoint').click();else $('undo').click();}
   },true);
   return {camera,get active(){return !panel.hidden;}};
 }

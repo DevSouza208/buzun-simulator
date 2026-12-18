@@ -1,9 +1,10 @@
 import * as THREE from 'https://cdn.jsdelivr.net/npm/three@0.180.0/build/three.module.js';
-import {props,keyOf} from './map-edits.js?v=0.0.29';
-import { accessGeometry } from './city-access.js?v=0.0.29';
-import { terrainHeight } from './world.js?v=0.0.29';
-import { rearWalkways,landscapeChunk } from './official-landscape.js?v=0.0.29';
-import { createChunkStream, chunkKey } from './chunks.js?v=0.0.29';
+import {pavingMesh} from './paving.js?v=0.0.30';
+import {props,keyOf} from './map-edits.js?v=0.0.30';
+import { accessGeometry } from './city-access.js?v=0.0.30';
+import { terrainHeight } from './world.js?v=0.0.30';
+import { rearWalkways,landscapeChunk } from './official-landscape.js?v=0.0.30';
+import { createChunkStream, chunkKey } from './chunks.js?v=0.0.30';
 
 // Modelos GLB são carregados uma vez por tipo; cada chunk usa instâncias
 // que compartilham geometria e materiais. A direção não depende da rede.
@@ -93,8 +94,19 @@ export function createCity(scene,index,{shadows=true,heightAt=terrainHeight,netw
         landscape.push({...o,model,scale:model.scale,y:heightAt(o.x,o.z)});
       }
       const walks=edits.filter(o=>o.type==='walk');
-      if(!lots.length&&!landscape.length&&!walks.length)return null;
+      const strokes=index.paving?.get(chunkKey(cx,cz))??[];
+      if(!lots.length&&!landscape.length&&!walks.length&&!strokes.length)return null;
       const chunk=new THREE.Group();chunk.name='city:'+cx+','+cz;group.add(chunk);
+      if(strokes.length){
+        const data=pavingMesh(strokes,cx,cz,network,heightAt);
+        if(data.indices.length){
+          const g=new THREE.BufferGeometry();
+          g.setAttribute('position',new THREE.Float32BufferAttribute(data.positions,3));
+          g.setIndex(data.indices);g.computeVertexNormals();
+          const mesh=new THREE.Mesh(g,accessMaterial);mesh.receiveShadow=true;
+          mesh.userData.paving=strokes;chunk.add(mesh);
+        }
+      }
       if(walks.length)instance(chunk,unitBox,accessMaterial,walks,o=>({
         position:[o.x,o.y-.055,o.z],scale:[o.width,.18,o.depth]
       }),false);

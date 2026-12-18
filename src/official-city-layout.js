@@ -1,12 +1,12 @@
-import {coastDistance,constrainCoast} from './official-map.js?v=0.0.29';
+import {coastDistance,constrainCoast} from './official-map.js?v=0.0.30';
 // Fixed metric lots for the authored road network. Low-cost CPU descriptors;
 // buildings, pads and entrances are rendered only in the active chunks.
-import {CITY_MODELS} from './city-models.js?v=0.0.29';
-import {rectangle,indexCity} from './city-layout.js?v=0.0.29';
-import {facadeSize,buildAccesses} from './city-access.js?v=0.0.29';
-import {pointAtRoad,roadTerrainElevation,roadTerrainHeight,isOfficialPaved,officialDrivingHeight} from './official-roads.js?v=0.0.29';
-import {chunkAt,chunkKey,CHUNK_SIZE} from './chunks.js?v=0.0.29';
-import {intersectConvex} from './road-surface.js?v=0.0.29';
+import {CITY_MODELS} from './city-models.js?v=0.0.30';
+import {rectangle,indexCity} from './city-layout.js?v=0.0.30';
+import {facadeSize,buildAccesses} from './city-access.js?v=0.0.30';
+import {pointAtRoad,roadTerrainElevation,roadTerrainHeight,isOfficialPaved,officialDrivingHeight} from './official-roads.js?v=0.0.30';
+import {chunkAt,chunkKey,CHUNK_SIZE} from './chunks.js?v=0.0.30';
+import {intersectConvex} from './road-surface.js?v=0.0.30';
 
 export const LOT_RECORD_BYTES=9;
 const PAD_MARGIN=.75,PAD_BLEND=4.5;
