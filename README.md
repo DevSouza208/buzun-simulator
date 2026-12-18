@@ -1,4 +1,4 @@
-# Buzun Simulator — 0.0.3
+# Buzun Simulator — 0.0.4
 
 Reinício do projeto. A versão anterior está preservada na branch `legacy`.
 
@@ -26,7 +26,7 @@ Acesse http://localhost:5173. É necessário um navegador com WebGL 2 e acesso �
 
 ## Arquitetura
 
-- `src/driving.js`: física independente da renderização, em metros e segundos. Coeficientes da dirigibilidade anterior mantidos; módulo recebe apenas a inclinação longitudinal para aplicar gravidade quando em movimento.
+- `src/driving.js`: física independente da renderização, em metros e segundos. Aceleração e frenagem anteriores mantidas. Direção com ângulo dianteiro progressivo, retorno rápido, entre-eixos real do modelo e limite de esterçamento em função da velocidade. O acerto é arcade, para permitir curvas fechadas no circuito; a inclinação longitudinal aplica gravidade em movimento.
 - `src/car.js`: modelo low-poly anterior, isolado.
 - `src/input.js`: teclado, toque e gamepad.
 - `src/chunks.js`: coordenadas de célula e chunk, amostragem de altitudes e janela de streaming independente do Three.js.

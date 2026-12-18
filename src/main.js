@@ -7,7 +7,7 @@ import { SPAWN, elevation, terrainHeight, drivingHeight } from './world.js';
 import { sampleVehicleGround } from './vehicle-ground.js';
 import { CHUNK_SIZE } from './chunks.js';
 import { bindSettings, getRenderDistance } from './settings.js';
-import { stepVehicle, MAX_FORWARD_SPEED, FIXED_STEP } from './driving.js';
+import { createVehicleState, stepVehicle, MAX_FORWARD_SPEED, FIXED_STEP } from './driving.js';
 
 const $ = id => document.getElementById(id);
 const canvas = $('game');
@@ -49,7 +49,7 @@ scene.add(car);
 const terrain = createTerrain(scene, elevation);
 createRoads(scene);
 let renderDistance = getRenderDistance();
-let player = { ...SPAWN };
+let player = createVehicleState(SPAWN);
 let paused = false;
 const input = createInput($('touch'), () => !paused);
 let cameraMode = 0;
@@ -99,7 +99,7 @@ const settings = bindSettings({
   },
 });
 
-function updateScene(dt, ctrl) {
+function updateScene(dt) {
   groundPose = sampleVehicleGround(player, drivingHeight);
   const fx = Math.sin(player.yaw), fz = -Math.cos(player.yaw);
   forward.set(fx, groundPose.grade, fz).normalize();
@@ -109,8 +109,11 @@ function updateScene(dt, ctrl) {
   back.copy(forward).negate();
   car.quaternion.setFromRotationMatrix(rotation.makeBasis(right, up, back));
   car.position.set(player.x, groundPose.height, player.z);
-  const lean = THREE.MathUtils.clamp(-ctrl.steer * Math.abs(player.speed) * .003, -.055, .055);
-  car.userData.shell.rotation.z = THREE.MathUtils.lerp(car.userData.shell.rotation.z, lean, Math.min(dt * 6, 1));
+  // As rodas dianteiras acompanham o volante. A carroceria responde à
+  // aceleração lateral, em vez de inclinar-se na hora em que a tecla é tocada.
+  for (const wheel of car.userData.frontWheels) wheel.rotation.y = -player.steerAngle;
+  const lean = THREE.MathUtils.clamp(player.speed * player.yawRate * .0045, -.075, .075);
+  car.userData.shell.rotation.z = THREE.MathUtils.lerp(car.userData.shell.rotation.z, lean, 1-Math.exp(-dt * 5));
   const anchorX = Math.round(player.x / 20) * 20;
   const anchorZ = Math.round(player.z / 20) * 20;
   terrain.update(player.x, player.z, renderDistance);
@@ -146,13 +149,13 @@ function hud() {
   $('speed-bar').style.width = Math.min(100, kph / (MAX_FORWARD_SPEED * 3.6) * 100) + '%';
 }
 function reset() {
-  player = { ...SPAWN };
+  player = createVehicleState(SPAWN);
   accumulator = 0;
   yawOrbit = 0;
   pitchOrbit = .15;
   input.releaseAll();
   car.userData.shell.rotation.z = 0;
-  updateScene(0, { steer: 0 });
+  updateScene(0);
   updateCamera(0, true);
   hud();
 }
@@ -220,7 +223,7 @@ function frame(now) {
     stepVehicle(player, ctrl, FIXED_STEP, grade);
     accumulator -= FIXED_STEP;
   }
-  updateScene(dt, ctrl);
+  updateScene(dt);
   updateCamera(dt);
   hud();
   renderer.render(scene, camera);

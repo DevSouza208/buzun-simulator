@@ -3,10 +3,30 @@
 export const MAX_FORWARD_SPEED = 26;
 export const MAX_REVERSE_SPEED = 10;
 export const FIXED_STEP = 1 / 120;
+export const WHEELBASE = 2 * 1.44 * .78;
+export const TRACK_WIDTH = 2 * 1.02 * .78;
+// Ajuste arcade: capacidade de completar as curvas do circuito inclusive
+// com velocidade, sem usar o mesmo ângulo de estacionamento na reta rápida.
+const STEERING_CURVE = [[0,33],[4,31],[8,24],[14,17],[20,13],[26,11]];
+const DEG = Math.PI / 180;
 const clamp = (x, min, max) => Math.max(min, Math.min(max, x));
 
-export function createVehicleState() {
-  return { x: 0, z: 0, yaw: 0, speed: 0 };
+export function createVehicleState(initial = {}) {
+  return { x: 0, z: 0, yaw: 0, speed: 0, ...initial, steerAngle: 0, yawRate: 0 };
+}
+
+// O limite é um ângulo real das rodas dianteiras, não uma rotação do carro
+// aplicada diretamente a partir de cada tecla pressionada.
+export function steeringLimit(speed) {
+  const v = Math.abs(speed);
+  for (let i=1; i<STEERING_CURVE.length; i++) {
+    const [end, endAngle] = STEERING_CURVE[i];
+    if (v <= end) {
+      const [start, startAngle] = STEERING_CURVE[i-1];
+      return (startAngle + (endAngle-startAngle)*(v-start)/(end-start))*DEG;
+    }
+  }
+  return STEERING_CURVE.at(-1)[1]*DEG;
 }
 
 export function modelYawFromHeading(heading) {
@@ -42,12 +62,26 @@ export function stepVehicle(state, input, dt, grade = 0) {
   if (!throttle && !brake && previousSpeed * state.speed < 0) state.speed = 0;
   state.speed = clamp(state.speed, -MAX_REVERSE_SPEED, MAX_FORWARD_SPEED);
 
-  const steerFactor = Math.min(1, Math.abs(state.speed) / 6.7);
-  state.yaw += steer * Math.sign(state.speed) * steerFactor * 1.25 * dt /
-    (1 + Math.abs(state.speed) * 0.035);
+  const angleLimit = steeringLimit(state.speed);
+  const targetAngle = steer * angleLimit;
+  const currentAngle = state.steerAngle || 0;
+  // Resposta rápida ao segurar, porém progressiva. Ao soltar a seta ou
+  // inverter a direção, o volante retorna sem a antiga virada instantânea.
+  const tau = steer === 0 ? .075 : .105 + .035 * Math.abs(state.speed)/MAX_FORWARD_SPEED;
+  state.steerAngle = clamp(currentAngle + (targetAngle-currentAngle) * (1-Math.exp(-dt/tau)),
+    -angleLimit, angleLimit);
+
+  // Cinemática dos dois eixos: o centro do carro segue o arco definido
+  // pelo ângulo dianteiro e o entre-eixos. A traseira não pivota no lugar.
+  const horizontalSpeed = state.speed / Math.hypot(1, grade);
+  const tangent = Math.tan(state.steerAngle);
+  const beta = Math.atan(tangent/2);
+  state.yawRate = horizontalSpeed * Math.cos(beta) * tangent / WHEELBASE;
+  const halfHeading = state.yaw + state.yawRate * dt / 2;
+  const direction = halfHeading + beta;
+  state.x += Math.sin(direction) * horizontalSpeed * dt;
+  state.z -= Math.cos(direction) * horizontalSpeed * dt;
+  state.yaw += state.yawRate * dt;
   state.yaw = Math.atan2(Math.sin(state.yaw), Math.cos(state.yaw));
-  const horizontalTravel = state.speed * dt / Math.hypot(1, grade);
-  state.x += Math.sin(state.yaw) * horizontalTravel;
-  state.z -= Math.cos(state.yaw) * horizontalTravel;
   return state;
 }

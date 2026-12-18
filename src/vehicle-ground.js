@@ -1,6 +1,7 @@
 // Geometria do veículo visual: eixos e rodas do modelo original, em metros.
-const HALF_WHEELBASE = 1.44 * .78;
-const HALF_TRACK = 1.02 * .78;
+import { WHEELBASE, TRACK_WIDTH } from './driving.js';
+const HALF_WHEELBASE = WHEELBASE / 2;
+const HALF_TRACK = TRACK_WIDTH / 2;
 
 // Uma amostra por roda: plano médio, aclive longitudinal e inclinação lateral.
 // A renderização usa essas inclinações para alinhar o carro à superfície.
