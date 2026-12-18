@@ -164,3 +164,36 @@ kbd { color: #fff; font-weight: 650; font-family: inherit; }
   .dashboard { width:158px; }
   .gear-selector { grid-template-columns:repeat(2,minmax(0,1fr)); }
 }
+
+/* Configuração de tipos de controle e atribuições, sem mexer na cena 3D. */
+.settings-dialog[open] { display:flex; flex-direction:column; overflow:hidden; }
+.settings-header,.settings-tabs,.settings-footer { flex-shrink:0; }
+.settings-dialog [role="tabpanel"] { overflow:auto; min-height:0; overscroll-behavior:contain; }
+#controls-panel { padding:16px 20px 20px; }
+.control-device-tabs { display:grid; grid-template-columns:.75fr .85fr 1.55fr; gap:5px; margin-bottom:22px; }
+.control-device-tabs button { padding:12px 6px; font-size:12px; font-weight:650; border:1px solid #ffffff18; min-height:44px; }
+.control-device-tabs button[aria-pressed="true"] { color:var(--accent); border-color:var(--accent); background:#354d38; }
+.device-panel { min-width:0; }
+.binding-row { display:grid; grid-template-columns:minmax(0,1.2fr) minmax(0,1fr) minmax(0,1fr); align-items:center; gap:6px; padding:5px 0; border-bottom:1px solid #ffffff0b; }
+.binding-row>span { font-size:12px;font-weight:600; overflow-wrap:anywhere; }
+.binding-head { margin-top:14px; color:#a9bfb0; border-bottom:1px solid #ffffff25; }
+.binding-head>span:not(:first-child) { text-align:center; font-size:10px; }
+.binding-group { margin:13px 0 3px; font-size:11px; color:var(--accent); letter-spacing:.035em; }
+.binding-slot { min-height:42px; font-size:11px; padding:6px 3px; overflow-wrap:anywhere; background:#30443a; border-color:#ffffff14; }
+.binding-slot:hover { border-color:var(--accent); }
+.binding-capture { position:absolute; inset:0; padding:16px; background:#0d1714da; display:grid; place-items:center; z-index:3; }
+.capture-card { border:1px solid #ffffff2a; background:#20352c; border-radius:12px; padding:18px; width:100%; max-width:370px; box-shadow:0 8px 36px #0006; }
+.capture-card h2 { margin:0 0 8px; font-size:18px; }
+.capture-card p { font-size:13px; line-height:1.4; color:#c5d8cc; margin:0 0 12px; }
+.capture-mouse { border:1px dashed #a9c486; border-radius:8px; min-height:62px; display:grid; place-items:center; padding:10px; text-align:center; font-size:12px; cursor:crosshair; color:var(--accent); margin:12px 0; touch-action:none; }
+.capture-card .capture-message { color:#f0d99c; overflow-wrap:anywhere; }
+.capture-message:empty { display:none; }
+.capture-actions { display:flex; gap:6px; justify-content:space-between; }
+.capture-actions button { min-height:42px; }
+@media(max-width:390px) {
+  #controls-panel { padding:12px; }
+  .control-device-tabs button { font-size:11px; }
+  .binding-row { gap:4px; }
+}
+
+.keyboard { max-width:calc(100vw - 280px); }

@@ -1,5 +1,7 @@
-import { normalizeRenderDistance, DEFAULT_RENDER_DISTANCE, CHUNK_SIZE, chunkCount } from './chunks.js?v=0.0.12';
-import { normalizeControls, DEFAULT_CONTROLS } from './wheel.js?v=0.0.12';
+import { normalizeRenderDistance, DEFAULT_RENDER_DISTANCE, CHUNK_SIZE, chunkCount } from './chunks.js?v=0.0.13';
+import { bindBindingSettings } from './binding-settings.js?v=0.0.13';
+import { getBindings,saveBindings } from './bindings.js?v=0.0.13';
+import { normalizeControls, DEFAULT_CONTROLS } from './wheel.js?v=0.0.13';
 
 export const CONTROLS_STORAGE_KEY = 'buzun.controls';
 export function loadControls(storage) {
@@ -31,7 +33,7 @@ export function getRenderDistance() {
   try { return loadRenderDistance(window.localStorage); }
   catch { return DEFAULT_RENDER_DISTANCE; }
 }
-export function bindSettings({ initial, initialControls, onChange, onControlsChange, onOpen, onClose }) {
+export function bindSettings({ initial, initialControls, initialBindings, onChange, onControlsChange, onBindingsChange, onOpen, onClose }) {
   const dialog = document.getElementById('settings-dialog');
   const openButton = document.getElementById('settings-button');
   const slider = document.getElementById('render-distance');
@@ -43,9 +45,14 @@ export function bindSettings({ initial, initialControls, onChange, onControlsCha
   const modes=[...dialog.querySelectorAll('input[name="steering-mode"]')];
   const rotations=[...dialog.querySelectorAll('input[name="steering-rotation"]')];
   const rotationGroup=document.getElementById('rotation-group');
+  const bindingSettings=bindBindingSettings({dialog,initial:initialBindings??getBindings(),onChange(next){
+    try{saveBindings(window.localStorage,next)}catch{}
+    onBindingsChange?.(next);
+  }});
   const tabs=[...dialog.querySelectorAll('[role="tab"]')];
   let selectedTab='video-tab';
   function selectTab(id, focus=false) {
+    if(id!=='controls-tab')bindingSettings.cancel(false);
     selectedTab=id;
     for(const tab of tabs){
       const selected=tab.id===id;
@@ -98,17 +105,17 @@ export function bindSettings({ initial, initialControls, onChange, onControlsCha
   sync();
   slider.addEventListener('input', () => change(slider.value));
   reset.addEventListener('click', () => {
-    if (selectedTab==='controls-tab') changeControls(DEFAULT_CONTROLS);
+    if (selectedTab==='controls-tab') { if(!bindingSettings.resetDevice())changeControls(DEFAULT_CONTROLS); }
     else change(DEFAULT_RENDER_DISTANCE);
   });
   function open() {
     if (dialog.open) return;
     onOpen();
     dialog.showModal();
-    if(selectedTab==='controls-tab') modes.find(el=>el.checked)?.focus();
+    if(selectedTab==='controls-tab') bindingSettings.focus();
     else slider.focus();
   }
-  function close() { if (dialog.open) dialog.close(); }
+  function close() { bindingSettings.cancel(false);if (dialog.open) dialog.close(); }
   openButton.addEventListener('click', open);
   document.getElementById('settings-close').addEventListener('click', close);
   document.getElementById('settings-done').addEventListener('click', close);

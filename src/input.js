@@ -1,7 +1,10 @@
-import { createWheelState, normalizeControls, pointerAngle } from './wheel.js?v=0.0.12';
+import { createWheelState, normalizeControls, pointerAngle } from './wheel.js?v=0.0.13';
+import { ACTIONS, normalizeBindings, findBinding, gamepadValue, actionValue, activeGamepad } from './bindings.js?v=0.0.13';
+const heldActions=new Set(ACTIONS.filter(action=>action.held).map(action=>action.id));
+const tapActions=ACTIONS.filter(action=>!action.held);
 const clamp = value => Math.max(-1, Math.min(1, value));
 
-export function createInput(root, canDrive = () => true, initialControls) {
+export function createInput(root, canDrive = () => true, initialControls, {bindings,canvas,onAction}={}) {
   const keys = new Set();
   const pointers = new Map();
   const buttons = [...root.querySelectorAll('[data-drive]')];
@@ -12,8 +15,17 @@ export function createInput(root, canDrive = () => true, initialControls) {
   let options=normalizeControls(initialControls);
   const wheel=createWheelState(options.rotation);
   let wheelPointer=null, wheelBounds=null, lastDegrees=null;
-  let shiftLeftHeld=false,shiftRightHeld=false;
-  const drivingKeys = new Set(['KeyW', 'KeyA', 'KeyS', 'KeyD', 'ArrowUp', 'ArrowLeft', 'ArrowDown', 'ArrowRight']);
+  let mappings=normalizeBindings(bindings);
+  const pressedPadActions=new Set();
+  const mousePointers=new Map();
+  const keyboardAction=token=>findBinding(mappings.keyboard,token)?.action;
+  function setBindings(value){
+    mappings=normalizeBindings(value);
+    releaseAll();
+  }
+  function isCameraDrag(event){
+    return event.pointerType!=='mouse'||keyboardAction('mouse:'+event.button)==='cameraDrag';
+  }
 
   function syncWheel() {
     const degrees=Math.round(wheel.angle);
@@ -35,6 +47,14 @@ export function createInput(root, canDrive = () => true, initialControls) {
   }
   function releaseAll() {
     keys.clear();
+    mousePointers.clear();
+    // Ao fechar ajustes, botões que ainda estão pressionados não
+    // disparam ações pontuais até serem soltos e pressionados de novo.
+    const pad=activeGamepad();
+    pressedPadActions.clear();
+    if(pad)for(const action of tapActions){
+      if(actionValue(mappings.gamepad,action.id,token=>gamepadValue(pad,token))>.5)pressedPadActions.add(action.id);
+    }
     pointers.clear();
     wheelPointer=null;
     wheelBounds=null;
@@ -58,11 +78,33 @@ export function createInput(root, canDrive = () => true, initialControls) {
   setControls(options);
 
   window.addEventListener('keydown', event => {
-    if (!canDrive() || !drivingKeys.has(event.code)) return;
+    if (!canDrive()||event.ctrlKey||event.metaKey||event.altKey) return;
+    const token='key:'+event.code,action=keyboardAction(token);
+    if(!action)return;
     event.preventDefault();
-    keys.add(event.code);
+    if(heldActions.has(action))keys.add(token);
+    else if(!event.repeat)onAction?.(action);
   });
-  window.addEventListener('keyup', event => keys.delete(event.code));
+  window.addEventListener('keyup', event => keys.delete('key:'+event.code));
+  canvas?.addEventListener('mousedown',event=>{
+    if(!canDrive())return;
+    const token='mouse:'+event.button,action=keyboardAction(token);
+    if(!action||action==='cameraDrag')return;
+    event.preventDefault();
+    if(heldActions.has(action)){
+      // Cada botão do mouse é mantido separadamente.
+      mousePointers.set(token,true);
+      keys.add(token);
+    }else onAction?.(action);
+  });
+  window.addEventListener('mouseup',event=>{
+    const token='mouse:'+event.button;
+    if(mousePointers.delete(token))keys.delete(token);
+  });
+  canvas?.addEventListener('pointercancel',()=>{for(const token of mousePointers.keys())keys.delete(token);mousePointers.clear();});
+  canvas?.addEventListener('auxclick',event=>{
+    if(keyboardAction('mouse:'+event.button))event.preventDefault();
+  });
   window.addEventListener('blur', releaseAll);
   window.addEventListener('resize', () => {
     if(wheelPointer!==null && wheelControl) {
@@ -143,30 +185,38 @@ export function createInput(root, canDrive = () => true, initialControls) {
   function read(dt=0) {
     if (!canDrive() || document.hidden || !document.hasFocus()) return { throttle: 0, brake: 0, steer: 0, orbit: 0 };
     const active = new Set(pointers.values());
-    const held = (action, ...codes) => active.has(action) || codes.some(code => keys.has(code));
-    let throttle = Number(held('accelerate', 'KeyW', 'ArrowUp'));
-    let brake = Number(held('brake', 'KeyS', 'ArrowDown'));
-    const keyboard = Number(keys.has('KeyD')||keys.has('ArrowRight'))-Number(keys.has('KeyA')||keys.has('ArrowLeft'));
+    const digital=action=>actionValue(mappings.keyboard,action,token=>Number(keys.has(token)));
+    let throttle=Math.max(Number(active.has('accelerate')),digital('accelerate'));
+    let brake=Math.max(Number(active.has('brake')),digital('brake'));
+    const keyboard=digital('right')-digital('left');
     const previousWheelAngle=wheel.angle;
     wheel.tick(dt);
-    if(wheel.angle!==previousWheelAngle) syncWheel();
-    let steer = options.mode==='arrows' ?
-      Number(held('right','KeyD','ArrowRight'))-Number(held('left','KeyA','ArrowLeft')) :
-      (keyboard || wheel.steer);
-    let orbit = 0, gearStep=0;
-    const pad = navigator.getGamepads ? Array.from(navigator.getGamepads()).find(Boolean) : null;
-    if (pad) {
-      const axis = Math.abs(pad.axes[0] || 0) > .15 ? pad.axes[0] : 0;
-      if (Math.abs(axis) > Math.abs(steer)) steer = axis;
-      throttle = Math.max(throttle, pad.buttons[7]?.value || (pad.buttons[0]?.pressed ? 1 : 0));
-      brake = Math.max(brake, pad.buttons[6]?.value || 0);
-      orbit = Math.abs(pad.axes[2] || 0) > .18 ? pad.axes[2] : 0;
-      const left=!!pad.buttons[4]?.pressed,right=!!pad.buttons[5]?.pressed;
-      gearStep=Number(right&&!shiftRightHeld)-Number(left&&!shiftLeftHeld);
-      shiftLeftHeld=left;shiftRightHeld=right;
-    }
-    else { shiftLeftHeld=false;shiftRightHeld=false; }
-    return { throttle, brake, steer: clamp(steer), orbit, gearStep };
+    if(wheel.angle!==previousWheelAngle)syncWheel();
+    const touchSteer=options.mode==='arrows' ? Number(active.has('right'))-Number(active.has('left')) : wheel.steer;
+    let steer=keyboard||touchSteer;
+    let orbit=digital('orbitRight')-digital('orbitLeft');
+    let gearStep=0;
+    const actions=[];
+    const pad=activeGamepad();
+    const padValue=action=>actionValue(mappings.gamepad,action,token=>gamepadValue(pad,token));
+    if(pad){
+      const axis=padValue('right')-padValue('left');
+      if(Math.abs(axis)>Math.abs(steer))steer=axis;
+      throttle=Math.max(throttle,padValue('accelerate'));
+      brake=Math.max(brake,padValue('brake'));
+      const padOrbit=padValue('orbitRight')-padValue('orbitLeft');
+      if(Math.abs(padOrbit)>Math.abs(orbit))orbit=padOrbit;
+      for(const action of tapActions){
+        const pressed=padValue(action.id)>.5;
+        if(pressed&&!pressedPadActions.has(action.id)){
+          if(action.id==='gearPrevious')gearStep--;
+          else if(action.id==='gearNext')gearStep++;
+          else actions.push(action.id);
+        }
+        if(pressed)pressedPadActions.add(action.id);else pressedPadActions.delete(action.id);
+      }
+    }else pressedPadActions.clear();
+    return {throttle,brake,steer:clamp(steer),orbit,gearStep,actions};
   }
-  return { read, releaseAll, setControls };
+  return { read, releaseAll, setControls, setBindings, isCameraDrag };
 }

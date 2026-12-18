@@ -1,15 +1,16 @@
 import * as THREE from 'https://cdn.jsdelivr.net/npm/three@0.180.0/build/three.module.js';
-import { createCar } from './car.js?v=0.0.12';
-import { createInput } from './input.js?v=0.0.12';
-import { createTerrain } from './terrain.js?v=0.0.12';
-import { createRoads } from './roads.js?v=0.0.12';
-import { SPAWN, elevation, terrainHeight, drivingHeight } from './world.js?v=0.0.12';
-import { sampleVehicleGround } from './vehicle-ground.js?v=0.0.12';
-import { CHUNK_SIZE } from './chunks.js?v=0.0.12';
-import { bindSettings, getRenderDistance, getControls } from './settings.js?v=0.0.12';
-import { createVehicleState, stepVehicle, MAX_FORWARD_SPEED, FIXED_STEP, worldKphToGameKph, selectGear, GEARS } from './driving.js?v=0.0.12';
-import { bindGearSelector } from './gear-controls.js?v=0.0.12';
-import { createFixedClock, createFrameMeter, chaseFraming, createTravelMeter } from './frame-timing.js?v=0.0.12';
+import { createCar } from './car.js?v=0.0.13';
+import { createInput } from './input.js?v=0.0.13';
+import { createTerrain } from './terrain.js?v=0.0.13';
+import { createRoads } from './roads.js?v=0.0.13';
+import { SPAWN, elevation, terrainHeight, drivingHeight } from './world.js?v=0.0.13';
+import { sampleVehicleGround } from './vehicle-ground.js?v=0.0.13';
+import { CHUNK_SIZE } from './chunks.js?v=0.0.13';
+import { bindSettings, getRenderDistance, getControls } from './settings.js?v=0.0.13';
+import { createVehicleState, stepVehicle, MAX_FORWARD_SPEED, FIXED_STEP, worldKphToGameKph, selectGear, GEARS } from './driving.js?v=0.0.13';
+import { getBindings,bindingLabel } from './bindings.js?v=0.0.13';
+import { bindGearSelector } from './gear-controls.js?v=0.0.13';
+import { createFixedClock, createFrameMeter, chaseFraming, createTravelMeter } from './frame-timing.js?v=0.0.13';
 
 const $ = id => document.getElementById(id);
 const canvas = $('game');
@@ -60,7 +61,8 @@ let paused = false;
 let gearFeedbackTimer;
 const gearControls=bindGearSelector($('gear-selector'),requestGear);
 const controls = getControls();
-const input = createInput($('touch'), () => !paused, controls);
+let bindings=getBindings();
+const input = createInput($('touch'), () => !paused, controls,{bindings,canvas,onAction:performAction});
 let cameraMode = 0;
 let yawOrbit = 0, pitchOrbit = .15;
 const clock = createFixedClock(FIXED_STEP);
@@ -94,6 +96,12 @@ applyRenderDistance();
 const settings = bindSettings({
   initial: renderDistance,
   initialControls: controls,
+  initialBindings: bindings,
+  onBindingsChange(next) {
+    bindings=next;
+    input.setBindings(next);
+    syncBindingHints();
+  },
   onControlsChange: next => input.setControls(next),
   onChange(distance) {
     renderDistance = distance;
@@ -197,6 +205,29 @@ function requestGear(gear) {
   }
   return true;
 }
+function shiftGear(step){
+  requestGear(GEARS[Math.max(0,Math.min(GEARS.length-1,GEARS.indexOf(player.gear)+step))]);
+}
+function performAction(action){
+  if(paused)return;
+  if(action==='camera')toggleCamera();
+  else if(action==='reset')reset();
+  else if(action==='settings')settings.open();
+  else if(action==='gearPrevious')shiftGear(-1);
+  else if(action==='gearNext')shiftGear(1);
+  else if(/^gear[DNPR]$/.test(action))requestGear(action.at(-1));
+}
+function syncBindingHints(){
+  const hint=id=>bindings.keyboard[id]?.filter(Boolean).map(bindingLabel).join('/')||'—';
+  $('keyboard-hint').textContent=hint('accelerate')+' acelerar · '+hint('brake')+' frear · '+hint('left')+'/'+hint('right')+' direção · '+hint('cameraDrag')+' câmera · '+hint('camera')+' visão · '+hint('reset')+' reiniciar';
+  $('camera').title='Alternar câmera ('+hint('camera')+')';
+  $('reset').title='Reposicionar ('+hint('reset')+')';
+  for(const button of document.querySelectorAll('[data-gear]')){
+    const name={D:'Avanço',N:'Neutro',R:'Ré',P:'Estacionamento'}[button.dataset.gear];
+    const label=name+' ('+hint('gear'+button.dataset.gear)+')';
+    button.title=label;button.setAttribute('aria-label',label);
+  }
+}
 function reset() {
   player = createVehicleState(SPAWN);
   clearTimeout(gearFeedbackTimer);
@@ -227,12 +258,12 @@ $('camera').addEventListener('click', toggleCamera);
 window.addEventListener('keydown', event => {
   if (event.repeat || paused) return;
   if (event.code === 'Escape') { event.preventDefault(); settings.open(); return; }
-  if (event.code === 'KeyR') reset();
-  if (event.code === 'KeyC') toggleCamera();
+
 });
 canvas.addEventListener('pointerdown', event => {
-  if (paused || pointer || (event.pointerType === 'mouse' && event.button !== 0)) return;
-  pointer = { id: event.pointerId, x: event.clientX, y: event.clientY };
+  if (paused || pointer || !input.isCameraDrag(event)) return;
+  pointer = { id: event.pointerId, x: event.clientX, y: event.clientY, type:event.pointerType, button:event.button };
+  event.preventDefault();
   canvas.setPointerCapture(event.pointerId);
 });
 canvas.addEventListener('pointermove', event => {
@@ -247,6 +278,7 @@ for (const type of ['pointerup', 'pointercancel', 'lostpointercapture']) {
     if (pointer?.id === event.pointerId) pointer = null;
   });
 }
+window.addEventListener('mouseup',event=>{if(pointer?.type==='mouse'&&pointer.button===event.button)pointer=null;});
 window.addEventListener('blur', () => { pointer = null; });
 document.addEventListener('visibilitychange', () => {
   clock.reset();
@@ -263,6 +295,7 @@ function resize() {
 }
 window.addEventListener('resize', resize);
 resize();
+syncBindingHints();
 reset();
 
 function monitorRendering(elapsed) {
@@ -304,7 +337,9 @@ function frame(now) {
     return;
   }
   const ctrl=input.read(dt);
-  if(ctrl.gearStep)requestGear(GEARS[Math.max(0,Math.min(GEARS.length-1,GEARS.indexOf(player.gear)+ctrl.gearStep))]);
+  if(ctrl.gearStep)shiftGear(ctrl.gearStep);
+  for(const action of ctrl.actions??[])performAction(action);
+  if(paused){renderer.render(scene,camera);requestAnimationFrame(frame);return;}
   yawOrbit=THREE.MathUtils.clamp(yawOrbit-ctrl.orbit*1.92*dt,-2.2,2.2);
   // Mesmo a 5 FPS, cada quadro processa os 0,2 segundos de física.
   // Antes o teto de 0,1 s descartava parte do tempo real do jogador.

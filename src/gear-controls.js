@@ -1,13 +1,6 @@
-// Controles de seleção independentes dos pedais e do joystick.
-export const gearFromKey = code => ({Digit1:'D',Numpad1:'D',Digit2:'N',Numpad2:'N',Digit3:'R',Numpad3:'R',Digit4:'P',Numpad4:'P',KeyP:'P'})[code]??null;
-export function bindGearSelector(root,request,onKeyTarget=window) {
+export function bindGearSelector(root,request) {
   const buttons=[...root.querySelectorAll('[data-gear]')];
-  for(const button of buttons) button.addEventListener('click',()=>request(button.dataset.gear));
-  onKeyTarget.addEventListener('keydown',event=>{
-    const gear=gearFromKey(event.code);
-    if(!gear||event.repeat||event.ctrlKey||event.metaKey||event.altKey)return;
-    if(request(gear)!==false)event.preventDefault();
-  });
+  for(const button of buttons)button.addEventListener('click',()=>request(button.dataset.gear));
   let selected=null;
   return {
     sync(gear){
