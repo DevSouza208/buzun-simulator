@@ -12,7 +12,7 @@ const DEG = Math.PI / 180;
 const clamp = (x, min, max) => Math.max(min, Math.min(max, x));
 
 export function createVehicleState(initial = {}) {
-  return { x: 0, z: 0, yaw: 0, speed: 0, ...initial, steerAngle: 0, yawRate: 0 };
+  return { x: 0, z: 0, yaw: 0, speed: 0, ...initial, steerAngle: 0, yawRate: 0, distance: 0, driveAcceleration: 0, longitudinalAcceleration: 0 };
 }
 
 // O limite é um ângulo real das rodas dianteiras, não uma rotação do carro
@@ -41,11 +41,26 @@ export function stepVehicle(state, input, dt, grade = 0) {
   const brake = clamp(input.brake || 0, 0, 1);
   const steer = clamp(input.steer || 0, -1, 1);
   const previousSpeed = state.speed;
-  let acceleration = 0;
+  let targetAcceleration = 0;
 
   // O freio tem prioridade sobre o acelerador; após parar, engata ré.
-  if (brake) acceleration = -(state.speed > 0.2 ? 12 : 4.8) * brake;
-  else if (throttle) acceleration = (state.speed < -0.2 ? 12 : 6.8) * throttle;
+  if (brake) targetAcceleration = -(state.speed > 0.2 ? 12 : 4.8) * brake;
+  else if (throttle) targetAcceleration = (state.speed < -0.2 ? 12 : 6.8) * throttle;
+
+  // A força motriz cresce progressivamente, simulando a massa do carro.
+  // O freio responde mais rápido que o motor e nunca herda a aceleração
+  // de um comando contrário. Ao soltar ambos os pedais, o carro embala.
+  const coasting = !throttle && !brake;
+  let actuator = state.driveAcceleration || 0;
+  if (coasting) actuator = 0;
+  else {
+    if (actuator * targetAcceleration < 0) actuator = 0;
+    const brakingMotion = previousSpeed * targetAcceleration < 0;
+    const tau = brakingMotion ? .09 : .15;
+    actuator += (targetAcceleration-actuator) * (1-Math.exp(-dt/tau));
+  }
+  state.driveAcceleration = actuator;
+  let acceleration = actuator;
 
   // Subida positiva resiste ao movimento. Parado e sem comando conserva
   // a retenção automática do protótipo original.
@@ -53,14 +68,20 @@ export function stepVehicle(state, input, dt, grade = 0) {
     acceleration -= 9.81 * grade / Math.hypot(1, grade);
   }
   state.speed += acceleration * dt;
-  if (!throttle && !brake) {
-    const drag = (1.5 + 0.008 * state.speed ** 2) * dt;
+  if (coasting) {
+    // Resistência de rolamento e arrasto: perder velocidade gradualmente,
+    // sem aplicar o equivalente a um freio forte ao soltar o acelerador.
+    const drag = (.55 + .0035 * state.speed ** 2) * dt;
     state.speed = Math.sign(state.speed) * Math.max(0, Math.abs(state.speed) - drag);
   }
-  if (previousSpeed > 0 && state.speed < 0 && brake) state.speed = 0;
-  if (previousSpeed < 0 && state.speed > 0 && throttle && !brake) state.speed = 0;
+  if ((previousSpeed > 0 && state.speed < 0 && brake) ||
+      (previousSpeed < 0 && state.speed > 0 && throttle && !brake)) {
+    state.speed = 0;
+    state.driveAcceleration = 0;
+  }
   if (!throttle && !brake && previousSpeed * state.speed < 0) state.speed = 0;
   state.speed = clamp(state.speed, -MAX_REVERSE_SPEED, MAX_FORWARD_SPEED);
+  state.longitudinalAcceleration = (state.speed-previousSpeed)/dt;
 
   const angleLimit = steeringLimit(state.speed);
   const targetAngle = steer * angleLimit;
@@ -79,8 +100,13 @@ export function stepVehicle(state, input, dt, grade = 0) {
   state.yawRate = horizontalSpeed * Math.cos(beta) * tangent / WHEELBASE;
   const halfHeading = state.yaw + state.yawRate * dt / 2;
   const direction = halfHeading + beta;
+  const oldX=state.x, oldZ=state.z;
   state.x += Math.sin(direction) * horizontalSpeed * dt;
   state.z -= Math.cos(direction) * horizontalSpeed * dt;
+  // Mede o deslocamento das coordenadas no mundo, corrigido pela
+  // componente vertical da inclinação. Não usa o número do velocímetro.
+  state.distance = (state.distance || 0) +
+    Math.hypot(state.x-oldX,state.z-oldZ)*Math.hypot(1,grade);
   state.yaw += state.yawRate * dt;
   state.yaw = Math.atan2(Math.sin(state.yaw), Math.cos(state.yaw));
   return state;

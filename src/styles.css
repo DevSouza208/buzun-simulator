@@ -93,3 +93,9 @@ kbd { color: #fff; font-weight: 650; font-family: inherit; }
   .actions { padding: 4px; gap: 2px; }
   .actions button { padding: 10px 7px; font-size: 11px; }
 }
+
+.telemetry { display:flex; justify-content:space-between; gap:4px; margin-top:9px; color:#b3c9be; font-size:10px; font-variant-numeric:tabular-nums; }
+@media (pointer: coarse), (max-width: 760px) {
+  .dashboard { padding-bottom:11px; }
+  .telemetry { font-size:9px; margin-top:7px; }
+}

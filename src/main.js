@@ -8,6 +8,7 @@ import { sampleVehicleGround } from './vehicle-ground.js';
 import { CHUNK_SIZE } from './chunks.js';
 import { bindSettings, getRenderDistance } from './settings.js';
 import { createVehicleState, stepVehicle, MAX_FORWARD_SPEED, FIXED_STEP } from './driving.js';
+import { createFixedClock, createFrameMeter, chaseFraming, createTravelMeter } from './frame-timing.js';
 
 const $ = id => document.getElementById(id);
 const canvas = $('game');
@@ -33,8 +34,12 @@ sun.shadow.bias = -.0002;
 sun.shadow.normalBias = .025;
 scene.add(sun, sun.target);
 
-const renderer = new THREE.WebGLRenderer({ canvas, antialias: true, powerPreference: 'high-performance' });
-renderer.setPixelRatio(Math.min(devicePixelRatio || 1, 1.75));
+const mobile = matchMedia('(pointer: coarse)').matches;
+const maxPixelRatio = Math.min(devicePixelRatio || 1, mobile ? 1.5 : 1.75);
+let renderScale = Math.min(maxPixelRatio, mobile ? 1.25 : maxPixelRatio);
+const renderer = new THREE.WebGLRenderer({ canvas, antialias: !mobile, powerPreference: 'high-performance' });
+renderer.setPixelRatio(renderScale);
+if (mobile) sun.shadow.mapSize.set(512,512);
 renderer.outputColorSpace = THREE.SRGBColorSpace;
 renderer.toneMapping = THREE.ACESFilmicToneMapping;
 renderer.shadowMap.enabled = true;
@@ -54,7 +59,11 @@ let paused = false;
 const input = createInput($('touch'), () => !paused);
 let cameraMode = 0;
 let yawOrbit = 0, pitchOrbit = .15;
-let accumulator = 0;
+const clock = createFixedClock(FIXED_STEP);
+const frameMeter = createFrameMeter();
+const travelMeter = createTravelMeter();
+let measuredKph = 0;
+let fps = null, goodWindows = 0;
 let last = performance.now();
 let pointer = null;
 const desired = new THREE.Vector3();
@@ -89,12 +98,16 @@ const settings = bindSettings({
     paused = true;
     input.releaseAll();
     pointer = null;
-    accumulator = 0;
+    clock.reset();
+    frameMeter.reset();
+    travelMeter.reset();
   },
   onClose() {
     input.releaseAll();
     last = performance.now();
-    accumulator = 0;
+    clock.reset();
+    frameMeter.reset();
+    travelMeter.reset();
     paused = false;
   },
 });
@@ -114,6 +127,8 @@ function updateScene(dt) {
   for (const wheel of car.userData.frontWheels) wheel.rotation.y = -player.steerAngle;
   const lean = THREE.MathUtils.clamp(player.speed * player.yawRate * .0045, -.075, .075);
   car.userData.shell.rotation.z = THREE.MathUtils.lerp(car.userData.shell.rotation.z, lean, 1-Math.exp(-dt * 5));
+  const pitch=THREE.MathUtils.clamp(player.longitudinalAcceleration*.0028,-.032,.025);
+  car.userData.shell.rotation.x=THREE.MathUtils.lerp(car.userData.shell.rotation.x,pitch,1-Math.exp(-dt*6));
   const anchorX = Math.round(player.x / 20) * 20;
   const anchorZ = Math.round(player.z / 20) * 20;
   terrain.update(player.x, player.z, renderDistance);
@@ -126,35 +141,53 @@ function updateCamera(dt, instant = false) {
   const angle = player.yaw + yawOrbit;
   const fx = Math.sin(angle), fz = -Math.cos(angle);
   if (cameraMode === 0) {
-    desired.set(player.x - fx * 6.8, groundPose.height + 2.9 + pitchOrbit * 2, player.z - fz * 6.8);
+    const framing = chaseFraming(camera.aspect,player.speed,MAX_FORWARD_SPEED);
+    if (Math.abs(camera.fov-framing.fov)>.12 || instant) {
+      camera.fov=framing.fov;
+      applyRenderDistance();
+    }
+    desired.set(player.x - fx*framing.distance, groundPose.height+framing.height+pitchOrbit*2, player.z - fz*framing.distance);
     desired.y = Math.max(desired.y, terrainHeight(desired.x,desired.z)+1.8);
-    const tx = player.x + fx * 5.2, tz = player.z + fz * 5.2;
-    target.set(tx, terrainHeight(tx,tz) + 1.3 + pitchOrbit, tz);
+    const tx = player.x+fx*framing.lookAhead, tz = player.z+fz*framing.lookAhead;
+    target.set(tx, terrainHeight(tx,tz)+.95+pitchOrbit, tz);
     car.visible = true;
   } else {
+    if (camera.fov!==64) { camera.fov=64; applyRenderDistance(); }
     const cx = player.x + Math.sin(player.yaw), cz = player.z - Math.cos(player.yaw);
     desired.set(cx, drivingHeight(cx,cz)+1.84, cz);
     target.set(desired.x + fx * 20, desired.y + pitchOrbit * 3, desired.z + fz * 20);
     car.visible = false;
   }
-  camera.position.lerp(desired, instant ? 1 : 1 - Math.exp(-dt * (cameraMode === 0 ? 4.5 : 8)));
+  camera.position.lerp(desired, instant ? 1 : 1 - Math.exp(-dt * (cameraMode === 0 ? 5.5 : 8)));
   camera.position.y = Math.max(camera.position.y, terrainHeight(camera.position.x,camera.position.z)+1.1);
   camera.lookAt(target);
 }
 
 function hud() {
-  const kph = Math.round(Math.abs(player.speed) * 3.6);
-  $('speed').textContent = String(kph).padStart(2, '0');
-  $('gear').textContent = player.speed < -.05 ? 'R' : player.speed > .05 ? 'D' : 'N';
+  const kph = Math.round(measuredKph);
+  const speedText=String(kph).padStart(2,'0');
+  if ($('speed').textContent!==speedText) $('speed').textContent=speedText;
+  const gear=player.speed < -.05 ? 'R' : player.speed > .05 ? 'D' : 'N';
+  if ($('gear').textContent!==gear) $('gear').textContent=gear;
+  const distance = player.distance>=1000 ? (player.distance/1000).toFixed(2).replace('.',',')+' km' : Math.floor(player.distance)+' m';
+  const distanceText=distance;
+  if ($('odometer').textContent!==distanceText) $('odometer').textContent=distanceText;
+  const fpsText=fps==null?'— FPS':Math.round(fps)+' FPS';
+  if ($('fps').textContent!==fpsText) $('fps').textContent=fpsText;
   $('speed-bar').style.width = Math.min(100, kph / (MAX_FORWARD_SPEED * 3.6) * 100) + '%';
 }
 function reset() {
   player = createVehicleState(SPAWN);
-  accumulator = 0;
+  clock.reset();
+  frameMeter.reset();
+  travelMeter.reset();
+  measuredKph=0;
+  last=performance.now();
   yawOrbit = 0;
   pitchOrbit = .15;
   input.releaseAll();
   car.userData.shell.rotation.z = 0;
+  car.userData.shell.rotation.x = 0;
   updateScene(0);
   updateCamera(0, true);
   hud();
@@ -193,40 +226,80 @@ for (const type of ['pointerup', 'pointercancel', 'lostpointercapture']) {
 }
 window.addEventListener('blur', () => { pointer = null; });
 document.addEventListener('visibilitychange', () => {
-  accumulator = 0;
+  clock.reset();
+  frameMeter.reset();
+  travelMeter.reset();
   last = performance.now();
 });
 
 function resize() {
   renderer.setSize(innerWidth, innerHeight, false);
   camera.aspect = innerWidth / Math.max(1, innerHeight);
+  updateCamera(0,true);
   applyRenderDistance();
 }
 window.addEventListener('resize', resize);
 resize();
 reset();
 
+function monitorRendering(elapsed) {
+  const sample = frameMeter.sample(elapsed);
+  if (sample==null) return;
+  fps=sample;
+  // Reduz apenas a resolução do desenho: nunca a escala do mundo ou a
+  // velocidade da física. Aumenta devagar para não oscilar de qualidade.
+  let next=renderScale;
+  if (sample<25) {
+    goodWindows=0;
+    next=Math.max(Math.min(.75,maxPixelRatio),renderScale-.25);
+  } else if (sample>48) {
+    if (++goodWindows>=4) {
+      goodWindows=0;
+      next=Math.min(maxPixelRatio,renderScale+.25);
+    }
+  } else goodWindows=0;
+  if (Math.abs(next-renderScale)>.01) {
+    renderScale=next;
+    renderer.setPixelRatio(renderScale);
+  }
+}
+
 function frame(now) {
-  const dt = Math.max(0, Math.min((now - last) / 1000, .1));
-  last = now;
-  if (paused) {
-    renderer.render(scene, camera);
+  const elapsed = Math.max(0,(now-last)/1000);
+  last=now;
+  const dt=Math.min(elapsed,1);
+  if (document.hidden) {
+    clock.reset();
+    frameMeter.reset();
+    travelMeter.reset();
     requestAnimationFrame(frame);
     return;
   }
-  const ctrl = input.read();
-  yawOrbit = THREE.MathUtils.clamp(yawOrbit - ctrl.orbit * 1.92 * dt, -2.2, 2.2);
-  // Passos fixos desacoplam a dirigibilidade da taxa de quadros.
-  accumulator += dt;
-  while (accumulator >= FIXED_STEP) {
-    const grade = sampleVehicleGround(player,terrainHeight).grade;
-    stepVehicle(player, ctrl, FIXED_STEP, grade);
-    accumulator -= FIXED_STEP;
+  if (paused) {
+    renderer.render(scene,camera);
+    requestAnimationFrame(frame);
+    return;
   }
+  const ctrl=input.read();
+  yawOrbit=THREE.MathUtils.clamp(yawOrbit-ctrl.orbit*1.92*dt,-2.2,2.2);
+  // Mesmo a 5 FPS, cada quadro processa os 0,2 segundos de física.
+  // Antes o teto de 0,1 s descartava parte do tempo real do jogador.
+  const distanceBefore=player.distance;
+  clock.advance(elapsed,step=>{
+    const grade=sampleVehicleGround(player,terrainHeight).grade;
+    stepVehicle(player,ctrl,step,grade);
+  });
+  const actualSpeed=travelMeter.sample(elapsed,player.distance-distanceBefore);
+  if (actualSpeed!=null) measuredKph=actualSpeed;
+  if (Math.abs(player.speed)<.025) {
+    measuredKph=0;
+    travelMeter.reset();
+  }
+  monitorRendering(elapsed);
   updateScene(dt);
   updateCamera(dt);
   hud();
-  renderer.render(scene, camera);
+  renderer.render(scene,camera);
   requestAnimationFrame(frame);
 }
 renderer.render(scene, camera);

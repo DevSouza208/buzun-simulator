@@ -1,4 +1,4 @@
-# Buzun Simulator — 0.0.4
+# Buzun Simulator — 0.0.5
 
 Reinício do projeto. A versão anterior está preservada na branch `legacy`.
 
@@ -26,7 +26,7 @@ Acesse http://localhost:5173. É necessário um navegador com WebGL 2 e acesso �
 
 ## Arquitetura
 
-- `src/driving.js`: física independente da renderização, em metros e segundos. Aceleração e frenagem anteriores mantidas. Direção com ângulo dianteiro progressivo, retorno rápido, entre-eixos real do modelo e limite de esterçamento em função da velocidade. O acerto é arcade, para permitir curvas fechadas no circuito; a inclinação longitudinal aplica gravidade em movimento.
+- `src/driving.js`: física independente da renderização, em metros e segundos. Limites de aceleração e frenagem anteriores mantidos, mas a força de cada pedal cresce progressivamente. Ao soltar o acelerador, resistência de rolamento e arrasto permitem que o veículo mantenha sua inércia por mais tempo. Direção com ângulo dianteiro progressivo, retorno rápido, entre-eixos real do modelo e limite de esterçamento em função da velocidade. O acerto é arcade, para permitir curvas fechadas no circuito; a inclinação longitudinal aplica gravidade em movimento.
 - `src/car.js`: modelo low-poly anterior, isolado.
 - `src/input.js`: teclado, toque e gamepad.
 - `src/chunks.js`: coordenadas de célula e chunk, amostragem de altitudes e janela de streaming independente do Three.js.
@@ -34,8 +34,15 @@ Acesse http://localhost:5173. É necessário um navegador com WebGL 2 e acesso �
 - `src/world.js`: circuito original de 96 × 96 m entre eixos, quatro retas e quatro arcos de raio 12 m, pista de 7,2 m e relevo de 0 a 6 m.
 - `src/roads.js`: gera a malha do asfalto e suas marcações de forma contínua sobre a altura triangulada do terreno.
 - `src/vehicle-ground.js`: consulta altura nas quatro rodas para alinhar veículo à inclinação longitudinal e lateral.
+- `src/frame-timing.js`: relógio de física de tempo real, medição de FPS e enquadramento responsivo.
 - `src/settings.js`: menu de vídeo e persistência da preferência no navegador.
 - `src/main.js`: cena, terreno, câmera e ciclo de atualização a 120 passos de física por segundo.
+
+## Aferição de velocidade e enquadramento
+
+A escala continua 1 unidade = 1 metro. O velocímetro mede a distância percorrida nas coordenadas em intervalos de aproximadamente 0,15 s de tempo real, dividindo a distância pelo tempo e convertendo m/s em km/h; o contador de distância permite comparar com o deslocamento efetivo. A 25 km/h mantidos, percorre-se aproximadamente 6,94 m por segundo. O FPS exibido é medido pelo tempo real do navegador. A antiga limitação de 0,1 segundo por quadro descartava tempo abaixo de 10 FPS; agora processamos até 1 segundo de atraso ativo com passos fixos de 1/120 s. Pausar ou ocultar a aba reinicia o relógio.
+
+A câmera externa abre o campo de visão e afasta-se em tela vertical, sem redimensionar o carro ou as ruas. A resolução de renderização se adapta ao FPS sem alterar a física.
 
 ## Ajustes de vídeo
 
