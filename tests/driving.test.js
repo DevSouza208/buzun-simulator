@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { createVehicleState, stepVehicle, modelYawFromHeading, MAX_FORWARD_SPEED, MAX_REVERSE_SPEED, FIXED_STEP, steeringLimit, WHEELBASE } from '../src/driving.js';
+import { createVehicleState, stepVehicle, modelYawFromHeading, MAX_FORWARD_SPEED, MAX_REVERSE_SPEED, FIXED_STEP, steeringLimit, WHEELBASE, TRAVEL_SCALE, FORWARD_ACCELERATION } from '../src/driving.js';
 
 const neutral = { throttle: 0, brake: 0, steer: 0 };
 function seconds(state, n, control) {
@@ -16,15 +16,15 @@ test('começa em repouso, sem deslocamento nem giro com volante esterçado', () 
   assert.equal(Math.abs(car.yawRate), 0);
   assert.ok(car.steerAngle > .5, 'rodas esterçam sem girar ou deslocar o carro parado');
 });
-test('força motriz cresce progressivamente até o limite anterior', () => {
+test('força motriz cresce progressivamente até o novo limite mais suave', () => {
   const car=createVehicleState();
   stepVehicle(car,{throttle:1},FIXED_STEP);
   assert.ok(car.driveAcceleration>0 && car.driveAcceleration<1);
   seconds(car,1-FIXED_STEP,{throttle:1});
-  assert.ok(car.speed>5.5 && car.speed<6.8);
-  assert.ok(car.driveAcceleration>6.7 && car.driveAcceleration<=6.8);
+  assert.ok(car.speed>2.2 && car.speed<FORWARD_ACCELERATION);
+  assert.ok(car.driveAcceleration>2.7 && car.driveAcceleration<=FORWARD_ACCELERATION);
   assert.equal(car.x,0);
-  assert.ok(car.z<-2);
+  assert.ok(car.z<-1.5);
 });
 test('limita as velocidades de avanço e ré', () => {
   assert.equal(seconds(createVehicleState(), 30, { throttle: 1 }).speed, MAX_FORWARD_SPEED);
@@ -127,13 +127,13 @@ test('ao soltar o acelerador a velocidade permanece e decai lentamente', () => {
   const car=createVehicleState({speed:initial});
   seconds(car,1,{});
   assert.ok(car.speed>6.2 && car.speed<initial);
-  assert.ok(car.distance>6.4 && car.distance<initial);
+  assert.ok(car.distance>6.4*TRAVEL_SCALE && car.distance<initial*TRAVEL_SCALE);
   seconds(car,3,{});
   assert.ok(car.speed>4, 'continua embalado depois de quatro segundos');
 });
 test('freio responde imediatamente e mais rápido que a aceleração, mesmo após acelerar', () => {
-  const car=seconds(createVehicleState(),1,{throttle:1});
-  assert.ok(car.driveAcceleration>6);
+  const car=seconds(createVehicleState(),3,{throttle:1});
+  assert.ok(car.driveAcceleration>2.7);
   const before=car.speed;
   stepVehicle(car,{brake:1,throttle:1},FIXED_STEP);
   assert.ok(car.speed<before);
@@ -145,7 +145,20 @@ test('ré ao soltar pedal também conserva inércia sem cruzar o repouso', () =>
   const car=createVehicleState({speed:-5});
   seconds(car,1,{});
   assert.ok(car.speed < -4.2);
-  assert.ok(car.z>4.4);
+  assert.ok(car.z>4.4*TRAVEL_SCALE);
   seconds(car,20,{});
   assert.equal(Math.abs(car.speed),0);
+});
+
+
+test('ganho de velocidade agora é gradual: 20 km/h em cerca de dois segundos e 50 em cerca de cinco', () => {
+  const car=createVehicleState();
+  let time20=null,time50=null;
+  for(let i=1;i<=1200;i++){
+    stepVehicle(car,{throttle:1},FIXED_STEP);
+    if(time20==null && car.speed*3.6>=20)time20=i*FIXED_STEP;
+    if(time50==null && car.speed*3.6>=50){time50=i*FIXED_STEP;break;}
+  }
+  assert.ok(time20>1.9&&time20<2.5,'0–20: '+time20+' s');
+  assert.ok(time50>4.8&&time50<5.6,'0–50: '+time50+' s');
 });

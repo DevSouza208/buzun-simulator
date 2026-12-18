@@ -7,7 +7,7 @@ import { SPAWN, elevation, terrainHeight, drivingHeight } from './world.js';
 import { sampleVehicleGround } from './vehicle-ground.js';
 import { CHUNK_SIZE } from './chunks.js';
 import { bindSettings, getRenderDistance, getControls } from './settings.js';
-import { createVehicleState, stepVehicle, MAX_FORWARD_SPEED, FIXED_STEP } from './driving.js';
+import { createVehicleState, stepVehicle, MAX_FORWARD_SPEED, FIXED_STEP, worldKphToGameKph } from './driving.js';
 import { createFixedClock, createFrameMeter, chaseFraming, createTravelMeter } from './frame-timing.js';
 
 const $ = id => document.getElementById(id);
@@ -293,7 +293,7 @@ function frame(now) {
     stepVehicle(player,ctrl,step,grade);
   });
   const actualSpeed=travelMeter.sample(elapsed,player.distance-distanceBefore);
-  if (actualSpeed!=null) measuredKph=actualSpeed;
+  if (actualSpeed!=null) measuredKph=worldKphToGameKph(actualSpeed);
   if (Math.abs(player.speed)<.025) {
     measuredKph=0;
     travelMeter.reset();

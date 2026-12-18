@@ -1,8 +1,14 @@
-// Unidades do mundo: metros, segundos, m/s e radianos.
+// Unidades do mundo: metros, segundos e radianos. A velocidade interna
+// é em m/s indicados no jogo; a distância no mapa é multiplicada por 1,5.
 // Cabeçalho 0 aponta para -Z; +PI/2 aponta para +X.
 export const MAX_FORWARD_SPEED = 26;
 export const MAX_REVERSE_SPEED = 10;
 export const FIXED_STEP = 1 / 120;
+// Calibração arcade deliberada: a cada metro indicado, percorre 1,5 m do mapa.
+export const TRAVEL_SCALE = 1.5;
+export const FORWARD_ACCELERATION = 2.8;
+export const REVERSE_ACCELERATION = 2.2;
+export function worldKphToGameKph(worldKph) { return worldKph / TRAVEL_SCALE; }
 export const WHEELBASE = 2 * 1.44 * .78;
 export const TRACK_WIDTH = 2 * 1.02 * .78;
 // Ajuste arcade: capacidade de completar as curvas do circuito inclusive
@@ -44,8 +50,8 @@ export function stepVehicle(state, input, dt, grade = 0) {
   let targetAcceleration = 0;
 
   // O freio tem prioridade sobre o acelerador; após parar, engata ré.
-  if (brake) targetAcceleration = -(state.speed > 0.2 ? 12 : 4.8) * brake;
-  else if (throttle) targetAcceleration = (state.speed < -0.2 ? 12 : 6.8) * throttle;
+  if (brake) targetAcceleration = -(state.speed > 0.2 ? 12 : REVERSE_ACCELERATION) * brake;
+  else if (throttle) targetAcceleration = (state.speed < -0.2 ? 12 : FORWARD_ACCELERATION) * throttle;
 
   // A força motriz cresce progressivamente, simulando a massa do carro.
   // O freio responde mais rápido que o motor e nunca herda a aceleração
@@ -94,7 +100,9 @@ export function stepVehicle(state, input, dt, grade = 0) {
 
   // Cinemática dos dois eixos: o centro do carro segue o arco definido
   // pelo ângulo dianteiro e o entre-eixos. A traseira não pivota no lugar.
-  const horizontalSpeed = state.speed / Math.hypot(1, grade);
+  // O mesmo fator alimenta deslocamento e velocidade angular, preservando
+  // o raio de curva ao aumentar a distância por segundo.
+  const horizontalSpeed = state.speed * TRAVEL_SCALE / Math.hypot(1, grade);
   const tangent = Math.tan(state.steerAngle);
   const beta = Math.atan(tangent/2);
   state.yawRate = horizontalSpeed * Math.cos(beta) * tangent / WHEELBASE;

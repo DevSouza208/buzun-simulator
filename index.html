@@ -4,13 +4,13 @@
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
   <meta name="theme-color" content="#182624">
-  <title>Buzun Simulator — v0.0.6</title>
+  <title>Buzun Simulator — v0.0.7</title>
   <link rel="stylesheet" href="./src/styles.css">
 </head>
 <body>
   <canvas id="game" aria-label="Área 3D de direção livre"></canvas>
   <header class="topbar">
-    <div class="brand"><strong>BUZUN<span>.</span></strong><small>SIMULATOR / 0.0.6</small></div>
+    <div class="brand"><strong>BUZUN<span>.</span></strong><small>SIMULATOR / 0.0.7</small></div>
     <div class="actions">
       <button type="button" id="camera" title="Alternar câmera (C)" aria-label="Alternar câmera">Câmera</button>
       <button type="button" id="reset" title="Reposicionar (R)">Reiniciar</button>
@@ -18,8 +18,8 @@
     </div>
   </header>
   <div class="status" id="status" role="status">Carregando a cena 3D...</div>
-  <section class="dashboard" aria-label="Velocímetro medido pelo deslocamento real">
-    <div class="speed-top"><span>VELOCIDADE</span><span id="gear">N</span></div>
+  <section class="dashboard" aria-label="Velocímetro de jogo calibrado para deslocamento 1,5 vezes maior">
+    <div class="speed-top"><span title="Velocidade indicada · deslocamento 1,5×">VELOCIDADE</span><span id="gear">N</span></div>
     <div class="speed"><strong id="speed">00</strong><span>km/h</span></div>
     <div class="track"><div id="speed-bar"></div></div>
     <div class="telemetry"><span id="odometer" title="Distância percorrida">0 m</span><span id="fps" title="Quadros por segundo">— FPS</span></div>

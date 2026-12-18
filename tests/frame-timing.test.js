@@ -1,7 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { createFixedClock, createFrameMeter, createTravelMeter, chaseFraming } from '../src/frame-timing.js';
-import { createVehicleState, stepVehicle, FIXED_STEP } from '../src/driving.js';
+import { createVehicleState, stepVehicle, FIXED_STEP, TRAVEL_SCALE, worldKphToGameKph } from '../src/driving.js';
 const approx = (a,b,eps=1e-8) => assert.ok(Math.abs(a-b)<eps,a+' != '+b);
 
 test('cinco FPS e sessenta FPS percorrem a mesma distância em cinco segundos reais',()=>{
@@ -18,7 +18,7 @@ test('cinco FPS e sessenta FPS percorrem a mesma distância em cinco segundos re
     approx(car.distance,Math.abs(car.z));
   }
 });
-test('25 km/h mantidos representam 6,944 m por segundo até a 5 FPS',()=>{
+test('aferição física: 25 km/h reais representam 6,944 m por segundo até a 5 FPS',()=>{
   const meter=createTravelMeter(.99),clock=createFixedClock(FIXED_STEP);
   let x=0,kph=null;
   for(let i=0;i<5;i++){
@@ -70,7 +70,7 @@ test('câmera em tela retrato fica mais afastada e inclinada para o solo',()=>{
 });
 
 
-test('deslocamento do veículo real, odômetro e velocímetro coincidem a 25 km/h em 5 e 60 FPS',()=>{
+test('calibração 1,5×: odômetro real e velocímetro de jogo coincidem em 5 e 60 FPS',()=>{
   for(const fps of [5,60]){
     const clock=createFixedClock(FIXED_STEP);
     const car=createVehicleState({speed:25/3.6});
@@ -83,8 +83,26 @@ test('deslocamento do veículo real, odômetro e velocímetro coincidem a 25 km/
       clock.advance(1/fps,dt=>stepVehicle(car,{throttle:1e-10},dt));
       kph=meter.sample(1/fps,car.distance-before);
     }
-    approx(car.distance,25/3.6,1e-6);
-    approx(-car.z,25/3.6,1e-6);
-    approx(kph,25,1e-6);
+    approx(car.distance,25/3.6*TRAVEL_SCALE,1e-6);
+    approx(-car.z,25/3.6*TRAVEL_SCALE,1e-6);
+    approx(kph,25*TRAVEL_SCALE,1e-6);
+    approx(worldKphToGameKph(kph),25,1e-6);
+  }
+});
+
+
+test('20, 50 e 94 indicados percorrem exatamente 50% mais por segundo, sem adulterar a distância medida',()=>{
+  for(const gameKph of [20,50,93.6]){
+    const clock=createFixedClock(FIXED_STEP);
+    const car=createVehicleState({speed:gameKph/3.6});
+    const meter=createTravelMeter(.99);
+    let kph;
+    for(let i=0;i<60;i++){
+      const before=car.distance;
+      clock.advance(1/60,dt=>stepVehicle(car,{throttle:1e-10},dt));
+      kph=meter.sample(1/60,car.distance-before);
+    }
+    approx(car.distance,gameKph/3.6*1.5,1e-6);
+    approx(worldKphToGameKph(kph),gameKph,1e-6);
   }
 });
