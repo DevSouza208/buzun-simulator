@@ -7,7 +7,14 @@
   --panel: rgba(20, 36, 34, .95);
   --accent: #d1ef82;
 }
-* { box-sizing: border-box; }
+* {
+  box-sizing: border-box;
+  -webkit-user-select: none;
+  user-select: none;
+  -webkit-touch-callout: none;
+  -webkit-tap-highlight-color: transparent;
+}
+#game, .touch, .touch button { -webkit-user-drag: none; }
 body { margin: 0; overflow: hidden; overscroll-behavior: none; user-select: none; }
 #game { position: fixed; inset: 0; width: 100%; height: 100%; display: block; touch-action: none; }
 .topbar { position: fixed; inset: max(16px, env(safe-area-inset-top)) max(18px, env(safe-area-inset-right)) auto max(18px, env(safe-area-inset-left)); display: flex; align-items: center; justify-content: space-between; gap: 8px; pointer-events: none; }

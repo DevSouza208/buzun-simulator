@@ -2,12 +2,22 @@ import * as THREE from 'https://cdn.jsdelivr.net/npm/three@0.180.0/build/three.m
 import { createCar } from './car.js';
 import { createInput } from './input.js';
 import { createTerrain } from './terrain.js';
+import { createRoads } from './roads.js';
+import { SPAWN, elevation, terrainHeight, drivingHeight } from './world.js';
+import { sampleVehicleGround } from './vehicle-ground.js';
 import { CHUNK_SIZE } from './chunks.js';
 import { bindSettings, getRenderDistance } from './settings.js';
-import { createVehicleState, stepVehicle, modelYawFromHeading, MAX_FORWARD_SPEED, FIXED_STEP } from './driving.js';
+import { stepVehicle, MAX_FORWARD_SPEED, FIXED_STEP } from './driving.js';
 
 const $ = id => document.getElementById(id);
 const canvas = $('game');
+// Safari/iOS também usa seleção nativa e callout por toque longo.
+document.addEventListener('selectstart', event => event.preventDefault());
+document.addEventListener('contextmenu', event => {
+  if (event.target.closest?.('#game, .touch, .topbar')) event.preventDefault();
+});
+canvas.addEventListener('touchstart', event => event.preventDefault(), { passive: false });
+canvas.addEventListener('touchmove', event => event.preventDefault(), { passive: false });
 const scene = new THREE.Scene();
 const sky = '#b9d5dd';
 scene.background = new THREE.Color(sky);
@@ -36,9 +46,10 @@ scene.add(car);
 
 // O terreno 1 × 1 m agora é organizado em chunks reais e reciclado ao
 // redor do jogador. O renderizador só recebe a janela de chunks ativos.
-const terrain = createTerrain(scene);
+const terrain = createTerrain(scene, elevation);
+createRoads(scene);
 let renderDistance = getRenderDistance();
-let player = createVehicleState();
+let player = { ...SPAWN };
 let paused = false;
 const input = createInput($('touch'), () => !paused);
 let cameraMode = 0;
@@ -48,6 +59,9 @@ let last = performance.now();
 let pointer = null;
 const desired = new THREE.Vector3();
 const target = new THREE.Vector3();
+const forward = new THREE.Vector3(), right = new THREE.Vector3(), up = new THREE.Vector3(), back = new THREE.Vector3();
+const rotation = new THREE.Matrix4();
+let groundPose = sampleVehicleGround(player, drivingHeight);
 
 function applyRenderDistance() {
   // A borda mais próxima pode ficar a apenas raio × 32 m do carro, e
@@ -86,30 +100,42 @@ const settings = bindSettings({
 });
 
 function updateScene(dt, ctrl) {
-  car.position.set(player.x, 0, player.z);
-  car.rotation.y = modelYawFromHeading(player.yaw);
+  groundPose = sampleVehicleGround(player, drivingHeight);
+  const fx = Math.sin(player.yaw), fz = -Math.cos(player.yaw);
+  forward.set(fx, groundPose.grade, fz).normalize();
+  right.set(Math.cos(player.yaw), groundPose.crossSlope, Math.sin(player.yaw)).normalize();
+  up.copy(right).cross(forward).normalize();
+  right.copy(forward).cross(up).normalize();
+  back.copy(forward).negate();
+  car.quaternion.setFromRotationMatrix(rotation.makeBasis(right, up, back));
+  car.position.set(player.x, groundPose.height, player.z);
   const lean = THREE.MathUtils.clamp(-ctrl.steer * Math.abs(player.speed) * .003, -.055, .055);
   car.userData.shell.rotation.z = THREE.MathUtils.lerp(car.userData.shell.rotation.z, lean, Math.min(dt * 6, 1));
   const anchorX = Math.round(player.x / 20) * 20;
   const anchorZ = Math.round(player.z / 20) * 20;
   terrain.update(player.x, player.z, renderDistance);
-  sun.position.set(anchorX - 12, 22, anchorZ + 12);
-  sun.target.position.set(anchorX, 0, anchorZ);
+  const anchorY = terrainHeight(anchorX,anchorZ);
+  sun.position.set(anchorX - 12, anchorY + 22, anchorZ + 12);
+  sun.target.position.set(anchorX, anchorY, anchorZ);
 }
 
 function updateCamera(dt, instant = false) {
   const angle = player.yaw + yawOrbit;
   const fx = Math.sin(angle), fz = -Math.cos(angle);
   if (cameraMode === 0) {
-    desired.set(player.x - fx * 6.8, 2.9 + pitchOrbit * 2, player.z - fz * 6.8);
-    target.set(player.x + fx * 5.2, 1.3 + pitchOrbit, player.z + fz * 5.2);
+    desired.set(player.x - fx * 6.8, groundPose.height + 2.9 + pitchOrbit * 2, player.z - fz * 6.8);
+    desired.y = Math.max(desired.y, terrainHeight(desired.x,desired.z)+1.8);
+    const tx = player.x + fx * 5.2, tz = player.z + fz * 5.2;
+    target.set(tx, terrainHeight(tx,tz) + 1.3 + pitchOrbit, tz);
     car.visible = true;
   } else {
-    desired.set(player.x + Math.sin(player.yaw), 1.84, player.z - Math.cos(player.yaw));
+    const cx = player.x + Math.sin(player.yaw), cz = player.z - Math.cos(player.yaw);
+    desired.set(cx, drivingHeight(cx,cz)+1.84, cz);
     target.set(desired.x + fx * 20, desired.y + pitchOrbit * 3, desired.z + fz * 20);
     car.visible = false;
   }
   camera.position.lerp(desired, instant ? 1 : 1 - Math.exp(-dt * (cameraMode === 0 ? 4.5 : 8)));
+  camera.position.y = Math.max(camera.position.y, terrainHeight(camera.position.x,camera.position.z)+1.1);
   camera.lookAt(target);
 }
 
@@ -120,7 +146,7 @@ function hud() {
   $('speed-bar').style.width = Math.min(100, kph / (MAX_FORWARD_SPEED * 3.6) * 100) + '%';
 }
 function reset() {
-  player = createVehicleState();
+  player = { ...SPAWN };
   accumulator = 0;
   yawOrbit = 0;
   pitchOrbit = .15;
@@ -190,7 +216,8 @@ function frame(now) {
   // Passos fixos desacoplam a dirigibilidade da taxa de quadros.
   accumulator += dt;
   while (accumulator >= FIXED_STEP) {
-    stepVehicle(player, ctrl, FIXED_STEP);
+    const grade = sampleVehicleGround(player,terrainHeight).grade;
+    stepVehicle(player, ctrl, FIXED_STEP, grade);
     accumulator -= FIXED_STEP;
   }
   updateScene(dt, ctrl);

@@ -29,6 +29,9 @@ export function createInput(root, canDrive = () => true) {
     if (document.hidden) releaseAll();
   });
   for (const button of buttons) {
+    // O toque prolongado não deve selecionar o rótulo nem abrir a lupa do iOS.
+    button.addEventListener('touchstart', event => event.preventDefault(), { passive: false });
+    button.addEventListener('touchmove', event => event.preventDefault(), { passive: false });
     button.addEventListener('pointerdown', event => {
       if (!canDrive() || (event.pointerType === 'mouse' && event.button !== 0)) return;
       event.preventDefault();

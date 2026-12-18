@@ -38,17 +38,40 @@ export function createTerrain(scene, heightAt = () => 0) {
       const data = sampleChunk(cx, cz, heightAt);
       // Terrenos planos têm apenas dois triângulos; quando houver relevo,
       // haverá um vértice por metro, usando exatamente a mesma grade lógica.
-      const geometry = data.flat ? flatGeometry :
+      let useFlat = data.flat;
+      if (useFlat) {
+        const level = data.heights[0];
+        for (let i=0; i<=CHUNK_SIZE && useFlat; i++) {
+          const x=data.originX+i, z=data.originZ+i;
+          useFlat = Math.abs(heightAt(x,data.originZ-1)-level)<1e-6 &&
+            Math.abs(heightAt(x,data.originZ+CHUNK_SIZE+1)-level)<1e-6 &&
+            Math.abs(heightAt(data.originX-1,z)-level)<1e-6 &&
+            Math.abs(heightAt(data.originX+CHUNK_SIZE+1,z)-level)<1e-6;
+        }
+      }
+      const geometry = useFlat ? flatGeometry :
         new THREE.PlaneGeometry(CHUNK_SIZE, CHUNK_SIZE, CHUNK_SIZE, CHUNK_SIZE).rotateX(-Math.PI / 2);
-      if (!data.flat) {
+      if (!useFlat) {
         const positions = geometry.getAttribute('position');
         for (let i = 0; i < positions.count; i++) positions.setY(i, data.heights[i]);
         positions.needsUpdate = true;
-        geometry.computeVertexNormals();
+        // A mesma derivada global em ambos os lados da fronteira evita
+        // costuras de iluminação mesmo quando o relevo muda entre chunks.
+        const normals = geometry.getAttribute('normal');
+        for (let z = 0; z <= CHUNK_SIZE; z++) {
+          for (let x = 0; x <= CHUNK_SIZE; x++) {
+            const wx = data.originX+x, wz = data.originZ+z;
+            const dx = (heightAt(wx+1,wz)-heightAt(wx-1,wz))/2;
+            const dz = (heightAt(wx,wz+1)-heightAt(wx,wz-1))/2;
+            const len = Math.hypot(dx,1,dz);
+            normals.setXYZ(z*(CHUNK_SIZE+1)+x,-dx/len,1/len,-dz/len);
+          }
+        }
+        normals.needsUpdate = true;
       }
       const mesh = new THREE.Mesh(geometry, material);
       mesh.name = 'chunk:' + cx + ',' + cz;
-      mesh.position.set(data.originX + CHUNK_SIZE / 2, data.flat ? data.heights[0] : 0, data.originZ + CHUNK_SIZE / 2);
+      mesh.position.set(data.originX + CHUNK_SIZE / 2, useFlat ? data.heights[0] : 0, data.originZ + CHUNK_SIZE / 2);
       mesh.receiveShadow = true;
       group.add(mesh);
       return { mesh, data };

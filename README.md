@@ -1,8 +1,8 @@
-# Buzun Simulator — 0.0.2
+# Buzun Simulator — 0.0.3
 
 Reinício do projeto. A versão anterior está preservada na branch `legacy`.
 
-Nesta etapa há somente um carro em um terreno 3D plano, dividido em células de 1 × 1 m e chunks de 32 × 32 m, com direção livre, velocímetro e ajustes de vídeo. O terreno é gerado ao redor do veículo sem limites de exploração. Não há mapas reais, ruas, rotas, editor, passageiros ou economia.
+Nesta etapa há somente um carro em um terreno 3D com relevo fictício, células de 1 × 1 m e chunks de 32 × 32 m. Uma rua vetorial forma um circuito quadrado com cantos arredondados para validar elevações e curvas. O terreno é gerado ao redor do veículo sem limites de exploração. Ainda não há mapas reais, cruzamentos, rotas, editor, passageiros ou economia.
 
 ## Executar
 
@@ -26,11 +26,14 @@ Acesse http://localhost:5173. É necessário um navegador com WebGL 2 e acesso �
 
 ## Arquitetura
 
-- `src/driving.js`: física independente da renderização, em metros e segundos. Coeficientes da dirigibilidade anterior mantidos; sem dependências de terreno ou malha viária.
+- `src/driving.js`: física independente da renderização, em metros e segundos. Coeficientes da dirigibilidade anterior mantidos; módulo recebe apenas a inclinação longitudinal para aplicar gravidade quando em movimento.
 - `src/car.js`: modelo low-poly anterior, isolado.
 - `src/input.js`: teclado, toque e gamepad.
 - `src/chunks.js`: coordenadas de célula e chunk, amostragem de altitudes e janela de streaming independente do Three.js.
-- `src/terrain.js`: malhas dos chunks. Cada região plana usa uma geometria compartilhada de dois triângulos em vez de 1.024 cubos; os chunks com relevo poderão usar 33 × 33 vértices. A altura atual é sempre zero.
+- `src/terrain.js`: malhas dos chunks. Cada região plana usa uma geometria compartilhada de dois triângulos em vez de 1.024 cubos; os chunks com relevo usam 33 × 33 vértices, com altura e normais amostradas no mundo para evitar fissuras entre regiões.
+- `src/world.js`: circuito original de 96 × 96 m entre eixos, quatro retas e quatro arcos de raio 12 m, pista de 7,2 m e relevo de 0 a 6 m.
+- `src/roads.js`: gera a malha do asfalto e suas marcações de forma contínua sobre a altura triangulada do terreno.
+- `src/vehicle-ground.js`: consulta altura nas quatro rodas para alinhar veículo à inclinação longitudinal e lateral.
 - `src/settings.js`: menu de vídeo e persistência da preferência no navegador.
 - `src/main.js`: cena, terreno, câmera e ciclo de atualização a 120 passos de física por segundo.
 
@@ -40,4 +43,4 @@ A distância de renderização é o raio da janela quadrada de chunks em torno d
 
 Validação com `npm run verify`.
 
-Próxima etapa: somente depois de aprovar a direção, criar o sistema de segmentos de rua e conexões, antes de trazer rotas ou qualquer mapa real.
+Próxima etapa: validar o circuito no celular e no PC, depois criar nós de conexão e cruzamentos entre diferentes vias. O circuito é uma única malha simples de teste; a futura malha de cidade poderá ser repartida em chunks.
