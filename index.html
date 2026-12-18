@@ -4,16 +4,17 @@
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
   <meta name="theme-color" content="#182624">
-  <title>Buzun Simulator — v0.0.1</title>
+  <title>Buzun Simulator — v0.0.2</title>
   <link rel="stylesheet" href="./src/styles.css">
 </head>
 <body>
   <canvas id="game" aria-label="Área 3D de direção livre"></canvas>
   <header class="topbar">
-    <div class="brand"><strong>BUZUN<span>.</span></strong><small>SIMULATOR / 0.0.1</small></div>
+    <div class="brand"><strong>BUZUN<span>.</span></strong><small>SIMULATOR / 0.0.2</small></div>
     <div class="actions">
       <button type="button" id="camera" title="Alternar câmera (C)" aria-label="Alternar câmera">Câmera</button>
       <button type="button" id="reset" title="Reposicionar (R)">Reiniciar</button>
+      <button type="button" id="settings-button" title="Ajustes (Esc)" aria-haspopup="dialog">Ajustes</button>
     </div>
   </header>
   <div class="status" id="status" role="status">Carregando a cena 3D...</div>
@@ -33,6 +34,29 @@
       <button data-drive="accelerate" aria-label="Acelerar" aria-pressed="false">Acelerar</button>
     </div>
   </nav>
+  <dialog id="settings-dialog" class="settings-dialog" aria-labelledby="settings-title">
+    <header class="settings-header">
+      <h1 id="settings-title">Ajustes</h1>
+      <button type="button" id="settings-close" aria-label="Fechar ajustes">✕</button>
+    </header>
+    <div class="settings-tabs" role="tablist" aria-label="Categorias de ajustes">
+      <button type="button" role="tab" id="video-tab" aria-selected="true" aria-controls="video-panel">Vídeo</button>
+    </div>
+    <section role="tabpanel" id="video-panel" aria-labelledby="video-tab">
+      <div class="setting-label">
+        <label for="render-distance">Distância de renderização</label>
+        <output for="render-distance" id="render-value">5 chunks</output>
+      </div>
+      <input type="range" id="render-distance" min="2" max="8" step="1" value="5" aria-describedby="render-estimate render-note">
+      <div class="range-ends"><span>2 chunks</span><span>8 chunks</span></div>
+      <p class="render-estimate" id="render-estimate"></p>
+      <p id="render-note" class="setting-note">Distâncias menores carregam menos terreno e podem melhorar o desempenho.</p>
+    </section>
+    <footer class="settings-footer">
+      <button type="button" id="settings-default">Restaurar padrão</button>
+      <button type="button" id="settings-done">Voltar ao jogo</button>
+    </footer>
+  </dialog>
   <script type="module">
     import('./src/main.js').catch(error => {
       document.getElementById('status').textContent = 'Não foi possível iniciar a cena 3D. Verifique a conexão e o suporte a WebGL, depois recarregue a página.';

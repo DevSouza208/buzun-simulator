@@ -1,6 +1,9 @@
 import * as THREE from 'https://cdn.jsdelivr.net/npm/three@0.180.0/build/three.module.js';
 import { createCar } from './car.js';
 import { createInput } from './input.js';
+import { createTerrain } from './terrain.js';
+import { CHUNK_SIZE } from './chunks.js';
+import { bindSettings, getRenderDistance } from './settings.js';
 import { createVehicleState, stepVehicle, modelYawFromHeading, MAX_FORWARD_SPEED, FIXED_STEP } from './driving.js';
 
 const $ = id => document.getElementById(id);
@@ -31,21 +34,13 @@ const camera = new THREE.PerspectiveCamera(60, 1, .1, 400);
 const car = createCar();
 scene.add(car);
 
-// Plano reciclado ao redor do veículo. A grade mantém o alinhamento no mundo.
-// A neblina esconde suas bordas: o terreno não impõe limites de exploração.
-const ground = new THREE.Mesh(new THREE.PlaneGeometry(800, 800),
-  new THREE.MeshLambertMaterial({ color: '#7a9780' }));
-ground.rotation.x = -Math.PI / 2;
-ground.receiveShadow = true;
-scene.add(ground);
-const grid = new THREE.GridHelper(800, 160, '#617c6d', '#617c6d');
-grid.position.y = .008;
-grid.material.transparent = true;
-grid.material.opacity = .28;
-scene.add(grid);
-
+// O terreno 1 × 1 m agora é organizado em chunks reais e reciclado ao
+// redor do jogador. O renderizador só recebe a janela de chunks ativos.
+const terrain = createTerrain(scene);
+let renderDistance = getRenderDistance();
 let player = createVehicleState();
-const input = createInput($('touch'));
+let paused = false;
+const input = createInput($('touch'), () => !paused);
 let cameraMode = 0;
 let yawOrbit = 0, pitchOrbit = .15;
 let accumulator = 0;
@@ -54,6 +49,42 @@ let pointer = null;
 const desired = new THREE.Vector3();
 const target = new THREE.Vector3();
 
+function applyRenderDistance() {
+  // A borda mais próxima pode ficar a apenas raio × 32 m do carro, e
+  // a câmera pode estar alguns metros atrás dele. O fog protege esse limite.
+  // Em telas largas, o canto do frustum alcança mais longe que seu centro:
+  // ajuste a neblina em profundidade para não expor as bordas laterais.
+  const halfHeight = Math.tan(THREE.MathUtils.degToRad(camera.fov / 2));
+  const cornerRatio = 1 / Math.hypot(1, halfHeight, halfHeight * camera.aspect);
+  const far = (renderDistance * CHUNK_SIZE - 16) * cornerRatio;
+  scene.fog.near = far * .48;
+  scene.fog.far = far;
+  camera.far = far + 32;
+  camera.updateProjectionMatrix();
+}
+applyRenderDistance();
+
+const settings = bindSettings({
+  initial: renderDistance,
+  onChange(distance) {
+    renderDistance = distance;
+    applyRenderDistance();
+    terrain.update(player.x, player.z, renderDistance);
+  },
+  onOpen() {
+    paused = true;
+    input.releaseAll();
+    pointer = null;
+    accumulator = 0;
+  },
+  onClose() {
+    input.releaseAll();
+    last = performance.now();
+    accumulator = 0;
+    paused = false;
+  },
+});
+
 function updateScene(dt, ctrl) {
   car.position.set(player.x, 0, player.z);
   car.rotation.y = modelYawFromHeading(player.yaw);
@@ -61,8 +92,7 @@ function updateScene(dt, ctrl) {
   car.userData.shell.rotation.z = THREE.MathUtils.lerp(car.userData.shell.rotation.z, lean, Math.min(dt * 6, 1));
   const anchorX = Math.round(player.x / 20) * 20;
   const anchorZ = Math.round(player.z / 20) * 20;
-  ground.position.set(anchorX, 0, anchorZ);
-  grid.position.set(anchorX, .008, anchorZ);
+  terrain.update(player.x, player.z, renderDistance);
   sun.position.set(anchorX - 12, 22, anchorZ + 12);
   sun.target.position.set(anchorX, 0, anchorZ);
 }
@@ -110,17 +140,18 @@ function toggleCamera() {
 $('reset').addEventListener('click', reset);
 $('camera').addEventListener('click', toggleCamera);
 window.addEventListener('keydown', event => {
-  if (event.repeat) return;
+  if (event.repeat || paused) return;
+  if (event.code === 'Escape') { event.preventDefault(); settings.open(); return; }
   if (event.code === 'KeyR') reset();
   if (event.code === 'KeyC') toggleCamera();
 });
 canvas.addEventListener('pointerdown', event => {
-  if (pointer || (event.pointerType === 'mouse' && event.button !== 0)) return;
+  if (paused || pointer || (event.pointerType === 'mouse' && event.button !== 0)) return;
   pointer = { id: event.pointerId, x: event.clientX, y: event.clientY };
   canvas.setPointerCapture(event.pointerId);
 });
 canvas.addEventListener('pointermove', event => {
-  if (pointer?.id !== event.pointerId) return;
+  if (paused || pointer?.id !== event.pointerId) return;
   yawOrbit = THREE.MathUtils.clamp(yawOrbit - (event.clientX - pointer.x) * .006, -2.2, 2.2);
   pitchOrbit = THREE.MathUtils.clamp(pitchOrbit + (event.clientY - pointer.y) * .004, -.33, .65);
   pointer.x = event.clientX;
@@ -140,7 +171,7 @@ document.addEventListener('visibilitychange', () => {
 function resize() {
   renderer.setSize(innerWidth, innerHeight, false);
   camera.aspect = innerWidth / Math.max(1, innerHeight);
-  camera.updateProjectionMatrix();
+  applyRenderDistance();
 }
 window.addEventListener('resize', resize);
 resize();
@@ -149,6 +180,11 @@ reset();
 function frame(now) {
   const dt = Math.max(0, Math.min((now - last) / 1000, .1));
   last = now;
+  if (paused) {
+    renderer.render(scene, camera);
+    requestAnimationFrame(frame);
+    return;
+  }
   const ctrl = input.read();
   yawOrbit = THREE.MathUtils.clamp(yawOrbit - ctrl.orbit * 1.92 * dt, -2.2, 2.2);
   // Passos fixos desacoplam a dirigibilidade da taxa de quadros.

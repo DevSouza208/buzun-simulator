@@ -49,3 +49,40 @@ kbd { color: #fff; font-weight: 650; font-family: inherit; }
 @media (max-width: 360px) {
   .touch button { min-width: 45px; padding: 6px; }
 }
+
+.settings-dialog {
+  color: #edf4ed;
+  background: #182a25;
+  border: 1px solid #ffffff28;
+  border-radius: 14px;
+  width: min(460px, calc(100vw - 28px));
+  max-height: calc(100dvh - 28px);
+  padding: 0;
+  box-shadow: 0 24px 90px #0a151585;
+  user-select: none;
+}
+.settings-dialog::backdrop { background: #0b15149c; }
+.settings-header { display: flex; justify-content: space-between; align-items: center; padding: 20px 20px 15px; }
+.settings-header h1 { margin: 0; font-size: 24px; letter-spacing: -.035em; }
+.settings-header button { font-size: 16px; min-width: 40px; min-height: 40px; }
+.settings-tabs { display: flex; border-bottom: 1px solid #ffffff18; padding: 0 20px; }
+.settings-tabs button { border-radius: 0; background: transparent; color: var(--accent); border: 0; border-bottom: 2px solid var(--accent); font-weight: 750; font-size: 14px; padding: 12px 20px; }
+#video-panel { padding: 24px 20px; }
+.setting-label { display: flex; gap: 8px; align-items: center; justify-content: space-between; }
+.setting-label label { font-size: 15px; font-weight: 650; }
+.setting-label output { color: var(--accent); font-size: 14px; white-space: nowrap; font-variant-numeric: tabular-nums; font-weight: 700; }
+#render-distance { width: 100%; display: block; margin: 21px 0 8px; accent-color: var(--accent); cursor: pointer; }
+.range-ends { display: flex; justify-content: space-between; font-size: 11px; color: #bbcec2; }
+.render-estimate { font-size: 13px; margin: 20px 0 7px; color: #e5efe7; }
+.setting-note { font-size: 12px; color: #aebfb4; line-height: 1.5; margin: 0; }
+.settings-footer { display: flex; flex-wrap: wrap; justify-content: space-between; gap: 8px; padding: 16px 20px 20px; border-top: 1px solid #ffffff18; }
+.settings-footer button { min-height: 42px; }
+#settings-done { color: #203529; background: var(--accent); font-weight: 750; }
+#settings-done:hover { background: #e1ffa0; }
+@media (max-width: 460px) {
+  .topbar { gap: 5px; }
+  .brand { padding: 10px 8px; }
+  .brand small { font-size: 8px; }
+  .actions { padding: 4px; gap: 2px; }
+  .actions button { padding: 10px 7px; font-size: 11px; }
+}

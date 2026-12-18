@@ -1,13 +1,13 @@
 {
   "name": "buzun-simulator",
-  "version": "0.0.1",
+  "version": "0.0.2",
   "private": true,
   "type": "module",
-  "description": "Buzun — protótipo de direção 3D.",
+  "description": "Buzun \u2014 prot\u00f3tipo de dire\u00e7\u00e3o 3D.",
   "scripts": {
     "start": "python3 -m http.server 5173",
     "test": "node --test tests/*.test.js",
-    "check": "node --check src/main.js && node --check src/car.js && node --check src/driving.js && node --check src/input.js",
+    "check": "node --check src/car.js && node --check src/chunks.js && node --check src/driving.js && node --check src/input.js && node --check src/main.js && node --check src/settings.js && node --check src/terrain.js",
     "verify": "npm run check && npm test"
   },
   "license": "UNLICENSED"

@@ -1,6 +1,6 @@
 const clamp = value => Math.max(-1, Math.min(1, value));
 
-export function createInput(root) {
+export function createInput(root, canDrive = () => true) {
   const keys = new Set();
   const pointers = new Map();
   const buttons = [...root.querySelectorAll('[data-drive]')];
@@ -19,7 +19,7 @@ export function createInput(root) {
     sync();
   }
   window.addEventListener('keydown', event => {
-    if (!drivingKeys.has(event.code)) return;
+    if (!canDrive() || !drivingKeys.has(event.code)) return;
     event.preventDefault();
     keys.add(event.code);
   });
@@ -30,7 +30,7 @@ export function createInput(root) {
   });
   for (const button of buttons) {
     button.addEventListener('pointerdown', event => {
-      if (event.pointerType === 'mouse' && event.button !== 0) return;
+      if (!canDrive() || (event.pointerType === 'mouse' && event.button !== 0)) return;
       event.preventDefault();
       button.setPointerCapture(event.pointerId);
       pointers.set(event.pointerId, button.dataset.drive);
@@ -45,7 +45,7 @@ export function createInput(root) {
   }
 
   function read() {
-    if (document.hidden || !document.hasFocus()) return { throttle: 0, brake: 0, steer: 0, orbit: 0 };
+    if (!canDrive() || document.hidden || !document.hasFocus()) return { throttle: 0, brake: 0, steer: 0, orbit: 0 };
     const active = new Set(pointers.values());
     const held = (action, ...codes) => active.has(action) || codes.some(code => keys.has(code));
     let throttle = Number(held('accelerate', 'KeyW', 'ArrowUp'));
