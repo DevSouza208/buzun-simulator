@@ -1,8 +1,8 @@
-# Buzun Simulator — 0.0.14
+# Buzun Simulator — 0.0.15
 
 Reinício do projeto. A versão anterior está preservada na branch `legacy`.
 
-Nesta etapa há somente um carro em um terreno 3D com relevo fictício, células de 1 × 1 m e chunks de 32 × 32 m. Uma rede vetorial combina o circuito quadrado original com um cruzamento inclinado, uma bifurcação em Y com dois braços curvos e dois encontros em T. O terreno é gerado ao redor do veículo sem limites de exploração. Ainda não há mapas reais, rotas, editor, passageiros ou economia.
+Nesta etapa há somente um carro em um terreno 3D com relevo fictício, células de 1 × 1 m e chunks de 32 × 32 m. Uma rede vetorial combina o circuito quadrado original com um cruzamento inclinado, uma bifurcação em Y com dois braços curvos e dois encontros em T. Os 13 acessos dessas quatro junções possuem faixas de pedestres, linhas de retenção e semáforos. O terreno é gerado ao redor do veículo sem limites de exploração. Ainda não há mapas reais, rotas, editor, passageiros ou economia.
 
 ## Executar
 
@@ -40,7 +40,9 @@ Acesse http://localhost:5173. É necessário um navegador com WebGL 2 e acesso �
 - `src/terrain.js`: malhas dos chunks. Cada região plana usa uma geometria compartilhada de dois triângulos em vez de 1.024 cubos; os chunks com relevo usam 33 × 33 vértices, com altura e normais amostradas no mundo para evitar fissuras entre regiões.
 - `src/world.js`: circuito original de 96 × 96 m entre eixos, quatro retas e quatro arcos de raio 12 m, três vias adicionais de 7,2 m, junções declaradas por coordenadas e vias conectadas, relevo de 0 a 6 m. Curvas cúbicas amostradas por distância.
 - `src/road-surface.js`: união das fitas viárias em cada triângulo da grade, sem superfícies duplicadas; índice espacial compartilhado com a consulta do solo do veículo.
-- `src/roads.js`: gera três malhas estáticas (asfalto, linhas de bordo e faixas centrais), com recorte das pinturas nas junções. O asfalto segue a mesma triangulação e altura usada pelo veículo; nenhum processamento geométrico por quadro.
+- `src/roads.js`: gera quatro malhas estáticas (asfalto, linhas de bordo, faixas centrais e pinturas de travessia/retenção), com recorte das pinturas nas junções. O asfalto segue a mesma triangulação e altura usada pelo veículo; nenhum processamento geométrico por quadro.
+- `src/traffic.js`: posiciona travessias e linhas de retenção nos acessos, fora das interseções, e organiza fases de semáforos por via. Cada fase tem 15 s de verde, 3 s de amarelo e 1 s de vermelho geral; as junções têm ciclos defasados.
+- `src/traffic-signals.js`: sinalização veicular com três malhas instanciadas e mudança de cor ao trocar a fase. Por enquanto não há pedestres, tráfego de NPCs, multas ou controle de conflitos de conversão.
 - `src/vehicle-ground.js`: consulta altura nas quatro rodas para alinhar veículo à inclinação longitudinal e lateral.
 - `src/frame-timing.js`: relógio de física de tempo real, medição de FPS e enquadramento responsivo.
 - `src/settings.js`: menu de vídeo e persistência da preferência no navegador.
@@ -62,4 +64,4 @@ Validação com `npm run verify`. Ao atualizar a versão em package.json, execut
 
 Siga reto por aproximadamente 29 m desde o spawn para o cruzamento na ladeira. Vire à direita para acessar a diagonal ascendente; cerca de 40 m depois está a bifurcação em Y. O braço superior continua subindo até a lateral leste do circuito; o inferior desce até outro encontro em T.
 
-Próxima etapa: testar direção e continuidade visual no PC/celular e transformar as junções declaradas numa rede de navegação. As vias deste protótipo são finitas e agrupadas em três malhas estáticas; para uma cidade maior, serão repartidas em chunks.
+Próxima etapa: testar direção e continuidade visual no PC/celular e transformar as junções declaradas numa rede de navegação. As vias deste protótipo são finitas e agrupadas em quatro malhas estáticas; para uma cidade maior, serão repartidas em chunks.

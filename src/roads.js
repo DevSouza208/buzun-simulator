@@ -1,11 +1,12 @@
 import * as THREE from 'https://cdn.jsdelivr.net/npm/three@0.180.0/build/three.module.js';
-import { ROADS, ROAD_FOOTPRINT, ROAD_LIFT, terrainHeight, roadFootprints, roadMarkingFootprints } from './world.js?v=0.0.14';
-import { indexFootprints, surfaceTiles, meshFromTiles } from './road-surface.js?v=0.0.14';
+import { ROADS, ROAD_FOOTPRINT, ROAD_LIFT, terrainHeight, roadFootprints, roadMarkingFootprints } from './world.js?v=0.0.15';
+import { createTrafficLayout } from './traffic.js?v=0.0.15';
+import { indexFootprints, surfaceTiles, meshFromTiles } from './road-surface.js?v=0.0.15';
 
-export function createRoads(scene){
+export function createRoads(scene,traffic=createTrafficLayout()){
   const group=new THREE.Group();
   group.name='vector-road-network';
-  // Três malhas estáticas para todas as vias. Todas usam o recorte
+  // Malhas estáticas agrupadas por material. Todas usam o recorte
   // exato nos triângulos da altura do terreno, inclusive as pinturas.
   function add(name,index,color,lift,exclude=null){
     const {positions,indices}=meshFromTiles(surfaceTiles(index,exclude),terrainHeight,lift);
@@ -20,9 +21,11 @@ export function createRoads(scene){
   add('asphalt',ROAD_FOOTPRINT,'#424a4b',ROAD_LIFT);
   const {edges,centers}=roadMarkingFootprints();
   // A folga faz as pinturas pararem antes de entrar em outra via.
-  const markingExclusion=indexFootprints(roadFootprints(ROADS,.25));
+  const roadExclusions=roadFootprints(ROADS,.25);
+  const markingExclusion=indexFootprints([...roadExclusions,...traffic.masks]);
   add('edges',indexFootprints(edges),'#f1f0df',ROAD_LIFT+.012,markingExclusion);
   add('lane-markings',indexFootprints(centers),'#e0b953',ROAD_LIFT+.012,markingExclusion);
+  add('crosswalks-and-stop-lines',indexFootprints([...traffic.crosswalks,...traffic.stopLines]),'#f1f0df',ROAD_LIFT+.012,indexFootprints(roadExclusions));
   scene.add(group);
   return group;
 }

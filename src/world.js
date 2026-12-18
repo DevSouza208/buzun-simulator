@@ -1,4 +1,4 @@
-import { ribbonPolygons,indexFootprints,isCovered } from './road-surface.js?v=0.0.14';
+import { ribbonPolygons,indexFootprints,isCovered } from './road-surface.js?v=0.0.15';
 
 // Mapa fictício de testes. Coordenadas X/Z em metros, origem arbitrária.
 // Circuito original e três vias conectadas por junções em relevo.
@@ -171,7 +171,7 @@ export const JUNCTIONS=Object.freeze([
   {id:'south-merge',type:'tee',x:48,z:16,roads:['test-square','lower-fork']},
 ]);
 export const ROAD_SAMPLE_STEP=.5;
-export function roadFootprints(roads=ROADS,extraWidth=0){
+export function roadFootprints(roads=ROADS,extraWidth=0,nodes=JUNCTIONS){
   const ribbons=roads.flatMap(road=>{
     const half=road.width/2+extraWidth;
     return ribbonPolygons(sampleRoadRange(road,0,roadLength(road),ROAD_SAMPLE_STEP),-half,half,road.id);
@@ -179,7 +179,7 @@ export function roadFootprints(roads=ROADS,extraWidth=0){
   // Nós pavimentados: completam as pequenas cunhas entre as seções
   // transversais das vias que chegam ao encontro em ângulos distintos.
   const ids=new Set(roads.map(r=>r.id));
-  for(const node of JUNCTIONS){
+  for(const node of nodes){
     if(!node.roads.every(id=>ids.has(id)))continue;
     const radius=ROAD_WIDTH/2+extraWidth;
     const polygon=Array.from({length:32},(_,i)=>{

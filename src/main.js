@@ -1,16 +1,18 @@
 import * as THREE from 'https://cdn.jsdelivr.net/npm/three@0.180.0/build/three.module.js';
-import { createCar } from './car.js?v=0.0.14';
-import { createInput } from './input.js?v=0.0.14';
-import { createTerrain } from './terrain.js?v=0.0.14';
-import { createRoads } from './roads.js?v=0.0.14';
-import { SPAWN, elevation, terrainHeight, drivingHeight } from './world.js?v=0.0.14';
-import { sampleVehicleGround } from './vehicle-ground.js?v=0.0.14';
-import { CHUNK_SIZE } from './chunks.js?v=0.0.14';
-import { bindSettings, getRenderDistance, getControls } from './settings.js?v=0.0.14';
-import { createVehicleState, stepVehicle, MAX_FORWARD_SPEED, FIXED_STEP, worldKphToGameKph, selectGear, GEARS } from './driving.js?v=0.0.14';
-import { getBindings,bindingLabel } from './bindings.js?v=0.0.14';
-import { bindGearSelector } from './gear-controls.js?v=0.0.14';
-import { createFixedClock, createFrameMeter, chaseFraming, createTravelMeter } from './frame-timing.js?v=0.0.14';
+import { createCar } from './car.js?v=0.0.15';
+import { createInput } from './input.js?v=0.0.15';
+import { createTerrain } from './terrain.js?v=0.0.15';
+import { createTrafficLayout } from './traffic.js?v=0.0.15';
+import { createTrafficSignals } from './traffic-signals.js?v=0.0.15';
+import { createRoads } from './roads.js?v=0.0.15';
+import { SPAWN, elevation, terrainHeight, drivingHeight } from './world.js?v=0.0.15';
+import { sampleVehicleGround } from './vehicle-ground.js?v=0.0.15';
+import { CHUNK_SIZE } from './chunks.js?v=0.0.15';
+import { bindSettings, getRenderDistance, getControls } from './settings.js?v=0.0.15';
+import { createVehicleState, stepVehicle, MAX_FORWARD_SPEED, FIXED_STEP, worldKphToGameKph, selectGear, GEARS } from './driving.js?v=0.0.15';
+import { getBindings,bindingLabel } from './bindings.js?v=0.0.15';
+import { bindGearSelector } from './gear-controls.js?v=0.0.15';
+import { createFixedClock, createFrameMeter, chaseFraming, createTravelMeter } from './frame-timing.js?v=0.0.15';
 
 const $ = id => document.getElementById(id);
 const canvas = $('game');
@@ -54,7 +56,9 @@ scene.add(car);
 // O terreno 1 × 1 m agora é organizado em chunks reais e reciclado ao
 // redor do jogador. O renderizador só recebe a janela de chunks ativos.
 const terrain = createTerrain(scene, elevation);
-createRoads(scene);
+const trafficLayout=createTrafficLayout();
+createRoads(scene,trafficLayout);
+const trafficSignals=createTrafficSignals(scene,trafficLayout);
 let renderDistance = getRenderDistance();
 let player = createVehicleState(SPAWN);
 let paused = false;
@@ -354,6 +358,7 @@ function frame(now) {
     measuredKph=0;
     travelMeter.reset();
   }
+  trafficSignals.update(dt);
   monitorRendering(elapsed);
   updateScene(dt);
   updateCamera(dt);
