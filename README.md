@@ -1,8 +1,8 @@
-# Buzun Simulator — 0.0.17
+# Buzun Simulator — 0.0.18
 
 Reinício do projeto. A versão anterior está preservada na branch `legacy`.
 
-Nesta etapa há um carro em um terreno 3D com relevo fictício, células de 1 × 1 m e chunks de 32 × 32 m. Uma rede vetorial combina o circuito quadrado original com um cruzamento inclinado, uma bifurcação em Y com dois braços curvos e dois encontros em T. Os 13 acessos dessas quatro junções possuem faixas de pedestres, linhas de retenção e semáforos. O terreno é gerado ao redor do veículo sem limites de exploração. A primeira cidade fictícia tem 52 construções divididas em três setores: 23 residenciais ao sul, 25 comerciais ao norte/leste e 4 industriais a oeste. Ainda não há mapas reais, rotas, editor, passageiros ou economia.
+Nesta etapa há um carro em um terreno 3D com relevo fictício, células de 1 × 1 m e chunks de 32 × 32 m. Uma rede vetorial combina o circuito quadrado original com um cruzamento inclinado, uma bifurcação em Y com dois braços curvos e dois encontros em T. Os 13 acessos dessas quatro junções possuem faixas de pedestres, linhas de retenção e semáforos. O terreno é gerado ao redor do veículo sem limites de exploração. A primeira cidade fictícia tem 75 construções divididas em três setores: 37 residenciais ao sul, 32 comerciais ao norte/leste e 6 industriais a oeste. Ainda não há mapas reais, rotas, editor, passageiros ou economia.
 
 ## Executar
 
@@ -30,7 +30,8 @@ Acesse http://localhost:5173. É necessário um navegador com WebGL 2 e acesso �
 ## Arquitetura
 
 - `src/driving.js`: física independente da renderização, em metros e segundos. A aceleração máxima em avanço é de 2,8 m/s² indicados, com avanço mais gradual; o freio mantém os coeficientes anteriores. A força de cada pedal cresce progressivamente. Ao soltar o acelerador, resistência de rolamento e arrasto permitem que o veículo mantenha sua inércia por mais tempo. Direção com ângulo dianteiro progressivo, retorno rápido, entre-eixos real do modelo e limite de esterçamento em função da velocidade. O acerto é arcade, para permitir curvas fechadas no circuito; a inclinação longitudinal aplica gravidade em movimento.
-- `src/car.js`: modelo low-poly anterior, isolado.
+- `src/car.js`: modelo low-poly anterior, usado como fallback se o GLB padrão falhar.
+- `src/vehicle-catalog.js`, `src/kit-car.js` e `src/garage.js`: catálogo, carregamento e substituição do veículo, geometria física medida a partir dos modelos e garagem com filtros e miniaturas. A troca preserva a posição e o odômetro quando possível, para o veículo e retorna ao spawn se houver conflito de colisão.
 - `src/input.js`: teclado, toque, volante e gamepad.
 - `src/gear-controls.js`: botões de seleção D/N/R/P no painel.
 - `src/bindings.js`: registro de ações, atribuições por dispositivo, validação, persistência e leitura de intensidade do gamepad.
@@ -44,7 +45,7 @@ Acesse http://localhost:5173. É necessário um navegador com WebGL 2 e acesso �
 - `src/traffic.js`: posiciona travessias e linhas de retenção nos acessos, fora das interseções, e organiza fases de semáforos por via. Cada fase tem 15 s de verde, 3 s de amarelo e 1 s de vermelho geral; as junções têm ciclos defasados.
 - `src/traffic-signals.js`: sinalização veicular com três malhas instanciadas e mudança de cor ao trocar a fase. Por enquanto não há pedestres, tráfego de NPCs, multas ou controle de conflitos de conversão.
 - `src/city-layout.js`: setores declarativos, lotes orientados pelas tangentes das vias, rejeição de sobreposições, fundações niveladas e índice de colisões por chunk. Ajusta o recuo dos lotes para acomodar rampas com inclinação longitudinal de até 35% no protótipo; lotes que não cabem com segurança geométrica são descartados. Colisão cinemática simples bloqueia o movimento contra um edifício; não simula impacto ou dano.
-- `src/city-access.js`: 64 acessos a entradas principais e garagens, medidos a partir das vistas dos GLBs; patamares, rampas e ligações à calçada seguem o relevo, com malha agrupada por chunk e altura física interpolada pelos mesmos triângulos. Portas secundárias de fundos/laterais não recebem conexão nesta etapa; não é um sistema de acessibilidade regulamentar.
+- `src/city-access.js`: 140 acessos a entradas principais, garagens e portas traseiras, medidos a partir das vistas dos GLBs; patamares, rampas e ligações à calçada seguem o relevo, com malha agrupada por chunk e altura física interpolada pelos mesmos triângulos. As portas traseiras identificadas recebem acesso ao quintal; portas laterais não mapeadas ainda não são conectadas. Não é um sistema de acessibilidade regulamentar.
 - `src/city-models.js` e `src/city.js`: catálogo de modelos low-poly GLB em escala métrica com rotação de fachada e âncoras de entradas, carregamento assíncrono e instâncias por tipo e chunk, reaproveitando modelos e materiais. Caixas provisórias mantêm a ocupação visível até o modelo carregar (ou se houver falha). Sombras dos edifícios são desativadas em dispositivos touch para reduzir custo.
 - `src/vehicle-ground.js`: consulta altura nas quatro rodas para alinhar veículo à inclinação longitudinal e lateral.
 - `src/frame-timing.js`: relógio de física de tempo real, medição de FPS e enquadramento responsivo.
@@ -71,4 +72,4 @@ Próxima etapa: testar direção e continuidade visual no PC/celular e transform
 
 ## Modelos da cidade
 
-Seleção dos pacotes City Kit Suburban 2.0, Commercial 2.1 e Industrial 2.0 de [Kenney](https://www.kenney.nl), CC0. Os arquivos GLB, paletas PNG e licenças correspondentes estão em `assets/kenney/`. O Car Kit enviado fica reservado para a próxima etapa, sem alteração no veículo jogável. O cenário atual mantém as ruas de teste; a cidade poderá crescer com novos setores e quarteirões. As calçadas têm 2 m de largura e acompanham a altura do terreno; ainda não têm meio-fio elevado.
+Seleção dos pacotes City Kit Suburban 2.0, Commercial 2.1 e Industrial 2.0 de [Kenney](https://www.kenney.nl), CC0. Os arquivos GLB, paletas PNG e licenças correspondentes estão em `assets/kenney/`. O Car Kit 3.1 (CC0) contém 25 veículos completos jogáveis; peças e acessórios avulsos não entram no catálogo. O sedã é padrão e o menu Garagem permite trocar sem recarregar. Cada veículo é carregado somente ao escolhê-lo; a prévia utiliza um único atlas WebP. Medidas, rodas, entre-eixos, colisão e enquadramento são individuais; a calibração de aceleração continua compartilhada nesta etapa. O cenário atual mantém as ruas de teste; a cidade poderá crescer com novos setores e quarteirões. As calçadas têm 2 m de largura e acompanham a altura do terreno; ainda não têm meio-fio elevado.

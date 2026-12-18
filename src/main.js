@@ -1,20 +1,23 @@
 import * as THREE from 'https://cdn.jsdelivr.net/npm/three@0.180.0/build/three.module.js';
-import { createCar } from './car.js?v=0.0.17';
-import { createInput } from './input.js?v=0.0.17';
-import { createTerrain } from './terrain.js?v=0.0.17';
-import { createTrafficLayout } from './traffic.js?v=0.0.17';
-import { createTrafficSignals } from './traffic-signals.js?v=0.0.17';
-import { createCityLayout, indexCity, stopAtBuilding, cityGroundHeight } from './city-layout.js?v=0.0.17';
-import { createCity } from './city.js?v=0.0.17';
-import { createRoads } from './roads.js?v=0.0.17';
-import { SPAWN, elevation, terrainHeight, drivingHeight } from './world.js?v=0.0.17';
-import { sampleVehicleGround } from './vehicle-ground.js?v=0.0.17';
-import { CHUNK_SIZE } from './chunks.js?v=0.0.17';
-import { bindSettings, getRenderDistance, getControls } from './settings.js?v=0.0.17';
-import { createVehicleState, stepVehicle, MAX_FORWARD_SPEED, FIXED_STEP, worldKphToGameKph, selectGear, GEARS } from './driving.js?v=0.0.17';
-import { getBindings,bindingLabel } from './bindings.js?v=0.0.17';
-import { bindGearSelector } from './gear-controls.js?v=0.0.17';
-import { createFixedClock, createFrameMeter, chaseFraming, createTravelMeter } from './frame-timing.js?v=0.0.17';
+import { createKitCar, disposeCar } from './kit-car.js?v=0.0.18';
+import { DEFAULT_VEHICLE, PROTOTYPE_VEHICLE } from './vehicle-catalog.js?v=0.0.18';
+import { bindGarage } from './garage.js?v=0.0.18';
+import { createCar } from './car.js?v=0.0.18';
+import { createInput } from './input.js?v=0.0.18';
+import { createTerrain } from './terrain.js?v=0.0.18';
+import { createTrafficLayout } from './traffic.js?v=0.0.18';
+import { createTrafficSignals } from './traffic-signals.js?v=0.0.18';
+import { createCityLayout, indexCity, stopAtBuilding, cityGroundHeight, collidesWithCity } from './city-layout.js?v=0.0.18';
+import { createCity } from './city.js?v=0.0.18';
+import { createRoads } from './roads.js?v=0.0.18';
+import { SPAWN, elevation, terrainHeight, drivingHeight } from './world.js?v=0.0.18';
+import { sampleVehicleGround } from './vehicle-ground.js?v=0.0.18';
+import { CHUNK_SIZE } from './chunks.js?v=0.0.18';
+import { bindSettings, getRenderDistance, getControls } from './settings.js?v=0.0.18';
+import { createVehicleState, stepVehicle, MAX_FORWARD_SPEED, FIXED_STEP, worldKphToGameKph, gameKphToWorldKph, selectGear, GEARS } from './driving.js?v=0.0.18';
+import { getBindings,bindingLabel } from './bindings.js?v=0.0.18';
+import { bindGearSelector } from './gear-controls.js?v=0.0.18';
+import { createFixedClock, createFrameMeter, chaseFraming, createTravelMeter } from './frame-timing.js?v=0.0.18';
 
 const $ = id => document.getElementById(id);
 const canvas = $('game');
@@ -52,7 +55,12 @@ renderer.shadowMap.enabled = true;
 renderer.shadowMap.type = THREE.PCFSoftShadowMap;
 
 const camera = new THREE.PerspectiveCamera(60, 1, .1, 400);
-const car = createCar();
+let vehicle=DEFAULT_VEHICLE,car;
+try{car=await createKitCar(vehicle);}
+catch(error){
+  console.warn('Buzun: veículo padrão indisponível, usando protótipo',error);
+  vehicle=PROTOTYPE_VEHICLE;car=createCar();
+}
 scene.add(car);
 
 // O terreno 1 × 1 m agora é organizado em chunks reais e reciclado ao
@@ -66,7 +74,7 @@ const city=createCity(scene,cityIndex,{shadows:!mobile});
 const cityDrivingHeight=(x,z)=>cityGroundHeight(cityIndex,x,z,drivingHeight);
 const cityTerrainHeight=(x,z)=>cityGroundHeight(cityIndex,x,z,terrainHeight);
 let renderDistance = getRenderDistance();
-let player = createVehicleState(SPAWN);
+let player = createVehicleState({...SPAWN,vehicle});
 let paused = false;
 let gearFeedbackTimer;
 const gearControls=bindGearSelector($('gear-selector'),requestGear);
@@ -119,22 +127,32 @@ const settings = bindSettings({
     terrain.update(player.x, player.z, renderDistance);
     city.update(player.x, player.z, renderDistance);
   },
-  onOpen() {
-    paused = true;
-    input.releaseAll();
-    pointer = null;
-    clock.reset();
-    frameMeter.reset();
-    travelMeter.reset();
-  },
-  onClose() {
-    input.releaseAll();
-    last = performance.now();
-    clock.reset();
-    frameMeter.reset();
-    travelMeter.reset();
-    paused = false;
-  },
+  onOpen:pauseGame,
+  onClose:resumeGame,
+});
+
+function pauseGame(){
+  paused=true;input.releaseAll();pointer=null;
+  clock.reset();frameMeter.reset();travelMeter.reset();
+}
+function resumeGame(){
+  input.releaseAll();last=performance.now();
+  clock.reset();frameMeter.reset();travelMeter.reset();paused=false;
+}
+bindGarage({
+  button:$('garage-button'),dialog:$('garage-dialog'),list:$('garage-list'),
+  filter:$('garage-filter'),notice:$('garage-notice'),close:$('garage-close'),
+  onOpen:pauseGame,onClose:resumeGame,getCurrent:()=>vehicle,
+  async onSelect(next){
+    const replacement=await createKitCar(next);
+    const pose=collidesWithCity(cityIndex,player.x,player.z,player.yaw,next)?SPAWN:player;
+    const distance=player.distance;
+    scene.remove(car);disposeCar(car);car=replacement;vehicle=next;
+    scene.add(car);
+    player=createVehicleState({x:pose.x,z:pose.z,yaw:pose.yaw,vehicle,gear:'D'});
+    player.distance=distance;measuredKph=0;clock.reset();travelMeter.reset();
+    yawOrbit=0;pitchOrbit=.15;updateScene(0);updateCamera(0,true);hud();
+  }
 });
 
 function updateScene(dt) {
@@ -150,6 +168,10 @@ function updateScene(dt) {
   // As rodas dianteiras acompanham o volante. A carroceria responde à
   // aceleração lateral, em vez de inclinar-se na hora em que a tecla é tocada.
   for (const wheel of car.userData.frontWheels) wheel.rotation.y = -player.steerAngle;
+  // Rodas GLB independentes: giram conforme o deslocamento calibrado.
+  const rollDistance=gameKphToWorldKph(player.speed*3.6)/3.6*dt;
+  for(const {object,radius} of car.userData.rollingWheels??[])
+    object.rotation.x=(object.rotation.x+rollDistance/radius)%(Math.PI*2);
   const lean = THREE.MathUtils.clamp(player.speed * player.yawRate * .0045, -.075, .075);
   car.userData.shell.rotation.z = THREE.MathUtils.lerp(car.userData.shell.rotation.z, lean, 1-Math.exp(-dt * 5));
   const pitch=THREE.MathUtils.clamp(player.longitudinalAcceleration*.0028,-.032,.025);
@@ -172,7 +194,9 @@ function updateCamera(dt, instant = false) {
       camera.fov=framing.fov;
       applyRenderDistance();
     }
-    desired.set(player.x - fx*framing.distance, groundPose.height+framing.height+pitchOrbit*2, player.z - fz*framing.distance);
+    const extraDistance=Math.max(0,vehicle.length-3.66)*.65;
+    const extraHeight=Math.max(0,vehicle.height-1.61)*.72;
+    desired.set(player.x-fx*(framing.distance+extraDistance),groundPose.height+framing.height+extraHeight+pitchOrbit*2,player.z-fz*(framing.distance+extraDistance));
     desired.y = Math.max(desired.y, cityTerrainHeight(desired.x,desired.z)+1.8);
     const tx = player.x+fx*framing.lookAhead, tz = player.z+fz*framing.lookAhead;
     target.set(tx, terrainHeight(tx,tz)+.95+pitchOrbit, tz);
@@ -180,7 +204,7 @@ function updateCamera(dt, instant = false) {
   } else {
     if (camera.fov!==64) { camera.fov=64; applyRenderDistance(); }
     const cx = player.x + Math.sin(player.yaw), cz = player.z - Math.cos(player.yaw);
-    desired.set(cx, cityDrivingHeight(cx,cz)+1.84, cz);
+    desired.set(cx, cityDrivingHeight(cx,cz)+Math.max(.95,vehicle.height+.23), cz);
     target.set(desired.x + fx * 20, desired.y + pitchOrbit * 3, desired.z + fz * 20);
     car.visible = false;
   }
@@ -241,7 +265,7 @@ function syncBindingHints(){
   }
 }
 function reset() {
-  player = createVehicleState(SPAWN);
+  player = createVehicleState({...SPAWN,vehicle});
   clearTimeout(gearFeedbackTimer);
   $('gear-feedback').hidden=true;
   clock.reset();

@@ -4,16 +4,17 @@
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
   <meta name="theme-color" content="#182624">
-  <title>Buzun Simulator — v0.0.17</title>
-  <link rel="stylesheet" href="./src/styles.css?v=0.0.17">
+  <title>Buzun Simulator — v0.0.18</title>
+  <link rel="stylesheet" href="./src/styles.css?v=0.0.18">
 </head>
 <body>
   <canvas id="game" aria-label="Área 3D de direção livre"></canvas>
   <header class="topbar">
-    <div class="brand"><strong>BUZUN<span>.</span></strong><small>SIMULATOR / 0.0.17</small></div>
+    <div class="brand"><strong>BUZUN<span>.</span></strong><small>SIMULATOR / 0.0.18</small></div>
     <div class="actions">
       <button type="button" id="camera" title="Alternar câmera (C)" aria-label="Alternar câmera">Câmera</button>
       <button type="button" id="reset" title="Reposicionar (R)">Reiniciar</button>
+      <button type="button" id="garage-button" aria-haspopup="dialog">Garagem</button>
       <button type="button" id="settings-button" title="Ajustes (Esc)" aria-haspopup="dialog">Ajustes</button>
     </div>
   </header>
@@ -125,11 +126,20 @@
       <button type="button" id="settings-done">Voltar ao jogo</button>
     </footer>
   </dialog>
+  <dialog id="garage-dialog" class="garage-dialog" aria-labelledby="garage-heading">
+    <header class="settings-header">
+      <h1 id="garage-heading">Garagem</h1>
+      <button id="garage-close" type="button" aria-label="Fechar garagem">×</button>
+    </header>
+    <nav id="garage-filter" class="garage-filter" aria-label="Categorias de veículos"></nav>
+    <div id="garage-list" class="garage-list"></div>
+    <footer class="garage-footer"><p id="garage-notice" role="status">Escolha um veículo para dirigir.</p></footer>
+  </dialog>
   <script type="importmap">
     {"imports":{"three":"https://cdn.jsdelivr.net/npm/three@0.180.0/build/three.module.js"}}
   </script>
   <script type="module">
-    import('./src/main.js?v=0.0.17').catch(error => {
+    import('./src/main.js?v=0.0.18').catch(error => {
       const status = document.getElementById('status');
       status.textContent = 'Não foi possível iniciar a cena 3D. Recarregue a página; se persistir, informe o erro abaixo.';
       const detail = document.createElement('small');

@@ -1,9 +1,9 @@
 // Lotes vetoriais em metros: geometria e colisão independentes de Three.js.
-import { ROADS, roadLength, pointOnRoad, roadFootprints, terrainHeight } from './world.js?v=0.0.17';
-import { indexFootprints, intersectConvex } from './road-surface.js?v=0.0.17';
-import { chunkAt, chunkKey, CHUNK_SIZE } from './chunks.js?v=0.0.17';
-import { facadeSize, buildAccesses, accessHeightAt } from './city-access.js?v=0.0.17';
-import { CITY_MODELS } from './city-models.js?v=0.0.17';
+import { ROADS, roadLength, pointOnRoad, roadFootprints, terrainHeight } from './world.js?v=0.0.18';
+import { indexFootprints, intersectConvex } from './road-surface.js?v=0.0.18';
+import { chunkAt, chunkKey, CHUNK_SIZE } from './chunks.js?v=0.0.18';
+import { facadeSize, buildAccesses, accessHeightAt } from './city-access.js?v=0.0.18';
+import { CITY_MODELS } from './city-models.js?v=0.0.18';
 
 export const SIDEWALK_WIDTH = 2;
 export function rectangle(x,z,yaw,width,depth){
@@ -41,10 +41,10 @@ export function createCityLayout(roads=ROADS,heightAt=terrainHeight){
   for(const road of roads){
     const length=roadLength(road);
     // Vagas candidatas por eixo: lotes ajustam a orientação à tangente.
-    for(const side of [-1,1])for(let s=8;s<length-(road.closed?1:6);s+=11){
+    for(const side of [-1,1])for(let s=8;s<length-(road.closed?1:6);s+=5.5){
       const p=pointOnRoad(road,s),nx=-p.tz*side,nz=p.tx*side;
       const cat=districtAt(p.x+nx*12,p.z+nz*12),models=byCategory[cat];
-      const start=(Math.round(s/11)+(side>0?2:0)+roads.indexOf(road))%models.length;
+      const start=(Math.round(s/5.5)+(side>0?2:0)+roads.indexOf(road))%models.length;
       placement: for(let attempt=0;attempt<models.length;attempt++){
         const model=models[(start+attempt)%models.length];
         const {width,depth}=facadeSize(model);
@@ -53,7 +53,7 @@ export function createCityLayout(roads=ROADS,heightAt=terrainHeight){
           const x=p.x+nx*setback,z=p.z+nz*setback,yaw=Math.atan2(-nx,-nz);
           if(districtAt(x,z)!==cat)continue;
           const polygon=rectangle(x,z,yaw,width,depth);
-          const lotPolygon=rectangle(x,z,yaw,width+1.4,depth+1.4);
+          const lotPolygon=rectangle(x,z,yaw,width+.9,depth+.9);
           if(overlapsIndex(lotPolygon,blocked)||
             lots.some(l=>intersectConvex(lotPolygon,l.lotPolygon).length))continue;
           // Base nivelada sobre toda a projeção, não apenas o centro.
@@ -106,8 +106,9 @@ export function cityGroundHeight(index,x,z,ground=terrainHeight){
   return y;
 }
 // Carro atual: envelope de 1,82 × 3,66 m; consulta só chunks próximos.
-export function collidesWithCity(index,x,z,yaw){
-  const polygon=rectangle(x,z,-yaw,1.82,3.66),b=bounds(polygon);
+export function collidesWithCity(index,x,z,yaw,vehicle){
+  const offset=vehicle?.centerForward??0;
+  const polygon=rectangle(x+Math.sin(yaw)*offset,z-Math.cos(yaw)*offset,-yaw,vehicle?.width??1.82,vehicle?.length??3.66),b=bounds(polygon);
   for(let cz=Math.floor(b.minZ/CHUNK_SIZE);cz<=Math.floor(b.maxZ/CHUNK_SIZE);cz++)
     for(let cx=Math.floor(b.minX/CHUNK_SIZE);cx<=Math.floor(b.maxX/CHUNK_SIZE);cx++)
       for(const lot of index.collisionChunks.get(chunkKey(cx,cz))??[]){
@@ -120,7 +121,7 @@ export function collidesWithCity(index,x,z,yaw){
 // Conserva a condução original; bloqueia o passo inválido sem teleporte,
 // sem somar a distância que não foi percorrida.
 export function stopAtBuilding(state,previous,index){
-  if(!collidesWithCity(index,state.x,state.z,state.yaw))return false;
+  if(!collidesWithCity(index,state.x,state.z,state.yaw,state.vehicle))return false;
   Object.assign(state,{x:previous.x,z:previous.z,yaw:previous.yaw,distance:previous.distance,
     speed:0,yawRate:0,driveAcceleration:0,longitudinalAcceleration:0});
   return true;

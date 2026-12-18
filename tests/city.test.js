@@ -8,7 +8,7 @@ import { indexFootprints, intersectConvex, polygonArea, surfaceTiles } from '../
 const lots=createCityLayout(),city=indexCity(lots);
 
 test('cidade tem setores residenciais, comerciais e industriais, com lotes determinísticos',()=>{
-  assert.ok(lots.length>40);
+  assert.ok(lots.length>=70);
   assert.deepEqual(createCityLayout(),lots);
   assert.equal(new Set(lots.map(l=>l.id)).size,lots.length);
   for(const category of ['residential','commercial','industrial'])

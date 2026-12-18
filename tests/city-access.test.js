@@ -15,7 +15,7 @@ test('catálogo tem fachada medida e entradas dentro das dimensões do modelo',(
     assert.ok(model.entrances.length);
     for(const door of model.entrances){
       assert.ok(Math.abs(door.x)+door.width/2<=width/2+.01,model.id);
-      assert.ok(door.z>0&&door.z<=depth/2+.01,model.id);
+      assert.ok((door.rear?door.z<0:door.z>0)&&Math.abs(door.z)<=depth/2+.01,model.id);
       assert.ok(door.sill>=0&&door.sill<2);
     }
   }
@@ -28,13 +28,14 @@ test('frente do lote aponta para sua própria rua e rampas começam nas entradas
     assert.ok((front.x-lot.x)*(p.x-lot.x)+(front.z-lot.z)*(p.z-lot.z)>0);
     assert.equal(lot.accesses.length,lot.model.entrances.length);
     for(const a of lot.accesses){
-      const [u,v]=a.sections[0],expected=localToWorld(lot,a.door.x,a.door.z-.025);
+      const [u,v]=a.sections[0],expected=localToWorld(lot,a.door.x,a.door.z-(a.door.rear?-1:1)*.025);
       close((u.x+v.x)/2,expected.x);close((u.z+v.z)/2,expected.z);
       close(u.y,lot.base+a.door.sill+.012);
       assert.ok(a.slope<=.35);
       for(const p of a.sections.at(-1)){
-        assert.ok(isCovered(sidewalk,p.x,p.z));assert.ok(!isCovered(ROAD_FOOTPRINT,p.x,p.z));
-        close(p.y,terrainHeight(p.x,p.z)+ROAD_LIFT+.02);
+        if(!a.door.rear)assert.ok(isCovered(sidewalk,p.x,p.z));
+        assert.ok(!isCovered(ROAD_FOOTPRINT,p.x,p.z));
+        close(p.y,terrainHeight(p.x,p.z)+(a.door.rear?.04:ROAD_LIFT+.02));
       }
     }
   }

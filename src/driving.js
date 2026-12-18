@@ -147,7 +147,7 @@ export function stepVehicle(state, input, dt, grade = 0) {
   const horizontalSpeed = gameKphToWorldKph(state.speed * 3.6) / (3.6 * Math.hypot(1, grade));
   const tangent = Math.tan(state.steerAngle);
   const beta = Math.atan(tangent/2);
-  state.yawRate = horizontalSpeed * Math.cos(beta) * tangent / WHEELBASE;
+  state.yawRate = horizontalSpeed * Math.cos(beta) * tangent / (state.vehicle?.wheelbase??WHEELBASE);
   const halfHeading = state.yaw + state.yawRate * dt / 2;
   const direction = halfHeading + beta;
   const oldX=state.x, oldZ=state.z;

@@ -1,7 +1,7 @@
 // A entrada está em coordenadas métricas já corrigidas para a fachada +Z.
 // Caminho: soleira -> patamar (fora dos beirais) -> rampa -> calçada.
-import { ROAD_LIFT, pointOnRoad, terrainHeight } from './world.js?v=0.0.17';
-import { polygonArea, pointInConvex } from './road-surface.js?v=0.0.17';
+import { ROAD_LIFT, pointOnRoad, terrainHeight } from './world.js?v=0.0.18';
+import { polygonArea, pointInConvex } from './road-surface.js?v=0.0.18';
 
 export function facadeSize(model){
   return Math.abs(Math.sin(model.frontYaw))>.5
@@ -14,19 +14,27 @@ export function localToWorld(lot,x,z){
 export function buildAccesses(lot,road,roadS,side,sidewalkWidth,heightAt=terrainHeight){
   const result=[];
   for(const door of lot.model.entrances){
-    const width=door.width+.16,half=width/2,front=lot.depth/2+.10;
+    const width=door.width+.16,half=width/2,sign=door.rear?-1:1,front=sign*(lot.depth/2+.10);
     const top=lot.base+door.sill+.012;
-    const doorEdges=[-half,half].map(offset=>localToWorld(lot,door.x+offset,door.z-.025));
+    const doorEdges=[-half,half].map(offset=>localToWorld(lot,door.x+offset,door.z-sign*.025));
     const landingEdges=[-half,half].map(offset=>localToWorld(lot,door.x+offset,front));
-    const sidewalkEdges=[-half,half].map(offset=>{
+    let sidewalkEdges=[-half,half].map(offset=>{
       const p=pointOnRoad(road,roadS-side*(door.x+offset));
       const reach=road.width/2+sidewalkWidth-.15;
       return {x:p.x-p.tz*side*reach,z:p.z+p.tx*side*reach};
     });
+    if(door.rear){
+      // Acesso de serviço/quintal: sai da soleira traseira até o solo,
+      // sem falsamente estender o caminho pela frente do prédio.
+      for(const run of [1.4,2.2,3.2,4.5,6,8]){
+        sidewalkEdges=[-half,half].map(offset=>localToWorld(lot,door.x+offset,front-run));
+        if(sidewalkEdges.every(p=>Math.abs(top-(heightAt(p.x,p.z)+.04))/run<=.35))break;
+      }
+    }
     const path=[doorEdges,landingEdges],heights=[[top,top],[top,top]];
     const run=Math.max(...landingEdges.map((p,i)=>Math.hypot(p.x-sidewalkEdges[i].x,p.z-sidewalkEdges[i].z)));
     const steps=Math.max(1,Math.ceil(run/.4));
-    const endY=sidewalkEdges.map(p=>heightAt(p.x,p.z)+ROAD_LIFT+.02);
+    const endY=sidewalkEdges.map(p=>heightAt(p.x,p.z)+(door.rear?.04:ROAD_LIFT+.02));
     for(let i=1;i<=steps;i++){
       const t=i/steps;
       const edges=landingEdges.map((p,j)=>({x:p.x+(sidewalkEdges[j].x-p.x)*t,z:p.z+(sidewalkEdges[j].z-p.z)*t}));

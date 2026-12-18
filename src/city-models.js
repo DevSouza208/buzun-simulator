@@ -17,6 +17,14 @@ export const CITY_MODELS = [
         "width": 1.25,
         "sill": 0.04,
         "kind": "pedestrian"
+      },
+      {
+        "x": 0,
+        "z": -2.918,
+        "width": 1.25,
+        "sill": 0.04,
+        "kind": "pedestrian",
+        "rear": true
       }
     ]
   },
@@ -36,6 +44,14 @@ export const CITY_MODELS = [
         "width": 1.25,
         "sill": 0.04,
         "kind": "pedestrian"
+      },
+      {
+        "x": 0,
+        "z": -2.56,
+        "width": 1.25,
+        "sill": 0.04,
+        "kind": "pedestrian",
+        "rear": true
       }
     ]
   },
@@ -55,6 +71,14 @@ export const CITY_MODELS = [
         "width": 1.25,
         "sill": 0.18,
         "kind": "pedestrian"
+      },
+      {
+        "x": -1.3,
+        "z": -2.944,
+        "width": 1.25,
+        "sill": 0.04,
+        "kind": "pedestrian",
+        "rear": true
       }
     ]
   },
@@ -81,6 +105,14 @@ export const CITY_MODELS = [
         "width": 1.25,
         "sill": 0.18,
         "kind": "pedestrian"
+      },
+      {
+        "x": -2.45,
+        "z": -2.918,
+        "width": 1.25,
+        "sill": 0.04,
+        "kind": "pedestrian",
+        "rear": true
       }
     ]
   },
@@ -138,6 +170,14 @@ export const CITY_MODELS = [
         "width": 1.65,
         "sill": 0.18,
         "kind": "pedestrian"
+      },
+      {
+        "x": -1.8,
+        "z": -3.774,
+        "width": 1.65,
+        "sill": 0.04,
+        "kind": "pedestrian",
+        "rear": true
       }
     ]
   },
@@ -157,6 +197,14 @@ export const CITY_MODELS = [
         "width": 1.65,
         "sill": 0.18,
         "kind": "pedestrian"
+      },
+      {
+        "x": 0,
+        "z": -5.1,
+        "width": 1.65,
+        "sill": 0.04,
+        "kind": "pedestrian",
+        "rear": true
       }
     ]
   },
@@ -176,6 +224,14 @@ export const CITY_MODELS = [
         "width": 2.4,
         "sill": 0.14,
         "kind": "pedestrian"
+      },
+      {
+        "x": 0,
+        "z": -5.091,
+        "width": 1.65,
+        "sill": 0.04,
+        "kind": "pedestrian",
+        "rear": true
       }
     ]
   },
@@ -254,6 +310,14 @@ export const CITY_MODELS = [
         "width": 1.45,
         "sill": 0.14,
         "kind": "pedestrian"
+      },
+      {
+        "x": -1.8,
+        "z": -3.792,
+        "width": 1.45,
+        "sill": 0.04,
+        "kind": "pedestrian",
+        "rear": true
       }
     ]
   }
