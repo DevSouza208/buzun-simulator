@@ -3,6 +3,7 @@ Usage: python scripts/generate-official-urban.py path/to/zone.webp
 The output is a compact 257² control grid, not a world full of meshes.
 """
 import base64,json,subprocess,sys
+from canal_layout import warp_x
 from pathlib import Path
 from PIL import Image
 import numpy as np
@@ -32,12 +33,12 @@ scores=np.stack([uniform_filter((classes==k).astype(float),size=5) for k in rang
 classes=np.argmax(scores,axis=0)
 x=np.linspace(0,w-1,N);z=np.linspace(-HALF,HALF,N)/(MAP_SIZE/(w-1))+(h-1)/2
 X,Z=np.meshgrid(x,z)
-zone=map_coordinates(classes.astype(float),[Z,X],order=0,mode='nearest').astype(np.uint8)
+zone=map_coordinates(classes.astype(float),[Z,warp_x(X,Z,inverse=True)],order=0,mode='nearest').astype(np.uint8)
 # The road grades are the authoritative elevations, not re-derived from the image.
 script="""
-import {getOfficialNetwork} from './src/official-roads.js';
+import {createOfficialNetwork} from './src/official-roads.js';
 import {officialElevation,officialBiome,MAP_SIZE,HALF_MAP,HEIGHT_SAMPLE_SPACING} from './src/official-map.js';
-const n=getOfficialNetwork(),height=[],biome=[];
+const n=createOfficialNetwork({infill:process.env.BASE_ONLY!=='1'}),height=[],biome=[];
 for(let z=0;z<257;z++)for(let x=0;x<257;x++){height.push(officialElevation(x*HEIGHT_SAMPLE_SPACING-HALF_MAP,z*HEIGHT_SAMPLE_SPACING-HALF_MAP));biome.push(officialBiome(x*HEIGHT_SAMPLE_SPACING-HALF_MAP,z*HEIGHT_SAMPLE_SPACING-HALF_MAP));}
 console.log(JSON.stringify({height,biome,points:n.roads.flatMap(r=>r.samples.map(p=>[p.x,p.z,p.y]))}));
 """

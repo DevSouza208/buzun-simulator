@@ -3,6 +3,7 @@ Python/Pillow/numpy/scipy only for offline authoring; JS consumes the graph.
 """
 from pathlib import Path
 import sys,json
+from canal_layout import warp_points
 from collections import deque
 import numpy as np
 from PIL import Image,ImageDraw
@@ -154,6 +155,9 @@ for e in road_data:
     pts=[p for i,p in enumerate(pts) if not i or np.linalg.norm(np.asarray(p)-pts[i-1])>.1]
     if len(pts)>=2:merged.append({'a':a,'b':b,'kind':e['kind'],'points':pts})
 road_data=merged
+# Local canal compression also applies to the terrain and zoning rasters.
+node_data=warp_points(node_data)
+for e in road_data:e["points"]=warp_points(e["points"])
 # Preserve arterial continuity when it has been split by intersection ink.
 out=Path('src/official-road-data.js')
 out.write_text('// Centerlines digitized from the original zoning reference; pixel coordinates.\n'

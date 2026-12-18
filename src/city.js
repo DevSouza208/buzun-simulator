@@ -1,11 +1,12 @@
 import * as THREE from 'https://cdn.jsdelivr.net/npm/three@0.180.0/build/three.module.js';
-import { accessGeometry } from './city-access.js?v=0.0.26';
-import { terrainHeight } from './world.js?v=0.0.26';
-import { createChunkStream, chunkKey } from './chunks.js?v=0.0.26';
+import { accessGeometry } from './city-access.js?v=0.0.27';
+import { terrainHeight } from './world.js?v=0.0.27';
+import { rearWalkways,landscapeChunk } from './official-landscape.js?v=0.0.27';
+import { createChunkStream, chunkKey } from './chunks.js?v=0.0.27';
 
 // Modelos GLB são carregados uma vez por tipo; cada chunk usa instâncias
 // que compartilham geometria e materiais. A direção não depende da rede.
-export function createCity(scene,index,{shadows=true,heightAt=terrainHeight}={}){
+export function createCity(scene,index,{shadows=true,heightAt=terrainHeight,network=null}={}){
   const group=new THREE.Group();group.name='city-chunks';scene.add(group);
   const unitBox=new THREE.BoxGeometry(1,1,1);
   const accessMaterial=new THREE.MeshLambertMaterial({color:'#b6b4a8',side:THREE.DoubleSide});
@@ -70,16 +71,29 @@ export function createCity(scene,index,{shadows=true,heightAt=terrainHeight}={})
       }));
     });
   }
+  function showLandscape(parent,items){
+    const groups=new Map();
+    for(const item of items){const id=item.model.id;if(!groups.has(id))groups.set(id,[]);groups.get(id).push(item);}
+    for(const list of groups.values())load(list[0].model).then(parts=>{
+      if(!parts||!parent.parent)return;
+      for(const part of parts)instance(parent,part.geometry,part.material,list,l=>({
+        position:[l.x,l.y,l.z],scale:[l.scale,l.scale,l.scale],yaw:l.yaw
+      }),false);
+    });
+  }
   const stream=createChunkStream({
     deferred:true,
     create(cx,cz){
-      const lots=index.byChunk.get(chunkKey(cx,cz));
-      if(!lots?.length)return null;
+      const lots=index.byChunk.get(chunkKey(cx,cz))??[];
+      const landscape=network?landscapeChunk(cx,cz,index,network,heightAt):[];
+      if(!lots.length&&!landscape.length)return null;
       const chunk=new THREE.Group();chunk.name='city:'+cx+','+cz;group.add(chunk);
-      instance(chunk,unitBox,foundationMaterial,lots,l=>({
+      if(lots.length)instance(chunk,unitBox,foundationMaterial,lots,l=>({
         position:[l.x,(l.base+l.bottom)/2,l.z],scale:[l.width,l.base-l.bottom,l.depth]
       }),false);
-      const data=accessGeometry(lots.flatMap(l=>index.accessFor?index.accessFor(l):l.accesses),heightAt);
+      const paths=lots.flatMap(l=>index.accessFor?index.accessFor(l):l.accesses);
+      if(network)for(const lot of lots)paths.push(...rearWalkways(lot,index,network,heightAt));
+      const data=accessGeometry(paths,heightAt);
       const geometry=new THREE.BufferGeometry();
       geometry.setAttribute('position',new THREE.Float32BufferAttribute(data.positions,3));
       geometry.setIndex(data.indices);geometry.computeVertexNormals();
@@ -91,6 +105,7 @@ export function createCity(scene,index,{shadows=true,heightAt=terrainHeight}={})
         models.get(lot.model.id).push(lot);
       }
       for(const items of models.values())showModel(chunk,items[0].model,items);
+      showLandscape(chunk,landscape);
       return chunk;
     },
     dispose(chunk){

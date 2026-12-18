@@ -12,7 +12,7 @@ import {chunkAt} from '../src/chunks.js';
 const n=getOfficialNetwork(),lots=decodeOfficialLots(LOT_PARTS.join(''),n),index=createOfficialCityIndex(lots,n);
 
 test('official lots are zoned, dry, non-overlapping and clear of pavement',()=>{
-  assert.ok(lots.length>15000);
+  assert.ok(lots.length>22000);
   const categories=new Set();
   for(const l of lots){
     categories.add(l.model.category);

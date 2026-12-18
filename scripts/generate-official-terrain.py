@@ -4,6 +4,7 @@ Requires Pillow, numpy, scipy for this offline build only.
 """
 import base64
 import sys, json, subprocess
+from canal_layout import warp_x
 from pathlib import Path
 import numpy as np
 from PIL import Image, ImageDraw
@@ -65,7 +66,7 @@ fine_step=MAP_SIZE/(COAST_SIZE-1)
 m_per_px=MAP_SIZE/(w-1)
 fine_coords=np.meshgrid(np.linspace(0,w-1,COAST_SIZE),np.linspace(-HALF,HALF,COAST_SIZE)/m_per_px+(h-1)/2)
 def fine_sample(mask):
-    return map_coordinates(mask.astype(np.uint8),[fine_coords[1],fine_coords[0]],order=0,mode='nearest')
+    return map_coordinates(mask.astype(np.uint8),[fine_coords[1],warp_x(fine_coords[0],fine_coords[1],inverse=True)],order=0,mode='nearest')
 wet=Image.fromarray(fine_sample(water)*255)
 sand_f=Image.fromarray(fine_sample(sand)*255)
 wetdraw=ImageDraw.Draw(wet);sanddraw=ImageDraw.Draw(sand_f)
@@ -146,7 +147,7 @@ for idx in [27,142,176,185,174]:
             sanddraw.polygon([tuple(v) for v in ((poly+HALF)/fine_step)],fill=255)
 # Fill to the existing water source, never cut across the land toward the other bank.
 for idx,beach,p,n,outer,shore in strips:
-    wetdraw.polygon(band(p,n,shore,shore+(145 if beach or idx in [27,142,176,185] else 83)),fill=255)
+    wetdraw.polygon(band(p,n,shore,shore+(145 if beach or idx in [27,142,176,185] else 36)),fill=255)
 for idx,beach,p,n,outer,shore in strips:
     wetdraw.polygon(band(p,n,-outer-3,shore),fill=0)
     if beach:
@@ -171,6 +172,10 @@ source_x=(np.arange(w)*m_per_px)/fine_step
 source_z=((np.arange(h)-(h-1)/2)*m_per_px+HALF)/fine_step
 SX,SZ=np.meshgrid(source_x,source_z)
 water=map_coordinates(fine_water.astype(np.uint8),[SZ,SX],order=0)>0
+orig_y,orig_x=np.meshgrid(np.arange(h),np.arange(w),indexing='ij')
+unwarp=[orig_y,warp_x(orig_x,orig_y,inverse=True)]
+mountain=map_coordinates(mountain.astype(np.uint8),unwarp,order=0,mode='nearest')>0
+rock=map_coordinates(rock.astype(np.uint8),unwarp,order=0,mode='nearest')>0
 sand=map_coordinates(fine_sand.astype(np.uint8),[SZ,SX],order=0)>0
 # Visual QA: exact coastline and fine beach band.
 preview=np.full((*fine_water.shape,3),[127,167,116],dtype=np.uint8)
@@ -188,6 +193,7 @@ relpal=np.array([
 ],dtype=np.float32)
 # Metres are provisional calibration bands, continuous below.
 levels=np.array([2,4,10,18,32,48,64,82,108,135,160,185,220],dtype=float)
+rel=np.stack([map_coordinates(rel[:,:,i],unwarp,order=1,mode='nearest') for i in range(3)],axis=2)
 r,g,b=rel.transpose(2,0,1)
 # White lane ink, blue-gray avenues, and actual water are not elevation.
 ink=((r>218)&(g>218)&(b>218)) | ((b>r+5)&(b>g-3)) | water

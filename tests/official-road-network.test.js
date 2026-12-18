@@ -13,7 +13,7 @@ test('digitized official network is connected, metric, with correctly joined cen
   while(pending.length){const id=pending.pop();if(seen.has(id))continue;seen.add(id);for(const r of n.nodes[id].roads)pending.push(r.a===id?r.b:r.a);}
   assert.equal(seen.size,n.nodes.length);
   const length=n.roads.reduce((total,r)=>total+r.length,0);
-  assert.ok(length>175000&&length<205000);
+  assert.ok(length>230000&&length<245000);
   assert.equal(ROAD_TYPES.neighborhood.width,6);
   assert.equal(ROAD_TYPES.avenue.width,20.4);assert.equal(ROAD_TYPES.local.width,7.2);
   for(const r of n.roads){assert.equal(r.width,ROAD_TYPES[r.kind].width);for(const [node,p] of [[n.nodes[r.a],pointAtRoad(r,0)],[n.nodes[r.b],pointAtRoad(r,r.length)]]){assert.ok(Math.hypot(node.x-p.x,node.z-p.z)<1e-8);}}
@@ -24,7 +24,7 @@ test('all centerline samples have pavement and bridge corridors stay dry above w
     assert.ok(isOfficialPaved(p.x,p.z,n),r.id);
     if(officialTerrainHeight(p.x,p.z)<0){wet++;assert.ok(isRoadMapPassable(p.x,p.z,n));assert.ok(officialDrivingHeight(p.x,p.z,n)>=BRIDGE_LEVEL);}
   }
-  assert.ok(wet>120);assert.ok(n.bridgeIndex.size>0);
+  assert.ok(wet>70);assert.ok(n.bridgeIndex.size>0);
   assert.equal(isRoadMapPassable(-3900,0,n),false);
   const prev={x:300,z:1820,yaw:0,distance:10};
   const state={x:-3900,z:0,yaw:0,distance:12,speed:4};
@@ -89,7 +89,11 @@ test('canal banks and south beach are physically adjacent to sidewalks',()=>{
     if(beach){assert.ok(sand/total>.85);assert.ok(gaps[Math.floor(gaps.length*.5)]>=25);}
   }
   // Canal still has a continuous wet midline even below each crossing.
-  for(let z=-650;z<1300;z+=25)assert.ok(coastDistance(-1240,z)<0,'canal continuity '+z);
+  for(let z=-650;z<1300;z+=25){
+    const wet=[];for(let x=-1400;x<-1050;x++)if(coastDistance(x,z)<0)wet.push(x);
+    assert.ok(wet.length>=25&&wet.length<=85,'canal width '+z+': '+wet.length);
+    assert.ok(wet.at(-1)-wet[0]+1===wet.length,'canal continuity '+z);
+  }
 });
 
 test('new streets preserve the original road profiles and occupy buildable blocks',()=>{
@@ -99,7 +103,7 @@ test('new streets preserve the original road profiles and occupy buildable block
     assert.deepEqual(parent.samples,old.samples);
   }
   const fresh=n.parents.filter(r=>r.infill);
-  assert.ok(fresh.length>=650);
+  assert.ok(fresh.length>=1300);
   for(const road of fresh){
     assert.equal(road.width,6);assert.equal(road.sidewalk,1.6);
     assert.ok(Math.abs(road.samples.at(-1).y-road.samples[0].y)/road.length<=.113);

@@ -380,3 +380,8 @@ Também é importante considerar que as imagens possuem proporções retangulare
 Nesta primeira etapa, a prioridade será construir o terreno, a geografia, a malha viária e a ocupação urbana. A definição individual de estabelecimentos, a implementação das ferrovias e a expansão das mecânicas de transporte deverão acontecer posteriormente.
 
 **A cidade deverá ser construída primeiro como uma cidade de verdade, para depois receber as funcionalidades do simulador.**
+### v0.0.27 — Canal e bairros mais densos
+- Mapa mantido em 6 × 6 km. Compressão localizada da posição das duas vias marginais, com a mesma projeção aplicada ao terreno e às zonas. Canal central agora com aproximadamente 40–65 m de água na maior parte do percurso; as pontes existentes acompanham a nova largura.
+- 1.395 ligações auxiliares de bairro (153 km) e 23.671 lotes de edifícios, sem ocupar parques, praia, cemitério e áreas especiais. As fachadas permanecem ligadas às ruas e o teste geométrico permite ocupar melhor os cantos das quadras.
+- Passagens pavimentadas junto às traseiras/laterais das residências onde houver espaço. Árvores do kit Suburban e pinheiros/bancos do Graveyard (Kenney, CC0) instanciados apenas nos chunks ativos, sem colisor próprio.
+- A geometria, terrenos, edifícios e a vegetação continuam seguindo a distância de renderização. A zona de teste permanece separada.

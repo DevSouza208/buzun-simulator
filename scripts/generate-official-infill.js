@@ -7,7 +7,7 @@ import {sampleProfile,neighborhoodPath} from '../src/official-infill.js';
 import {urbanZoneAt,isBuildingZone} from '../src/official-urban.js';
 import {coastDistance,isOfficialLand,officialElevation} from '../src/official-map.js';
 const base=createOfficialBasePaths(),parents=base.roads.slice(),links=[],cells=new Map(),cuts=parents.map(r=>[0,r.length]);
-const CELL=48,MAX=440,quant=v=>Math.round(v*1000)/1000;
+const CELL=48,MAX=580,quant=v=>Math.round(v*1000)/1000;
 const key=(x,z)=>x+','+z;
 function addRoad(r,index){
   for(let i=1;i<r.samples.length;i++){
@@ -71,13 +71,16 @@ function evaluate(i,s,p,dx,dz,config){
   return {link:[i,quant(s),h.index,h.s],q,len,score:Math.min(len,220)-Math.max(0,len-220)*.27+h.angle*25};
 }
 let length=0;
-const goal=106000;
+const goal=153000;
 const configs=[
   {step:90,minLen:93,maxLen:440,clear:37,junction:46},
   {step:68,minLen:78,maxLen:360,clear:31,junction:39},
   {step:56,minLen:68,maxLen:300,clear:28,junction:34},
   {step:46,minLen:58,maxLen:260,clear:25,junction:30},
-  {step:42,minLen:57,maxLen:250,clear:24,junction:29}
+  {step:42,minLen:57,maxLen:250,clear:24,junction:29},
+  {step:65,minLen:90,maxLen:580,clear:25,junction:30},
+  {step:37,minLen:48,maxLen:250,clear:21,junction:26},
+  {step:32,minLen:43,maxLen:200,clear:19,junction:25}
 ];
 for(let pass=0;pass<configs.length&&length<goal;pass++){
   const cfg=configs[pass],candidates=[];

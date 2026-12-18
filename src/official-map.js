@@ -1,5 +1,5 @@
-import { COAST_SIZE, COAST_PARTS } from './official-coast-data.js?v=0.0.26';
-import { GRID_SIZE, HEIGHT_RLE, BIOME_RLE } from './official-terrain-data.js?v=0.0.26';
+import { COAST_SIZE, COAST_PARTS } from './official-coast-data.js?v=0.0.27';
+import { GRID_SIZE, HEIGHT_RLE, BIOME_RLE } from './official-terrain-data.js?v=0.0.27';
 
 // Logical world: 6,000 x 6,000 m, centered on the origin. The artwork is
 // fitted at its native aspect ratio; the north/south margins are extended.
@@ -115,7 +115,7 @@ export function officialColorAt(x,z,y=officialElevation(x,z)) {
 // are in world metres, independent of frame rate and render distance.
 export const OFFICIAL_SPAWNS = Object.freeze([
   {id:'south',name:'Orla sul',x:225,z:1505,yaw:Math.PI},
-  {id:'canal',name:'Margem do canal',x:-1355,z:770,yaw:0},
+  {id:'canal',name:'Margem do canal',x:-1240,z:770,yaw:0},
   {id:'center',name:'Parque central',x:345,z:225,yaw:0},
   {id:'west',name:'Litoral oeste',x:-1882.5,z:-135,yaw:-Math.PI/2},
   {id:'north',name:'Norte industrial',x:-262.5,z:-1425,yaw:0},
