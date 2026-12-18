@@ -1,8 +1,8 @@
 import * as THREE from 'https://cdn.jsdelivr.net/npm/three@0.180.0/build/three.module.js';
-import { accessGeometry } from './city-access.js?v=0.0.27';
-import { terrainHeight } from './world.js?v=0.0.27';
-import { rearWalkways,landscapeChunk } from './official-landscape.js?v=0.0.27';
-import { createChunkStream, chunkKey } from './chunks.js?v=0.0.27';
+import { accessGeometry } from './city-access.js?v=0.0.28';
+import { terrainHeight } from './world.js?v=0.0.28';
+import { rearWalkways,landscapeChunk } from './official-landscape.js?v=0.0.28';
+import { createChunkStream, chunkKey } from './chunks.js?v=0.0.28';
 
 // Modelos GLB são carregados uma vez por tipo; cada chunk usa instâncias
 // que compartilham geometria e materiais. A direção não depende da rede.

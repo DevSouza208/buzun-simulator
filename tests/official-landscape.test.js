@@ -29,3 +29,14 @@ test('vegetation is deterministic across chunk reloads and remains on dry land',
   }
   assert.ok(count>70,count);
 });
+test('south waterfront neighborhood has varied trees across the hillside',()=>{
+  const trees=[];
+  for(let x=4;x<=10;x++)for(let z=42;z<=47;z++){
+    for(const item of landscapeChunk(x,z,index,network,heightAt)){
+      if(item.model.id!=='landscape/bench')trees.push(item);
+    }
+  }
+  assert.ok(trees.length>=80,trees.length);
+  assert.ok(new Set(trees.map(t=>t.model.id)).size>=3);
+  assert.ok(new Set(trees.map(t=>Math.floor(t.x/32)+','+Math.floor(t.z/32))).size>=20);
+});
