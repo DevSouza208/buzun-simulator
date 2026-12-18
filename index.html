@@ -4,13 +4,13 @@
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
   <meta name="theme-color" content="#182624">
-  <title>Buzun Simulator — v0.0.34</title>
-  <link rel="stylesheet" href="./src/styles.css?v=0.0.34">
+  <title>Buzun Simulator — v0.0.35</title>
+  <link rel="stylesheet" href="./src/styles.css?v=0.0.35">
 </head>
 <body>
   <canvas id="game" aria-label="Área 3D de direção livre"></canvas>
   <header class="topbar">
-    <div class="brand"><strong>BUZUN<span>.</span></strong><small>SIMULATOR / 0.0.34</small><small id="map-current">Zona de teste</small></div>
+    <div class="brand"><strong>BUZUN<span>.</span></strong><small>SIMULATOR / 0.0.35</small><small id="map-current">Zona de teste</small></div>
     <div class="actions">
       <button type="button" id="camera" title="Alternar câmera (C)" aria-label="Alternar câmera">Câmera</button>
       <button type="button" id="reset" title="Reposicionar (R)">Reiniciar</button>
@@ -217,7 +217,7 @@
     {"imports":{"three":"https://cdn.jsdelivr.net/npm/three@0.180.0/build/three.module.js"}}
   </script>
   <script type="module">
-    import('./src/main.js?v=0.0.34').catch(error => {
+    import('./src/main.js?v=0.0.35').catch(error => {
       const status = document.getElementById('status');
       status.textContent = 'Não foi possível iniciar a cena 3D. Recarregue a página; se persistir, informe o erro abaixo.';
       const detail = document.createElement('small');
@@ -227,15 +227,33 @@
       console.error(error);
     });
   </script>
+<style>
+#radio-dialog{width:min(460px,calc(100vw - 28px));box-sizing:border-box;padding:0;max-height:90vh;overflow:auto}
+#radio-dialog .radio-body{padding:20px;display:grid;gap:16px}
+#radio-dialog .radio-display{background:#101c19;border:1px solid #344a40;border-radius:12px;padding:18px;min-width:0}
+#radio-dialog .radio-display small{color:#c9ed85;letter-spacing:2px;font-size:10px}
+#radio-track{font-size:19px;font-weight:700;margin:10px 0 4px;overflow-wrap:anywhere}
+#radio-dialog .radio-controls{display:grid;grid-template-columns:1fr 1.3fr 1fr;gap:8px}
+#radio-dialog .radio-controls button{min-height:44px}
+#radio-power{background:#c9ed85!important;color:#17251d!important}
+#radio-dialog .radio-source{display:flex;align-items:center;justify-content:space-between;gap:12px;flex-wrap:wrap}
+#radio-dialog .radio-source button{min-height:40px}
+#radio-dialog .radio-volume{display:grid;gap:8px}
+#radio-dialog input[type=range]{width:100%;accent-color:#c9ed85}
+#radio-shuffle[aria-pressed=true]{outline:2px solid #c9ed85}
+#radio-folder-name{overflow-wrap:anywhere}
+</style>
 <dialog id="radio-dialog" class="settings-dialog" aria-labelledby="radio-title">
 <header class="settings-header"><h1 id="radio-title">Sua Rádio</h1><button type="button" id="radio-close" aria-label="Fechar rádio">×</button></header>
-<p class="setting-note">Escolha uma pasta de músicas do seu computador. Nenhum arquivo será enviado.</p>
-<label for="radio-folder">Selecionar pasta</label><input id="radio-folder" type="file" webkitdirectory multiple>
-<p id="radio-track" role="status">Nenhuma música selecionada</p>
-<div style="display:flex;gap:8px;flex-wrap:wrap"><button type="button" id="radio-prev">Anterior</button><button type="button" id="radio-power" aria-pressed="false">Ligar</button><button type="button" id="radio-next">Próxima</button><button type="button" id="radio-shuffle" aria-pressed="false">Aleatório</button></div>
-<div class="setting-label"><label for="radio-volume">Volume</label><output id="radio-volume-value">50%</output></div><input id="radio-volume" type="range" min="0" max="100" value="50">
-<p class="setting-note" id="radio-count"></p>
-</dialog>
+<div class="radio-body">
+<div class="radio-display"><small>RÁDIO LOCAL</small><p id="radio-track" role="status">Nenhuma faixa selecionada</p><span id="radio-count" class="setting-note">0 faixas</span></div>
+<div class="radio-controls"><button type="button" id="radio-prev" aria-label="Faixa anterior">◀◀</button><button type="button" id="radio-power" aria-pressed="false">Ligar</button><button type="button" id="radio-next" aria-label="Próxima faixa">▶▶</button></div>
+<div class="radio-volume"><div class="setting-label"><label for="radio-volume">Volume</label><output id="radio-volume-value">50%</output></div><input id="radio-volume" type="range" min="0" max="100" value="50"></div>
+<div class="radio-source"><button type="button" id="radio-pick">Escolher pasta de músicas</button><button type="button" id="radio-shuffle" aria-pressed="false">Aleatório</button></div>
+<input id="radio-folder" type="file" webkitdirectory multiple hidden style="display:none">
+<div class="setting-note" id="radio-folder-name">Nenhuma pasta selecionada</div>
+<p class="setting-note" style="margin:0">Reprodução local · nenhum arquivo é enviado.</p>
+</div></dialog>
 <script type="module">
 const el=id=>document.getElementById(id);
 const dialog=el('radio-dialog'), audio=new Audio();
@@ -250,7 +268,11 @@ function load(i){if(!tracks.length)return;audio.pause();audio.removeAttribute('s
 function next(){load(shuffle&&tracks.length>1?index+1+Math.floor(Math.random()*(tracks.length-1)):index+1);}
 el('radio-button').onclick=()=>{if(!dialog.open)dialog.showModal();};
 el('radio-close').onclick=()=>dialog.close();
-el('radio-folder').onchange=e=>{tracks=Array.from(e.target.files).filter(f=>/\.(mp3|ogg|opus|wav|m4a|aac|flac|webm)$/i.test(f.name)).sort((a,b)=>a.webkitRelativePath.localeCompare(b.webkitRelativePath,undefined,{numeric:true}));el('radio-count').textContent=tracks.length+' faixa(s)';if(tracks.length){power(true);load(0);}else{power(false);audio.removeAttribute('src');audio.load();if(url)URL.revokeObjectURL(url);url=null;el('radio-track').textContent='Nenhuma música compatível encontrada';}};
+const supported=name=>/\.(mp3|ogg|opus|wav|m4a|aac|flac|webm)$/i.test(name);
+function setTracks(items,name){tracks=items.sort((a,b)=>(a.webkitRelativePath||a.name).localeCompare(b.webkitRelativePath||b.name,undefined,{numeric:true}));el('radio-folder-name').textContent=name;el('radio-count').textContent=tracks.length+' faixa(s)';if(tracks.length){power(true);load(0);}else{power(false);audio.removeAttribute('src');audio.load();if(url)URL.revokeObjectURL(url);url=null;el('radio-track').textContent='Nenhuma música compatível encontrada';}}
+async function scan(dir,items){for await(const entry of dir.values()){if(entry.kind==='directory')await scan(entry,items);else if(supported(entry.name))items.push(await entry.getFile());}}
+el('radio-pick').onclick=async()=>{if(typeof window.showDirectoryPicker!=='function'){el('radio-folder').click();return;}try{const dir=await window.showDirectoryPicker({mode:'read'});const items=[];el('radio-folder-name').textContent='Lendo '+dir.name+'…';await scan(dir,items);setTracks(items,dir.name);}catch(error){if(error.name==='AbortError')return;el('radio-folder-name').textContent='Acesso direto indisponível. Use o seletor local.';el('radio-pick').onclick=()=>el('radio-folder').click();}};
+el('radio-folder').onchange=e=>{const files=Array.from(e.target.files);if(!files.length)return;setTracks(files.filter(f=>supported(f.name)),files[0].webkitRelativePath.split('/')[0]||'Pasta local');e.target.value='';};
 el('radio-power').onclick=()=>enabled?power(false):play();
 el('radio-prev').onclick=()=>load(index-1);
 el('radio-next').onclick=next;
