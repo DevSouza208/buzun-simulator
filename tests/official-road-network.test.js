@@ -4,7 +4,7 @@ import {sidewalkBase,getOfficialNetwork,createOfficialBasePaths,ROAD_TYPES,BRIDG
 import {OFFICIAL_SPAWNS,officialTerrainHeight,coastDistance,isOfficialSand} from '../src/official-map.js';
 import {urbanZoneAt,isBuildingZone} from '../src/official-urban.js';
 import {VEHICLE_CATALOG} from '../src/vehicle-catalog.js';
-import {CHUNK_SIZE,chunkAt} from '../src/chunks.js';
+import {CHUNK_SIZE,chunkAt,chunkKey} from '../src/chunks.js';
 
 const n=getOfficialNetwork();
 test('digitized official network is connected, metric, with correctly joined centerlines',()=>{
@@ -116,4 +116,18 @@ test('new streets preserve the original road profiles and occupy buildable block
     }
   }
   for(const node of n.nodes.filter(n=>n.infill))assert.ok(node.roads.length>=3);
+});
+
+test('junction fill stays inside the widest approach on the unbranched side',()=>{
+  for(const node of n.nodes){
+    if(node.roads.length<3)continue;
+    const c=chunkAt(node.x,node.z),key=chunkKey(c.x,c.z);
+    const asphalt=n.asphalt.get(key).find(e=>e.roadId==='node-'+node.id);
+    const radius=p=>Math.hypot(p.x-node.x,p.z-node.z);
+    const half=Math.max(...node.roads.map(r=>r.width/2));
+    const outer=Math.max(...node.roads.map(r=>r.width/2+r.sidewalk));
+    assert.ok(asphalt.polygon.every(p=>radius(p)<=half+1e-6));
+    assert.ok(n.sidewalk.get(key).some(e=>e.polygon.length===24 &&
+      e.polygon.every(p=>Math.abs(radius(p)-outer)<1e-6)));
+  }
 });

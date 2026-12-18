@@ -1,7 +1,7 @@
 import * as THREE from 'https://cdn.jsdelivr.net/npm/three@0.180.0/build/three.module.js';
-import {partsOf,projection} from './paving.js?v=0.0.32';
-import {CITY_MODELS} from './city-models.js?v=0.0.32';
-import {dimensions,keyOf,props,storageKey} from './map-edits.js?v=0.0.32';
+import {partsOf,projection} from './paving.js?v=0.0.33';
+import {CITY_MODELS} from './city-models.js?v=0.0.33';
+import {dimensions,keyOf,props,storageKey} from './map-edits.js?v=0.0.33';
 
 export function bindEditor({canvas,scene,edits,player,heightAt,pause,resume,refresh,focus,canOpen}){
   const button=document.getElementById('edit-map'),panel=document.createElement('aside');

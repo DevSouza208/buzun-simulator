@@ -1,13 +1,13 @@
 // Metric road network digitized from the original hand-drawn zoning map.
 // Independent of WebGL. The index contains only vector geometry, never
 // millions of world cells; fine triangulation is generated per active chunk.
-import {curbHeight,curbWalls} from './curbs.js?v=0.0.32';
-import { ROAD_SOURCE_SIZE, ROAD_NODES, ROAD_EDGES } from './official-road-data.js?v=0.0.32';
-import { CHUNK_SIZE, chunkAt,chunkKey } from './chunks.js?v=0.0.32';
-import { MAP_SIZE, HALF_MAP, SEA_LEVEL, OFFICIAL_SPAWNS, officialElevation, officialTerrainHeight, constrainCoast, coastDistance, isOfficialLand, canDriveOfficial, stopAtOfficialBoundary } from './official-map.js?v=0.0.32';
-import { buildInfillGraph } from './official-infill.js?v=0.0.32';
-import { urbanBaseElevation,officialDistrictAt } from './official-urban.js?v=0.0.32';
-import { ribbonPolygons,pointInConvex,indexFootprints,surfaceTiles,meshFromTiles } from './road-surface.js?v=0.0.32';
+import {curbHeight,curbWalls} from './curbs.js?v=0.0.33';
+import { ROAD_SOURCE_SIZE, ROAD_NODES, ROAD_EDGES } from './official-road-data.js?v=0.0.33';
+import { CHUNK_SIZE, chunkAt,chunkKey } from './chunks.js?v=0.0.33';
+import { MAP_SIZE, HALF_MAP, SEA_LEVEL, OFFICIAL_SPAWNS, officialElevation, officialTerrainHeight, constrainCoast, coastDistance, isOfficialLand, canDriveOfficial, stopAtOfficialBoundary } from './official-map.js?v=0.0.33';
+import { buildInfillGraph } from './official-infill.js?v=0.0.33';
+import { urbanBaseElevation,officialDistrictAt } from './official-urban.js?v=0.0.33';
+import { ribbonPolygons,pointInConvex,indexFootprints,surfaceTiles,meshFromTiles } from './road-surface.js?v=0.0.33';
 
 export const ROAD_TYPES=Object.freeze({
   avenue:{width:20.4,lanes:3,sidewalk:2.5},
@@ -314,8 +314,11 @@ export function createOfficialNetwork({infill=true}={}){
   }
   for(const node of nodes){
     if(!node.roads.length)continue;
-    put(asphalt,disk(node,node.radius,'node-'+node.id));
-    put(sidewalk,disk(node,node.radius+Math.max(...node.roads.map(r=>r.sidewalk)),'sidewalk'));
+    // A folga para sinalização não deve alargar a pista nem o passeio.
+    const halfWidth=Math.max(...node.roads.map(r=>r.width/2));
+    const outerWidth=Math.max(...node.roads.map(r=>r.width/2+r.sidewalk));
+    put(asphalt,disk(node,halfWidth,"node-"+node.id));
+    put(sidewalk,disk(node,outerWidth,"sidewalk"));
   }
   const approaches=[],plans=[],crossings=new Map();
   for(const node of nodes){

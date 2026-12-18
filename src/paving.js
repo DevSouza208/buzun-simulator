@@ -1,7 +1,7 @@
-import {curbWalls} from './curbs.js?v=0.0.32';
-import {rectangle} from './city-layout.js?v=0.0.32';
-import {indexFootprints,surfaceTiles,meshFromTiles} from './road-surface.js?v=0.0.32';
-import {CHUNK_SIZE,chunkKey} from './chunks.js?v=0.0.32';
+import {curbWalls} from './curbs.js?v=0.0.33';
+import {rectangle} from './city-layout.js?v=0.0.33';
+import {indexFootprints,surfaceTiles,meshFromTiles} from './road-surface.js?v=0.0.33';
+import {CHUNK_SIZE,chunkKey} from './chunks.js?v=0.0.33';
 
 export function partsOf(path){
   if(path.type==='walk'){

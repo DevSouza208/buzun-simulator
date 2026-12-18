@@ -1,15 +1,15 @@
-import {doorLink} from './door-links.js?v=0.0.32';
-import {alleyHeight} from './paving.js?v=0.0.32';
-import {drape} from './paving.js?v=0.0.32';
-import {coastDistance,constrainCoast} from './official-map.js?v=0.0.32';
+import {doorLink} from './door-links.js?v=0.0.33';
+import {alleyHeight} from './paving.js?v=0.0.33';
+import {drape} from './paving.js?v=0.0.33';
+import {coastDistance,constrainCoast} from './official-map.js?v=0.0.33';
 // Fixed metric lots for the authored road network. Low-cost CPU descriptors;
 // buildings, pads and entrances are rendered only in the active chunks.
-import {CITY_MODELS} from './city-models.js?v=0.0.32';
-import {rectangle,indexCity} from './city-layout.js?v=0.0.32';
-import {facadeSize,buildAccesses,localToWorld} from './city-access.js?v=0.0.32';
-import {addCurbCut,pointAtRoad,roadTerrainElevation,roadTerrainHeight,isOfficialPaved,officialDrivingHeight} from './official-roads.js?v=0.0.32';
-import {chunkAt,chunkKey,CHUNK_SIZE} from './chunks.js?v=0.0.32';
-import {intersectConvex,pointInConvex} from './road-surface.js?v=0.0.32';
+import {CITY_MODELS} from './city-models.js?v=0.0.33';
+import {rectangle,indexCity} from './city-layout.js?v=0.0.33';
+import {facadeSize,buildAccesses,localToWorld} from './city-access.js?v=0.0.33';
+import {addCurbCut,pointAtRoad,roadTerrainElevation,roadTerrainHeight,isOfficialPaved,officialDrivingHeight} from './official-roads.js?v=0.0.33';
+import {chunkAt,chunkKey,CHUNK_SIZE} from './chunks.js?v=0.0.33';
+import {intersectConvex,pointInConvex} from './road-surface.js?v=0.0.33';
 
 export const LOT_RECORD_BYTES=9;
 const PAD_MARGIN=.75,PAD_BLEND=4.5;
