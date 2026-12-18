@@ -1,7 +1,7 @@
 import * as THREE from 'https://cdn.jsdelivr.net/npm/three@0.180.0/build/three.module.js';
-import {partsOf,projection} from './paving.js?v=0.0.30';
-import {CITY_MODELS} from './city-models.js?v=0.0.30';
-import {dimensions,keyOf,props,storageKey} from './map-edits.js?v=0.0.30';
+import {partsOf,projection} from './paving.js?v=0.0.31';
+import {CITY_MODELS} from './city-models.js?v=0.0.31';
+import {dimensions,keyOf,props,storageKey} from './map-edits.js?v=0.0.31';
 
 export function bindEditor({canvas,scene,edits,player,heightAt,pause,resume,refresh,focus,canOpen}){
   const button=document.getElementById('edit-map'),panel=document.createElement('aside');
@@ -50,7 +50,7 @@ export function bindEditor({canvas,scene,edits,player,heightAt,pause,resume,refr
     for(const part of partsOf({...o,points})){
       const poly=part.polygon;
       for(let i=2;i<poly.length;i++)for(const p of [poly[0],poly[i-1],poly[i]]){
-        coords.push(p.x,projection(part,p.x,p.z).height+.07,p.z);
+        coords.push(p.x,heightAt(p.x,p.z)+.07,p.z);
       }
     }
     preview.geometry.dispose();preview.geometry=new THREE.BufferGeometry();
@@ -97,7 +97,7 @@ export function bindEditor({canvas,scene,edits,player,heightAt,pause,resume,refr
     if(!draft)return;
     const o=draft;
     if(o.type==='path'){
-      o.width=Number($('width').value);o.y=Number($('rise').value);
+      o.width=Number($('width').value);o.y=0;
       $('widthValue').value=o.width+' m';$('riseValue').value=o.y+' m';
       strokePreview(o);return;
     }
@@ -107,7 +107,7 @@ export function bindEditor({canvas,scene,edits,player,heightAt,pause,resume,refr
     $('angle').value=$('turn').value+'°';
     for(const id of ['rise','width','depth'])$(id+'Value').value=$(id).value+' m';
     const {width,depth}=dimensions(o);
-    marker.visible=true;marker.position.set(o.x,o.y+.1,o.z);marker.scale.set(width,.14,depth);marker.rotation.y=o.yaw;
+    marker.visible=true;marker.position.set(o.x,(o.type==='walk'?heightAt(o.x,o.z):o.y)+.1,o.z);marker.scale.set(width,.14,depth);marker.rotation.y=o.yaw;
     arrow.visible=o.type==='house';arrow.setLength(.8,.22,.2);
     const error=edits.check(o,player());
     marker.material.color.set(error?0xff634b:0xb5fa63);$('apply').disabled=!!error;
@@ -120,8 +120,8 @@ export function bindEditor({canvas,scene,edits,player,heightAt,pause,resume,refr
     $('rotation').hidden=path;$('lengthControl').hidden=path;$('stroke').hidden=!path;
     if(path)o.points=o.points.slice();
     $('turn').value=Math.atan2(Math.sin(o.yaw),Math.cos(o.yaw))*180/Math.PI;
-    $('rise').value=path?o.y:0;$('work').hidden=false;$('remove').hidden=!original;
-    $('level').hidden=o.type==='prop';$('paving').hidden=!path&&o.type!=='walk';if(path)$('width').value=o.width;
+    $('rise').value=0;$('work').hidden=false;$('remove').hidden=!original;
+    $('level').hidden=o.type!=='house';$('paving').hidden=!path&&o.type!=='walk';if(path)$('width').value=o.width;
     if(o.type==='walk'){$('width').value=o.width;$('depth').value=o.depth;}
     draw();
   }

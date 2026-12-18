@@ -1,5 +1,5 @@
-import {URBAN_GRID_SIZE,URBAN_HEIGHT_RLE,URBAN_ZONE_RLE} from './official-urban-data.js?v=0.0.30';
-import {officialElevation,officialBiome,BIOMES,HALF_MAP,MAP_SIZE,coastDistance,isOfficialSand,constrainCoast} from './official-map.js?v=0.0.30';
+import {URBAN_GRID_SIZE,URBAN_HEIGHT_RLE,URBAN_ZONE_RLE} from './official-urban-data.js?v=0.0.31';
+import {officialElevation,officialBiome,BIOMES,HALF_MAP,MAP_SIZE,coastDistance,isOfficialSand,constrainCoast} from './official-map.js?v=0.0.31';
 
 export const ZONES=Object.freeze({water:0,external:1,rock:2,industrial:3,residential:4,urban:5,park:6,grass:7,skate:8,special:9,cemetery:10,amusement:11,beach:12});
 function decode(encoded){

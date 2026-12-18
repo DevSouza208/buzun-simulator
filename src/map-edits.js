@@ -1,13 +1,13 @@
-import {partsOf,projection} from './paving.js?v=0.0.30';
-import {CITY_MODELS} from './city-models.js?v=0.0.30';
-import {LANDSCAPE_MODELS} from './official-landscape.js?v=0.0.30';
-import {facadeSize} from './city-access.js?v=0.0.30';
-import {rectangle} from './city-layout.js?v=0.0.30';
-import {polyBounds,indexBounds,chunksForBounds,intersectsRoad,createOfficialCityIndex} from './official-city-layout.js?v=0.0.30';
-import {chunkAt,chunkKey} from './chunks.js?v=0.0.30';
-import {isOfficialPaved} from './official-roads.js?v=0.0.30';
-import {isOfficialLand,coastDistance} from './official-map.js?v=0.0.30';
-import {intersectConvex} from './road-surface.js?v=0.0.30';
+import {partsOf,projection} from './paving.js?v=0.0.31';
+import {CITY_MODELS} from './city-models.js?v=0.0.31';
+import {LANDSCAPE_MODELS} from './official-landscape.js?v=0.0.31';
+import {facadeSize} from './city-access.js?v=0.0.31';
+import {rectangle} from './city-layout.js?v=0.0.31';
+import {polyBounds,indexBounds,chunksForBounds,intersectsRoad,createOfficialCityIndex} from './official-city-layout.js?v=0.0.31';
+import {chunkAt,chunkKey} from './chunks.js?v=0.0.31';
+import {isOfficialPaved} from './official-roads.js?v=0.0.31';
+import {isOfficialLand,coastDistance} from './official-map.js?v=0.0.31';
+import {intersectConvex} from './road-surface.js?v=0.0.31';
 
 export const storageKey='buzun:official:edits:1';
 export const props=Object.values(LANDSCAPE_MODELS);
@@ -63,7 +63,7 @@ export function createEdits(lots,network,state){
     }
     const grades=new Map(),objects=new Map(),paving=new Map();
     for(const o of next.items){
-      if(o.type==='path'){
+      if(o.type==='path'||o.type==='walk'){
         for(const part of partsOf(o)){
           const b=polyBounds(part.polygon);
           indexBounds(paving,b,part);
@@ -71,7 +71,7 @@ export function createEdits(lots,network,state){
         }
         continue;
       }
-      if(o.type!=='prop')indexBounds(grades,polyBounds(footprint(o,6)),o);
+      if(o.type==='house')indexBounds(grades,polyBounds(footprint(o,6)),o);
       const c=chunkAt(o.x,o.z),key=chunkKey(c.x,c.z);
       if(!objects.has(key))objects.set(key,[]);
       objects.get(key).push(o);
@@ -85,15 +85,10 @@ export function createEdits(lots,network,state){
       if(!grades.size)return base;
       const c=chunkAt(x,z),list=grades.get(chunkKey(c.x,c.z));
       if(!list||isOfficialPaved(x,z,network)||coastDistance(x,z)<1)return base;
-      let weight=0,target=base,nearest=Infinity;
+      let weight=0,target=base;
       for(const o of list){
-        if(o.a){
-          const q=projection(o,x,z);
-          if(q.weight>weight||q.weight===weight&&q.distance<nearest){
-            nearest=q.distance;target=q.height;weight=q.weight;
-          }
-          continue;
-        }
+        // Pavement only masks vegetation. Only building pads change the relief.
+        if(o.a)continue;
         const w=gradeAt(o,x,z);
         if(w>=weight){weight=w;target=o.y;}
       }
@@ -108,7 +103,7 @@ export function createEdits(lots,network,state){
       let dry=false;
       for(const part of partsOf(o)){
         const poly=part.polygon;
-        if(part.a.y+o.y<.7||part.b.y+o.y<.7)return 'Eleve a calçada acima da água';
+
         for(const p of poly){
           if(!isOfficialLand(p.x,p.z)||coastDistance(p.x,p.z)<2)return 'Escolha terreno seco';
           if(!isOfficialPaved(p.x,p.z,network))dry=true;
@@ -121,7 +116,7 @@ export function createEdits(lots,network,state){
     }
     const poly=footprint(o);
     if(![o,...poly].every(p=>isOfficialLand(p.x,p.z)&&coastDistance(p.x,p.z)>2))return 'Escolha terreno seco';
-    if(o.type!=='prop'&&o.y<.7)return 'Eleve a base acima da água';
+    if(o.type==='house'&&o.y<.7)return 'Eleve a base acima da água';
     if(intersectsRoad(poly,network))return 'Deixe a via livre';
     if(o.type==='house'&&intersectConvex(poly,rectangle(player.x,player.z,0,6,6)).length)return 'Muito perto do veículo';
     for(const k of chunksForBounds(polyBounds(poly)))for(const lot of index.collisionChunks.get(k)??[]){

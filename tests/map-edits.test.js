@@ -8,18 +8,18 @@ import {collidesWithCity} from '../src/city-layout.js';
 const network=getOfficialNetwork(),lots=decodeOfficialLots(LOT_PARTS.join(''),network);
 const editor=createEdits(lots,network,emptyEdits()),index=editor.index;
 const height=(x,z)=>officialCityTerrainHeight(x,z,index,network);
-test('placing pavement grades the same metric surface used by the vehicle, then restores it',()=>{
+test('legacy pavement ignores stored elevation and preserves the ground',()=>{
   const o={id:'user:1',type:'walk',x:0,z:0,y:2,yaw:.63,width:2,depth:8};
   const player={x:0,z:0};
   for(let x=160;x<500;x+=5){
     o.x=x;o.z=1420;if(!editor.check(o,player))break;
   }
   assert.equal(editor.check(o,player),'');
-  const before=height(o.x,o.z);
+  const before=height(o.x,o.z),samples=[o,...footprint(o)].map(p=>height(p.x,p.z));
   for(const delta of [-.75,.75]){
     o.y=before+delta;
     editor.apply(readEdits(JSON.stringify({...emptyEdits(),items:[o]})));
-    for(const p of [o,...footprint(o)])assert.ok(Math.abs(height(p.x,p.z)-o.y)<.001);
+    assert.deepEqual([o,...footprint(o)].map(p=>height(p.x,p.z)),samples);
     assert.equal(gradeAt(o,o.x+20,o.z),0);
     assert.equal(editor.check({...o,id:'user:2'},player),'Sobreposição com outra edição');
     editor.apply(emptyEdits());assert.equal(height(o.x,o.z),before);
@@ -49,7 +49,7 @@ test('drawn paths round corners, fit adjacent chunks and trim the street',()=>{
     {x:26,z:10,y:3},{x:37,z:10,y:5},{x:37,z:18,y:4}]};
   const saved=readEdits(JSON.stringify({...emptyEdits(),items:[path]}));
   const parts=partsOf(saved.items[0]);
-  assert.equal(projection(parts[1],31.5,10).height,4);
+  assert.equal(projection(parts[1],31.5,10).distance,0);
   const road={roadId:'road',polygon:rectangle(37,18,0,8,4)};
   const n={sidewalk:new Map([['1,0',[road]]])};
   for(const cx of [0,1]){
@@ -63,7 +63,7 @@ test('drawn paths round corners, fit adjacent chunks and trim the street',()=>{
     }
   }
 });
-test('freehand stroke grades the surface and can be undone',()=>{
+test('freehand stroke leaves terrain unchanged even with stored height offsets',()=>{
   const path={type:'path',id:'user:test',x:0,z:0,y:-.4,yaw:0,width:2,points:[]};
   for(let x=100;x<600;x+=4){
     path.x=x;path.z=1420;
@@ -73,7 +73,20 @@ test('freehand stroke grades the surface and can be undone',()=>{
   assert.equal(editor.check(path,{x:0,z:0}),'');
   const old=height(path.x+2,path.z);
   editor.apply({...emptyEdits(),items:[path]});
-  assert.ok(Math.abs(height(path.x+2,path.z)-old+.4)<1e-6);
+  assert.equal(height(path.x+2,path.z),old);
   editor.apply(emptyEdits());
   assert.equal(height(path.x+2,path.z),old);
+});
+
+test('paving follows a crest and a valley rather than interpolating endpoint heights',()=>{
+  const path={id:'test',width:2,y:3,points:[{x:2,z:5,y:50},{x:10,z:5,y:50}]};
+  const h=(x,z)=>Math.abs(x-6)+Math.abs(z-5);
+  const {positions}=pavingMesh(partsOf(path),0,0,{sidewalk:new Map()},h);
+  let valley=false;
+  for(let i=0;i<positions.length;i+=3){
+    const [x,y,z]=positions.slice(i,i+3);
+    assert.ok(Math.abs(y-h(x,z)-.04)<1e-6);
+    if(x===6&&z===5)valley=true;
+  }
+  assert.ok(valley);
 });

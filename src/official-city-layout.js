@@ -1,12 +1,13 @@
-import {coastDistance,constrainCoast} from './official-map.js?v=0.0.30';
+import {drape} from './paving.js?v=0.0.31';
+import {coastDistance,constrainCoast} from './official-map.js?v=0.0.31';
 // Fixed metric lots for the authored road network. Low-cost CPU descriptors;
 // buildings, pads and entrances are rendered only in the active chunks.
-import {CITY_MODELS} from './city-models.js?v=0.0.30';
-import {rectangle,indexCity} from './city-layout.js?v=0.0.30';
-import {facadeSize,buildAccesses} from './city-access.js?v=0.0.30';
-import {pointAtRoad,roadTerrainElevation,roadTerrainHeight,isOfficialPaved,officialDrivingHeight} from './official-roads.js?v=0.0.30';
-import {chunkAt,chunkKey,CHUNK_SIZE} from './chunks.js?v=0.0.30';
-import {intersectConvex} from './road-surface.js?v=0.0.30';
+import {CITY_MODELS} from './city-models.js?v=0.0.31';
+import {rectangle,indexCity} from './city-layout.js?v=0.0.31';
+import {facadeSize,buildAccesses} from './city-access.js?v=0.0.31';
+import {pointAtRoad,roadTerrainElevation,roadTerrainHeight,isOfficialPaved,officialDrivingHeight} from './official-roads.js?v=0.0.31';
+import {chunkAt,chunkKey,CHUNK_SIZE} from './chunks.js?v=0.0.31';
+import {intersectConvex} from './road-surface.js?v=0.0.31';
 
 export const LOT_RECORD_BYTES=9;
 const PAD_MARGIN=.75,PAD_BLEND=4.5;
@@ -106,6 +107,11 @@ export function createOfficialCityIndex(lots,network,target={}){
       }
       return true;
     });
+    for(const a of accesses){
+      // Use the same draped triangles for rendering and wheel contacts.
+      a.triangles=drape(a.polygons,terrain,.046);
+      a.sections=a.sections.map(pair=>pair.map(p=>({...p,y:terrain(p.x,p.z)+.046})));
+    }
     if(cache.size>=600)cache.delete(cache.keys().next().value);
     cache.set(lot.id,accesses);return accesses;
   };

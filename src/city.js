@@ -1,10 +1,10 @@
 import * as THREE from 'https://cdn.jsdelivr.net/npm/three@0.180.0/build/three.module.js';
-import {pavingMesh} from './paving.js?v=0.0.30';
-import {props,keyOf} from './map-edits.js?v=0.0.30';
-import { accessGeometry } from './city-access.js?v=0.0.30';
-import { terrainHeight } from './world.js?v=0.0.30';
-import { rearWalkways,landscapeChunk } from './official-landscape.js?v=0.0.30';
-import { createChunkStream, chunkKey } from './chunks.js?v=0.0.30';
+import {pavingMesh,drape} from './paving.js?v=0.0.31';
+import {props,keyOf} from './map-edits.js?v=0.0.31';
+import { accessGeometry } from './city-access.js?v=0.0.31';
+import { terrainHeight } from './world.js?v=0.0.31';
+import { rearWalkways,landscapeChunk } from './official-landscape.js?v=0.0.31';
+import { createChunkStream, chunkKey } from './chunks.js?v=0.0.31';
 
 // Modelos GLB são carregados uma vez por tipo; cada chunk usa instâncias
 // que compartilham geometria e materiais. A direção não depende da rede.
@@ -93,9 +93,9 @@ export function createCity(scene,index,{shadows=true,heightAt=terrainHeight,netw
         const model=props[o.modelIndex];
         landscape.push({...o,model,scale:model.scale,y:heightAt(o.x,o.z)});
       }
-      const walks=edits.filter(o=>o.type==='walk');
+
       const strokes=index.paving?.get(chunkKey(cx,cz))??[];
-      if(!lots.length&&!landscape.length&&!walks.length&&!strokes.length)return null;
+      if(!lots.length&&!landscape.length&&!strokes.length)return null;
       const chunk=new THREE.Group();chunk.name='city:'+cx+','+cz;group.add(chunk);
       if(strokes.length){
         const data=pavingMesh(strokes,cx,cz,network,heightAt);
@@ -107,14 +107,14 @@ export function createCity(scene,index,{shadows=true,heightAt=terrainHeight,netw
           mesh.userData.paving=strokes;chunk.add(mesh);
         }
       }
-      if(walks.length)instance(chunk,unitBox,accessMaterial,walks,o=>({
-        position:[o.x,o.y-.055,o.z],scale:[o.width,.18,o.depth]
-      }),false);
       if(lots.length)instance(chunk,unitBox,foundationMaterial,lots,l=>({
         position:[l.x,(l.base+l.bottom)/2,l.z],scale:[l.width,l.base-l.bottom,l.depth]
       }),false);
       const paths=lots.flatMap(l=>index.accessFor?index.accessFor(l):l.accesses);
-      if(network)for(const lot of lots)paths.push(...rearWalkways(lot,index,network,heightAt));
+      if(network)for(const lot of lots){
+        const strips=rearWalkways(lot,index,network,heightAt);
+        if(strips.length)paths.push({sections:[],triangles:drape(strips.flatMap(p=>p.polygons),heightAt,.028)});
+      }
       const data=accessGeometry(paths,heightAt);
       const geometry=new THREE.BufferGeometry();
       geometry.setAttribute('position',new THREE.Float32BufferAttribute(data.positions,3));
