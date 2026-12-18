@@ -1,6 +1,6 @@
 import * as THREE from 'https://cdn.jsdelivr.net/npm/three@0.180.0/build/three.module.js';
-import { terrainHeight } from './world.js?v=0.0.15';
-import { lightAt } from './traffic.js?v=0.0.15';
+import { terrainHeight } from './world.js?v=0.0.16';
+import { lightAt } from './traffic.js?v=0.0.16';
 
 const LAMPS=['red','yellow','green'];
 const COLORS={

@@ -1,7 +1,8 @@
 import * as THREE from 'https://cdn.jsdelivr.net/npm/three@0.180.0/build/three.module.js';
-import { ROADS, ROAD_FOOTPRINT, ROAD_LIFT, terrainHeight, roadFootprints, roadMarkingFootprints } from './world.js?v=0.0.15';
-import { createTrafficLayout } from './traffic.js?v=0.0.15';
-import { indexFootprints, surfaceTiles, meshFromTiles } from './road-surface.js?v=0.0.15';
+import { ROADS, ROAD_FOOTPRINT, ROAD_LIFT, terrainHeight, roadFootprints, roadMarkingFootprints } from './world.js?v=0.0.16';
+import { SIDEWALK_WIDTH } from './city-layout.js?v=0.0.16';
+import { createTrafficLayout } from './traffic.js?v=0.0.16';
+import { indexFootprints, surfaceTiles, meshFromTiles } from './road-surface.js?v=0.0.16';
 
 export function createRoads(scene,traffic=createTrafficLayout()){
   const group=new THREE.Group();
@@ -18,6 +19,11 @@ export function createRoads(scene,traffic=createTrafficLayout()){
     const mesh=new THREE.Mesh(geometry,material);
     mesh.name=name;mesh.receiveShadow=true;group.add(mesh);
   }
+  // A área pavimentada alargada perde a união do asfalto: calçada
+  // contínua nas curvas e esquinas, sem nenhuma pintura sobre a rua.
+  const sidewalk=indexFootprints(roadFootprints(ROADS,SIDEWALK_WIDTH)
+    .map(entry=>({...entry,roadId:'sidewalk'})));
+  add('sidewalks',sidewalk,'#b8b9ae',ROAD_LIFT+.016,ROAD_FOOTPRINT);
   add('asphalt',ROAD_FOOTPRINT,'#424a4b',ROAD_LIFT);
   const {edges,centers}=roadMarkingFootprints();
   // A folga faz as pinturas pararem antes de entrar em outra via.
