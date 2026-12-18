@@ -1,12 +1,12 @@
-import {coastDistance,constrainCoast} from './official-map.js?v=0.0.28';
+import {coastDistance,constrainCoast} from './official-map.js?v=0.0.29';
 // Fixed metric lots for the authored road network. Low-cost CPU descriptors;
 // buildings, pads and entrances are rendered only in the active chunks.
-import {CITY_MODELS} from './city-models.js?v=0.0.28';
-import {rectangle,indexCity} from './city-layout.js?v=0.0.28';
-import {facadeSize,buildAccesses} from './city-access.js?v=0.0.28';
-import {pointAtRoad,roadTerrainElevation,roadTerrainHeight,isOfficialPaved,officialDrivingHeight} from './official-roads.js?v=0.0.28';
-import {chunkAt,chunkKey,CHUNK_SIZE} from './chunks.js?v=0.0.28';
-import {intersectConvex} from './road-surface.js?v=0.0.28';
+import {CITY_MODELS} from './city-models.js?v=0.0.29';
+import {rectangle,indexCity} from './city-layout.js?v=0.0.29';
+import {facadeSize,buildAccesses} from './city-access.js?v=0.0.29';
+import {pointAtRoad,roadTerrainElevation,roadTerrainHeight,isOfficialPaved,officialDrivingHeight} from './official-roads.js?v=0.0.29';
+import {chunkAt,chunkKey,CHUNK_SIZE} from './chunks.js?v=0.0.29';
+import {intersectConvex} from './road-surface.js?v=0.0.29';
 
 export const LOT_RECORD_BYTES=9;
 const PAD_MARGIN=.75,PAD_BLEND=4.5;
@@ -55,6 +55,10 @@ export function decodeOfficialLots(encoded,network){
 }
 function insideBounds(p,b){return p.x>=b.minX&&p.x<=b.maxX&&p.z>=b.minZ&&p.z<=b.maxZ;}
 export function officialCityElevation(x,z,index,network){
+  const h=lotElevation(x,z,index,network);
+  return index.grade?index.grade(x,z,h):h;
+}
+function lotElevation(x,z,index,network){
   const base=roadTerrainElevation(x,z,network),c=chunkAt(x,z),lots=index.padChunks.get(chunkKey(c.x,c.z));
   if(!lots?.length||coastDistance(x,z)<=0)return base;
   let best=0,target=base;
@@ -75,12 +79,14 @@ export function officialCityTerrainHeight(x,z,index,network){
   if(u+v<=1)return a+u*(b-a)+v*(c-a);
   const d=y(ix+1,iz+1);return d+(1-u)*(c-d)+(1-v)*(b-d);
 }
-export function createOfficialCityIndex(lots,network){
-  const index=indexCity(lots),padChunks=new Map(),cache=new Map();
+export function createOfficialCityIndex(lots,network,target={}){
+  const index=Object.assign(target,indexCity(lots)),padChunks=new Map(),cache=new Map();
   index.padChunks=padChunks;
   for(const l of lots){indexBounds(padChunks,l.padBounds,l);indexBounds(index.accessChunks,l.accessBounds,l);}
   const terrain=(x,z)=>officialCityTerrainHeight(x,z,index,network);
+  index.clearAccess=()=>cache.clear();
   index.accessFor=lot=>{
+    if(lot.manual)return [];
     if(cache.has(lot.id)){const value=cache.get(lot.id);cache.delete(lot.id);cache.set(lot.id,value);return value;}
     const road=network.roads[lot.roadIndex];
     const accesses=buildAccesses(lot,road,lot.s,lot.side,road.sidewalk,terrain,{

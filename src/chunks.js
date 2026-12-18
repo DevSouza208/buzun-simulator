@@ -107,7 +107,13 @@ export function createChunkStream({create,dispose,deferred=false,prepare=null}) 
     for(const chunk of active.values())dispose(chunk);
     active.clear();wanted.clear();signature=null;
   }
-  return {update,pump,clear,get size(){return active.size;},
+  function invalidate(x,z,radius){
+    for(const [key,p] of wanted){
+      if(!active.has(key)||Math.abs((p.x+.5)*CHUNK_SIZE-x)>radius+CHUNK_SIZE/2||Math.abs((p.z+.5)*CHUNK_SIZE-z)>radius+CHUNK_SIZE/2)continue;
+      dispose(active.get(key));active.delete(key);
+    }
+  }
+  return {update,pump,clear,invalidate,get size(){return active.size;},
     get targetSize(){return wanted.size;},get remaining(){return wanted.size-active.size;},
     get busy(){return !!inFlight;},get rendered(){return [...active.values()].filter(Boolean).length;}};
 }

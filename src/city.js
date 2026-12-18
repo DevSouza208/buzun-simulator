@@ -1,8 +1,9 @@
 import * as THREE from 'https://cdn.jsdelivr.net/npm/three@0.180.0/build/three.module.js';
-import { accessGeometry } from './city-access.js?v=0.0.28';
-import { terrainHeight } from './world.js?v=0.0.28';
-import { rearWalkways,landscapeChunk } from './official-landscape.js?v=0.0.28';
-import { createChunkStream, chunkKey } from './chunks.js?v=0.0.28';
+import {props,keyOf} from './map-edits.js?v=0.0.29';
+import { accessGeometry } from './city-access.js?v=0.0.29';
+import { terrainHeight } from './world.js?v=0.0.29';
+import { rearWalkways,landscapeChunk } from './official-landscape.js?v=0.0.29';
+import { createChunkStream, chunkKey } from './chunks.js?v=0.0.29';
 
 // Modelos GLB são carregados uma vez por tipo; cada chunk usa instâncias
 // que compartilham geometria e materiais. A direção não depende da rede.
@@ -55,7 +56,7 @@ export function createCity(scene,index,{shadows=true,heightAt=terrainHeight,netw
       helper.position.set(...position);helper.scale.set(...scale);helper.rotation.set(0,yaw,0);
       helper.updateMatrix();mesh.setMatrixAt(i,helper.matrix);
     });
-    mesh.instanceMatrix.needsUpdate=true;mesh.computeBoundingSphere();
+    mesh.userData.items=lots;mesh.instanceMatrix.needsUpdate=true;mesh.computeBoundingSphere();
     mesh.castShadow=castShadow;mesh.receiveShadow=true;parent.add(mesh);
     return mesh;
   }
@@ -85,9 +86,18 @@ export function createCity(scene,index,{shadows=true,heightAt=terrainHeight,netw
     deferred:true,
     create(cx,cz){
       const lots=index.byChunk.get(chunkKey(cx,cz))??[];
-      const landscape=network?landscapeChunk(cx,cz,index,network,heightAt):[];
-      if(!lots.length&&!landscape.length)return null;
+      const edits=index.objects?.get(chunkKey(cx,cz))??[];
+      const landscape=network?landscapeChunk(cx,cz,index,network,heightAt).filter(o=>!index.removed?.has(keyOf(o))&&!index.coveredByEdit?.(o)):[];
+      for(const o of edits)if(o.type==='prop'){
+        const model=props[o.modelIndex];
+        landscape.push({...o,model,scale:model.scale,y:heightAt(o.x,o.z)});
+      }
+      const walks=edits.filter(o=>o.type==='walk');
+      if(!lots.length&&!landscape.length&&!walks.length)return null;
       const chunk=new THREE.Group();chunk.name='city:'+cx+','+cz;group.add(chunk);
+      if(walks.length)instance(chunk,unitBox,accessMaterial,walks,o=>({
+        position:[o.x,o.y-.055,o.z],scale:[o.width,.18,o.depth]
+      }),false);
       if(lots.length)instance(chunk,unitBox,foundationMaterial,lots,l=>({
         position:[l.x,(l.base+l.bottom)/2,l.z],scale:[l.width,l.base-l.bottom,l.depth]
       }),false);
@@ -119,5 +129,5 @@ export function createCity(scene,index,{shadows=true,heightAt=terrainHeight,netw
       }
     }
   });
-  return {update:stream.update,pump:stream.pump,get remaining(){return stream.remaining;},get size(){return stream.size;},get targetSize(){return stream.targetSize;}};
+  return {invalidate:stream.invalidate,update:stream.update,pump:stream.pump,get remaining(){return stream.remaining;},get size(){return stream.size;},get targetSize(){return stream.targetSize;}};
 }

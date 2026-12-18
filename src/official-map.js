@@ -1,5 +1,5 @@
-import { COAST_SIZE, COAST_PARTS } from './official-coast-data.js?v=0.0.28';
-import { GRID_SIZE, HEIGHT_RLE, BIOME_RLE } from './official-terrain-data.js?v=0.0.28';
+import { COAST_SIZE, COAST_PARTS } from './official-coast-data.js?v=0.0.29';
+import { GRID_SIZE, HEIGHT_RLE, BIOME_RLE } from './official-terrain-data.js?v=0.0.29';
 
 // Logical world: 6,000 x 6,000 m, centered on the origin. The artwork is
 // fitted at its native aspect ratio; the north/south margins are extended.

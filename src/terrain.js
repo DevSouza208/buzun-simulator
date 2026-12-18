@@ -1,5 +1,5 @@
 import * as THREE from 'https://cdn.jsdelivr.net/npm/three@0.180.0/build/three.module.js';
-import { CHUNK_SIZE, createChunkStream, sampleChunk } from './chunks.js?v=0.0.28';
+import { CHUNK_SIZE, createChunkStream, sampleChunk } from './chunks.js?v=0.0.29';
 
 // Grid de 1 m produzido por uma única textura repetível de 8 m.
 // Não há caixas individuais nem linhas sobrepostas nos limites dos chunks.
@@ -102,7 +102,7 @@ export function createTerrain(scene, heightAt = () => 0, {colorAt=null,waterLeve
     },
   });
   return {
-    update: stream.update,pump:stream.pump,
+    invalidate:stream.invalidate,update: stream.update,pump:stream.pump,
     get size() { return stream.size; },
     get remaining(){return stream.remaining;},
     get targetSize(){return stream.targetSize;},
