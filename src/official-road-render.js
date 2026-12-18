@@ -1,9 +1,9 @@
 import * as THREE from 'https://cdn.jsdelivr.net/npm/three@0.180.0/build/three.module.js';
-import { createChunkStream } from './chunks.js?v=0.0.22';
-import { officialRoadChunk,officialDrivingHeight,officialRoadBase,PAVEMENT_LIFT } from './official-roads.js?v=0.0.22';
-import { createRoadWorker } from './road-worker-client.js?v=0.0.22';
-import { createTrafficSignals } from './traffic-signals.js?v=0.0.22';
-import { officialTerrainHeight } from './official-map.js?v=0.0.22';
+import { createChunkStream } from './chunks.js?v=0.0.23';
+import { officialRoadChunk,officialDrivingHeight,officialRoadBase,PAVEMENT_LIFT } from './official-roads.js?v=0.0.23';
+import { createRoadWorker } from './road-worker-client.js?v=0.0.23';
+import { createTrafficSignals } from './traffic-signals.js?v=0.0.23';
+import { officialTerrainHeight } from './official-map.js?v=0.0.23';
 
 // The same material/geometry resources are reused by every active chunk.
 // Only the tiny visible section of the 115 km network is triangulated.

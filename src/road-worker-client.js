@@ -1,4 +1,4 @@
-import {prepareOfficialRoadChunk,buildOfficialRoadChunk} from './official-roads.js?v=0.0.22';
+import {prepareOfficialRoadChunk,buildOfficialRoadChunk} from './official-roads.js?v=0.0.23';
 
 export function createRoadWorker(network){
   let worker=null,pending=null,id=0,timer=null;
@@ -9,7 +9,7 @@ export function createRoadWorker(network){
   }
   try{
     if(typeof Worker!=='undefined'){
-      worker=new Worker(new URL('./official-road-worker.js?v=0.0.22',import.meta.url),{type:'module'});
+      worker=new Worker(new URL('./official-road-worker.js?v=0.0.23',import.meta.url),{type:'module'});
       worker.onmessage=({data})=>{
         if(!pending||data.id!==pending.id)return;
         clearTimeout(timer);timer=null;
@@ -29,7 +29,7 @@ export function createRoadWorker(network){
       return new Promise((resolve,reject)=>{
         const request=++id;pending={id:request,resolve,reject};
         timer=setTimeout(()=>fail(Error('Tempo limite do Worker de ruas')),10000);
-        try{worker.postMessage({id:request,input},[input.heights.buffer]);}
+        try{worker.postMessage({id:request,input},[input.heights.buffer,input.bumps.buffer]);}
         catch(error){fail(error);}
       });
     },

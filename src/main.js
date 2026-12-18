@@ -1,35 +1,38 @@
 import * as THREE from 'https://cdn.jsdelivr.net/npm/three@0.180.0/build/three.module.js';
-import { createKitCar, disposeCar } from './kit-car.js?v=0.0.22';
-import { DEFAULT_VEHICLE, PROTOTYPE_VEHICLE } from './vehicle-catalog.js?v=0.0.22';
-import { bindGarage } from './garage.js?v=0.0.22';
-import { createCar } from './car.js?v=0.0.22';
-import { createInput } from './input.js?v=0.0.22';
-import { createTerrain } from './terrain.js?v=0.0.22';
-import { createTrafficLayout } from './traffic.js?v=0.0.22';
-import { createCityLayout, indexCity, stopAtBuilding, cityGroundHeight, collidesWithCity } from './city-layout.js?v=0.0.22';
-import { createCity } from './city.js?v=0.0.22';
-import { createRoads } from './roads.js?v=0.0.22';
-import { SPAWN as TEST_SPAWN, elevation as testElevation, terrainHeight as testTerrainHeight, drivingHeight as testDrivingHeight } from './world.js?v=0.0.22';
-import { sampleVehicleGround } from './vehicle-ground.js?v=0.0.22';
-import { CHUNK_SIZE,chunkAt,pumpChunkStreams } from './chunks.js?v=0.0.22';
-import { bindSettings, getRenderDistance, getControls } from './settings.js?v=0.0.22';
-import { createVehicleState, stepVehicle, MAX_FORWARD_SPEED, forwardSpeedLimit, reverseSpeedLimit, FIXED_STEP, worldKphToGameKph, gameKphToWorldKph, selectGear, GEARS } from './driving.js?v=0.0.22';
-import { getBindings,bindingLabel,findBinding,activeGamepad,actionValue,gamepadValue } from './bindings.js?v=0.0.22';
-import { bindGearSelector } from './gear-controls.js?v=0.0.22';
-import { createFixedClock, createFrameMeter, chaseFraming, createTravelMeter } from './frame-timing.js?v=0.0.22';
+import { createKitCar, disposeCar } from './kit-car.js?v=0.0.23';
+import { DEFAULT_VEHICLE, PROTOTYPE_VEHICLE } from './vehicle-catalog.js?v=0.0.23';
+import { bindGarage } from './garage.js?v=0.0.23';
+import { createCar } from './car.js?v=0.0.23';
+import { createInput } from './input.js?v=0.0.23';
+import { createTerrain } from './terrain.js?v=0.0.23';
+import { createTrafficLayout } from './traffic.js?v=0.0.23';
+import { createCityLayout, indexCity, stopAtBuilding, cityGroundHeight, collidesWithCity } from './city-layout.js?v=0.0.23';
+import { createCity } from './city.js?v=0.0.23';
+import { createRoads } from './roads.js?v=0.0.23';
+import { SPAWN as TEST_SPAWN, elevation as testElevation, terrainHeight as testTerrainHeight, drivingHeight as testDrivingHeight } from './world.js?v=0.0.23';
+import { sampleVehicleGround } from './vehicle-ground.js?v=0.0.23';
+import { CHUNK_SIZE,chunkAt,pumpChunkStreams } from './chunks.js?v=0.0.23';
+import { bindSettings, getRenderDistance, getControls } from './settings.js?v=0.0.23';
+import { createVehicleState, stepVehicle, MAX_FORWARD_SPEED, forwardSpeedLimit, reverseSpeedLimit, FIXED_STEP, worldKphToGameKph, gameKphToWorldKph, selectGear, GEARS } from './driving.js?v=0.0.23';
+import { getBindings,bindingLabel,findBinding,activeGamepad,actionValue,gamepadValue } from './bindings.js?v=0.0.23';
+import { bindGearSelector } from './gear-controls.js?v=0.0.23';
+import { createFixedClock, createFrameMeter, chaseFraming, createTravelMeter } from './frame-timing.js?v=0.0.23';
 
-import { SEA_LEVEL, officialColorAt, readMapSelection } from './official-map.js?v=0.0.22';
-import { getOfficialNetwork, getRoadMapSpawn, canDriveRoadMap, stopAtRoadMapBoundary, officialDrivingHeight, roadTerrainElevation, roadTerrainHeight } from './official-roads.js?v=0.0.22';
-import { createOfficialRoadRender } from './official-road-render.js?v=0.0.22';
-import { bindNavigationMap } from './navigation-map.js?v=0.0.22';
-import { bindMapPicker } from './map-picker.js?v=0.0.22';
+import { SEA_LEVEL, officialColorAt, readMapSelection } from './official-map.js?v=0.0.23';
+import { getOfficialNetwork, getRoadMapSpawn, canDriveRoadMap, stopAtRoadMapBoundary, officialDrivingHeight, isOfficialPaved } from './official-roads.js?v=0.0.23';
+import {decodeOfficialLots,createOfficialCityIndex,officialCityElevation,officialCityTerrainHeight} from './official-city-layout.js?v=0.0.23';
+import {LOT_PARTS} from './official-lots-data.js?v=0.0.23';
+import { createOfficialRoadRender } from './official-road-render.js?v=0.0.23';
+import { bindNavigationMap } from './navigation-map.js?v=0.0.23';
+import { bindMapPicker } from './map-picker.js?v=0.0.23';
 
 const selection=readMapSelection(location.search);
 const official=selection.id==='official';
 const officialNetwork=official?getOfficialNetwork():null;
 const SPAWN=official?getRoadMapSpawn(selection.spawn,officialNetwork):TEST_SPAWN;
-const elevation=official?((x,z)=>roadTerrainElevation(x,z,officialNetwork)):testElevation;
-const terrainHeight=official?((x,z)=>roadTerrainHeight(x,z,officialNetwork)):testTerrainHeight;
+let cityIndex=official?createOfficialCityIndex(decodeOfficialLots(LOT_PARTS.join(''),officialNetwork),officialNetwork):null;
+const elevation=official?((x,z)=>officialCityElevation(x,z,cityIndex,officialNetwork)):testElevation;
+const terrainHeight=official?((x,z)=>officialCityTerrainHeight(x,z,cityIndex,officialNetwork)):testTerrainHeight;
 
 const $ = id => document.getElementById(id);
 const canvas = $('game');
@@ -78,15 +81,16 @@ scene.add(car);
 // O terreno 1 × 1 m agora é organizado em chunks reais e reciclado ao
 // redor do jogador. O renderizador só recebe a janela de chunks ativos.
 const terrain = createTerrain(scene,elevation,official?{colorAt:officialColorAt,waterLevel:SEA_LEVEL}:{});
-let cityIndex=null,city=null,officialRoadRender=null,testRoadRender=null,water=null;
+let city=null,officialRoadRender=null,testRoadRender=null,water=null;
 if(official){
   // Ocean and canal share sea level; land occludes the plane naturally.
-  // No buildings or test-city objects in the official map yet.
+  // Distinct authored city layout, with streamed GLB instances.
   water=new THREE.Mesh(new THREE.PlaneGeometry(1,1),
     new THREE.MeshBasicMaterial({color:'#639db9'}));
   water.name='official-water';water.rotation.x=-Math.PI/2;water.position.y=SEA_LEVEL;
   scene.add(water);
   officialRoadRender=createOfficialRoadRender(scene,officialNetwork);
+  city=createCity(scene,cityIndex,{shadows:!mobile,heightAt:terrainHeight});
 }else{
   const trafficLayout=createTrafficLayout();
   testRoadRender=createRoads(scene,trafficLayout);
@@ -94,7 +98,7 @@ if(official){
   city=createCity(scene,cityIndex,{shadows:!mobile});
 }
 const streams=[officialRoadRender??testRoadRender,terrain,city].filter(Boolean);
-const cityDrivingHeight=official?((x,z)=>officialDrivingHeight(x,z,officialNetwork)):(x,z)=>cityGroundHeight(cityIndex,x,z,testDrivingHeight);
+const cityDrivingHeight=official?((x,z)=>isOfficialPaved(x,z,officialNetwork)?officialDrivingHeight(x,z,officialNetwork):cityGroundHeight(cityIndex,x,z,terrainHeight)):(x,z)=>cityGroundHeight(cityIndex,x,z,testDrivingHeight);
 const cityTerrainHeight=official?cityDrivingHeight:(x,z)=>cityGroundHeight(cityIndex,x,z,testTerrainHeight);
 let renderDistance = getRenderDistance();
 let player = createVehicleState({...SPAWN,vehicle});
@@ -168,7 +172,7 @@ bindGarage({
   onOpen:pauseGame,onClose:resumeGame,getCurrent:()=>vehicle,
   async onSelect(next){
     const replacement=await createKitCar(next);
-    const invalid=official?!canDriveRoadMap(player,next,officialNetwork):collidesWithCity(cityIndex,player.x,player.z,player.yaw,next);
+    const invalid=(official&&!canDriveRoadMap(player,next,officialNetwork))||collidesWithCity(cityIndex,player.x,player.z,player.yaw,next);
     const pose=invalid?SPAWN:player;
     const distance=player.distance;
     scene.remove(car);disposeCar(car);car=replacement;vehicle=next;
@@ -183,7 +187,7 @@ bindGarage({
 
 bindMapPicker({selection,onOpen:pauseGame,onClose:resumeGame});
 const navigationMap=bindNavigationMap({official,network:officialNetwork,cityIndex,getPlayer:()=>player,
-  validTeleport:pose=>official?canDriveRoadMap(pose,vehicle,officialNetwork):!collidesWithCity(cityIndex,pose.x,pose.z,pose.yaw,vehicle),
+  validTeleport:pose=>(!official||canDriveRoadMap(pose,vehicle,officialNetwork))&&!collidesWithCity(cityIndex,pose.x,pose.z,pose.yaw,vehicle),
   onTeleport:teleport,onOpen(){pauseGame();mapPadDown=mapPadPressed();},onClose:resumeGame});
 function mapPadPressed(){const pad=activeGamepad();return !!pad&&actionValue(bindings.gamepad,'map',token=>gamepadValue(pad,token))>.5;}
 
@@ -460,8 +464,7 @@ function frame(now) {
     const grade=sampleVehicleGround(player,cityTerrainHeight).grade;
     const previous={x:player.x,z:player.z,yaw:player.yaw,distance:player.distance};
     stepVehicle(player,ctrl,step,grade);
-    if(official)stopAtRoadMapBoundary(player,previous,officialNetwork);
-    else stopAtBuilding(player,previous,cityIndex);
+    if(!official||!stopAtRoadMapBoundary(player,previous,officialNetwork))stopAtBuilding(player,previous,cityIndex);
   });
   const actualSpeed=travelMeter.sample(elapsed,player.distance-distanceBefore);
   if (actualSpeed!=null) measuredKph=worldKphToGameKph(actualSpeed);

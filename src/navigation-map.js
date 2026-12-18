@@ -1,7 +1,8 @@
-import {mapView,zoomMap,chooseTeleport} from './map-navigation.js?v=0.0.22';
-import {MAP_SIZE,HALF_MAP,officialElevation,officialColorAt} from './official-map.js?v=0.0.22';
-import {CHUNK_SIZE,chunkAt,chunkKey} from './chunks.js?v=0.0.22';
-import {ROADS,roadLength,sampleRoadRange} from './world.js?v=0.0.22';
+import {mapView,zoomMap,chooseTeleport} from './map-navigation.js?v=0.0.23';
+import {MAP_SIZE,HALF_MAP,officialColorAt} from './official-map.js?v=0.0.23';
+import {urbanBaseElevation,urbanZoneAt,ZONES} from './official-urban.js?v=0.0.23';
+import {CHUNK_SIZE,chunkAt,chunkKey} from './chunks.js?v=0.0.23';
+import {ROADS,roadLength,sampleRoadRange} from './world.js?v=0.0.23';
 
 const clamp=(v,a,b)=>Math.max(a,Math.min(b,v));
 const cssSize=canvas=>{
@@ -15,10 +16,12 @@ const cssSize=canvas=>{
 function renderTerrain(){
   const c=document.createElement('canvas');c.width=c.height=257;
   const ctx=c.getContext('2d'),image=ctx.createImageData(257,257);
+  const reserved={[ZONES.skate]:[.43,.68,.43],[ZONES.amusement]:[.64,.46,.58],[ZONES.cemetery]:[.49,.57,.62],[ZONES.special]:[.48,.49,.60],[ZONES.industrial]:[.56,.55,.53]};
   for(let row=0;row<257;row++)for(let col=0;col<257;col++){
-    const x=col/256*MAP_SIZE-HALF_MAP,z=row/256*MAP_SIZE-HALF_MAP,y=officialElevation(x,z);
-    const rgb=y<=0?[.25,.46,.57]:officialColorAt(x,z,y);
-    const shade=y<=0?1:clamp(.88+(officialElevation(x-32,z-32)-y)*.008,.68,1.1);
+    const x=col/256*MAP_SIZE-HALF_MAP,z=row/256*MAP_SIZE-HALF_MAP,y=urbanBaseElevation(x,z);
+    const zone=urbanZoneAt(x,z);
+    const rgb=y<=0?[.25,.46,.57]:reserved[zone]??officialColorAt(x,z,y);
+    const shade=y<=0?1:clamp(.88+(urbanBaseElevation(x-32,z-32)-y)*.008,.68,1.1);
     const i=(row*257+col)*4;
     for(let k=0;k<3;k++)image.data[i+k]=Math.round(clamp(rgb[k]*shade*255,0,255));
     image.data[i+3]=255;
@@ -55,7 +58,7 @@ export function bindNavigationMap({official,network,cityIndex,getPlayer,validTel
     {kind:'local',width:7.2,fill:'#e4e6d6'},
     {kind:'avenue',width:20.4,fill:'#a7c0c8'}
   ].map(l=>({...l,path:roadPath(roads.filter(r=>(r.kind??'local')===l.kind))}));
-  const lots=cityIndex?[...cityIndex.byChunk.values()].flat():[],buildingPath=new Path2D();
+  const lots=cityIndex&&!official?[...cityIndex.byChunk.values()].flat():[],buildingPath=new Path2D();
   for(const l of lots){l.polygon.forEach((p,i)=>i?buildingPath.lineTo(p.x,p.z):buildingPath.moveTo(p.x,p.z));buildingPath.closePath();}
   let raster=null,viewState={x:0,z:0,span:official?MAP_SIZE*1.035:280},lastMini=-Infinity,lastPose=null;
   const localPaths=view=>{

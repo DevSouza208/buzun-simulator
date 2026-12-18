@@ -1,10 +1,11 @@
 import * as THREE from 'https://cdn.jsdelivr.net/npm/three@0.180.0/build/three.module.js';
-import { accessGeometry } from './city-access.js?v=0.0.22';
-import { createChunkStream, chunkKey } from './chunks.js?v=0.0.22';
+import { accessGeometry } from './city-access.js?v=0.0.23';
+import { terrainHeight } from './world.js?v=0.0.23';
+import { createChunkStream, chunkKey } from './chunks.js?v=0.0.23';
 
 // Modelos GLB são carregados uma vez por tipo; cada chunk usa instâncias
 // que compartilham geometria e materiais. A direção não depende da rede.
-export function createCity(scene,index,{shadows=true}={}){
+export function createCity(scene,index,{shadows=true,heightAt=terrainHeight}={}){
   const group=new THREE.Group();group.name='city-chunks';scene.add(group);
   const unitBox=new THREE.BoxGeometry(1,1,1);
   const accessMaterial=new THREE.MeshLambertMaterial({color:'#b6b4a8',side:THREE.DoubleSide});
@@ -78,7 +79,7 @@ export function createCity(scene,index,{shadows=true}={}){
       instance(chunk,unitBox,foundationMaterial,lots,l=>({
         position:[l.x,(l.base+l.bottom)/2,l.z],scale:[l.width,l.base-l.bottom,l.depth]
       }),false);
-      const data=accessGeometry(lots.flatMap(l=>l.accesses));
+      const data=accessGeometry(lots.flatMap(l=>index.accessFor?index.accessFor(l):l.accesses),heightAt);
       const geometry=new THREE.BufferGeometry();
       geometry.setAttribute('position',new THREE.Float32BufferAttribute(data.positions,3));
       geometry.setIndex(data.indices);geometry.computeVertexNormals();

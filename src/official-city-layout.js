@@ -1,0 +1,113 @@
+// Fixed metric lots for the authored road network. Low-cost CPU descriptors;
+// buildings, pads and entrances are rendered only in the active chunks.
+import {CITY_MODELS} from './city-models.js?v=0.0.23';
+import {rectangle,indexCity} from './city-layout.js?v=0.0.23';
+import {facadeSize,buildAccesses} from './city-access.js?v=0.0.23';
+import {pointAtRoad,roadTerrainElevation,roadTerrainHeight,isOfficialPaved,officialDrivingHeight} from './official-roads.js?v=0.0.23';
+import {chunkAt,chunkKey,CHUNK_SIZE} from './chunks.js?v=0.0.23';
+import {intersectConvex} from './road-surface.js?v=0.0.23';
+
+export const LOT_RECORD_BYTES=9;
+const PAD_MARGIN=.75,PAD_BLEND=4.5;
+const clamp01=v=>Math.max(0,Math.min(1,v));
+const smooth=v=>{v=clamp01(v);return v*v*(3-2*v);};
+export function polyBounds(poly){
+  return {minX:Math.min(...poly.map(p=>p.x)),maxX:Math.max(...poly.map(p=>p.x)),minZ:Math.min(...poly.map(p=>p.z)),maxZ:Math.max(...poly.map(p=>p.z))};
+}
+export function chunksForBounds(b){
+  const keys=[];
+  for(let z=Math.floor(b.minZ/CHUNK_SIZE);z<=Math.floor(b.maxZ/CHUNK_SIZE);z++)
+    for(let x=Math.floor(b.minX/CHUNK_SIZE);x<=Math.floor(b.maxX/CHUNK_SIZE);x++)keys.push(chunkKey(x,z));
+  return keys;
+}
+export function indexBounds(index,b,item){
+  for(const key of chunksForBounds(b)){if(!index.has(key))index.set(key,[]);index.get(key).push(item);}
+}
+export function intersectsRoad(poly,network){
+  const seen=new Set();
+  for(const key of chunksForBounds(polyBounds(poly)))for(const e of network.sidewalk.get(key)??[]){
+    if(seen.has(e))continue;seen.add(e);
+    if(intersectConvex(poly,e.polygon).length)return true;
+  }
+  return false;
+}
+export function makeOfficialLot(network,record,id){
+  const {roadIndex,s,side,modelIndex,setback,pad}=record,road=network.roads[roadIndex],model=CITY_MODELS[modelIndex],p=pointAtRoad(road,s);
+  const {width,depth}=facadeSize(model),nx=-p.tz*side,nz=p.tx*side;
+  const x=p.x+nx*setback,z=p.z+nz*setback,yaw=Math.atan2(-nx,-nz);
+  const polygon=rectangle(x,z,yaw,width,depth),lotPolygon=rectangle(x,z,yaw,width+1.1,depth+1.1);
+  const padBounds=polyBounds(rectangle(x,z,yaw,width+2*(PAD_MARGIN+PAD_BLEND),depth+2*(PAD_MARGIN+PAD_BLEND)));
+  const accessBounds=polyBounds(rectangle(x,z,yaw,width+3,depth+2*Math.max(9,setback-road.width/2-road.sidewalk)));
+  return {id:'official-lot-'+id,roadId:road.id,roadIndex,s,side,modelIndex,model,x,z,yaw,width,depth,polygon,lotPolygon,
+    pad,base:pad+.12,bottom:pad-.12,bounds:polyBounds(polygon),padBounds,accessBounds,accesses:[]};
+}
+export function decodeOfficialLots(encoded,network){
+  const binary=atob(encoded),bytes=Uint8Array.from(binary,c=>c.charCodeAt(0)),view=new DataView(bytes.buffer);
+  if(bytes.length%LOT_RECORD_BYTES!==0)throw Error('Dados de lotes inválidos.');
+  const lots=[];
+  for(let i=0;i<bytes.length;i+=LOT_RECORD_BYTES){
+    const packed=view.getUint8(i+4);
+    lots.push(makeOfficialLot(network,{roadIndex:view.getUint16(i,true),s:view.getUint16(i+2,true)/10,
+      side:packed&128?-1:1,modelIndex:packed&127,setback:view.getUint16(i+5,true)/10,pad:view.getUint16(i+7,true)/10},lots.length));
+  }
+  return lots;
+}
+function insideBounds(p,b){return p.x>=b.minX&&p.x<=b.maxX&&p.z>=b.minZ&&p.z<=b.maxZ;}
+export function officialCityElevation(x,z,index,network){
+  const base=roadTerrainElevation(x,z,network),c=chunkAt(x,z),lots=index.padChunks.get(chunkKey(c.x,c.z));
+  if(!lots?.length)return base;
+  let best=0,target=base;
+  for(const l of lots){
+    const dx=x-l.x,dz=z-l.z,a=Math.cos(l.yaw),b=Math.sin(l.yaw);
+    const u=Math.abs(a*dx-b*dz),v=Math.abs(b*dx+a*dz);
+    const edge=Math.max(u-l.width/2,v-l.depth/2);
+    const w=1-smooth((edge-PAD_MARGIN)/PAD_BLEND);
+    if(w>best){best=w;target=l.pad;if(best===1)break;}
+  }
+  if(!best||isOfficialPaved(x,z,network))return base;
+  return base+(target-base)*best;
+}
+export function officialCityTerrainHeight(x,z,index,network){
+  const ix=Math.floor(x),iz=Math.floor(z),u=x-ix,v=z-iz;
+  const y=(a,b)=>officialCityElevation(a,b,index,network);
+  const a=y(ix,iz),b=y(ix+1,iz),c=y(ix,iz+1);
+  if(u+v<=1)return a+u*(b-a)+v*(c-a);
+  const d=y(ix+1,iz+1);return d+(1-u)*(c-d)+(1-v)*(b-d);
+}
+export function createOfficialCityIndex(lots,network){
+  const index=indexCity(lots),padChunks=new Map(),cache=new Map();
+  index.padChunks=padChunks;
+  for(const l of lots){indexBounds(padChunks,l.padBounds,l);indexBounds(index.accessChunks,l.accessBounds,l);}
+  const terrain=(x,z)=>officialCityTerrainHeight(x,z,index,network);
+  index.accessFor=lot=>{
+    if(cache.has(lot.id)){const value=cache.get(lot.id);cache.delete(lot.id);cache.set(lot.id,value);return value;}
+    const road=network.roads[lot.roadIndex];
+    const accesses=buildAccesses(lot,road,lot.s,lot.side,road.sidewalk,terrain,{
+      pointAt:pointAtRoad,sidewalkHeightAt:(x,z)=>officialDrivingHeight(x,z,network)
+    }).filter(a=>{
+      if(a.slope>.5)return false;
+      // A ramp must not cross a neighbor's footprint or the asphalt.
+      const seen=new Set();
+      for(const key of chunksForBounds(a.bounds))for(const other of index.collisionChunks.get(key)??[]){
+        if(other===lot||seen.has(other))continue;seen.add(other);
+        if(a.polygons.some(p=>intersectConvex(p,other.polygon).length))return false;
+      }
+      // The end of a front access intentionally touches the sidewalk;
+      // reject only asphalt intersections away from that endpoint.
+      for(const key of chunksForBounds(a.bounds))for(const e of network.asphalt.get(key)??[]){
+        if(a.polygons.some(p=>intersectConvex(p,e.polygon).length))return false;
+      }
+      return true;
+    });
+    if(cache.size>=600)cache.delete(cache.keys().next().value);
+    cache.set(lot.id,accesses);return accesses;
+  };
+  index.accessAt=(x,z)=>{
+    const c=chunkAt(x,z),p={x,z},out=[];
+    for(const lot of index.accessChunks.get(chunkKey(c.x,c.z))??[]){
+      if(insideBounds(p,lot.accessBounds))out.push(...index.accessFor(lot));
+    }
+    return out;
+  };
+  return index;
+}

@@ -1,4 +1,4 @@
-# Buzun Simulator — 0.0.22
+# Buzun Simulator — 0.0.23
 
 Reinício do projeto. A versão anterior está preservada na branch `legacy`.
 
@@ -6,11 +6,19 @@ Reinício do projeto. A versão anterior está preservada na branch `legacy`.
 
 Use **Mapas** no HUD para selecionar:
 - **Zona de teste** (padrão): circuito, 75 imóveis, 140 acessos, calçadas, faixas, 13 aproximações com postes/semáforos e toda a física da v0.0.19, sem mudança nos sistemas de direção.
-- **Mapa oficial**: terreno de 8.000 × 8.000 m (64 km²) com **malha viária inicial navegável** extraída do desenho de zoneamento: aproximadamente 114,5 km, 265 trechos, 172 nós ligados, travessias, semáforos, postes, calçadas e pontes. Seis entradas na faixa de rodagem (orla, centro, oeste, norte, nordeste e ilha); a ilha também é conectada por estrada. Sem prédios nesta etapa.
+- **Mapa oficial**: terreno de 8.000 × 8.000 m (64 km²) com **malha viária inicial navegável** extraída do desenho de zoneamento: aproximadamente 114,5 km, 265 trechos, 172 nós ligados, travessias, semáforos, postes, calçadas e pontes. Seis entradas na faixa de rodagem (orla, centro, oeste, norte, nordeste e ilha); a ilha também é conectada por estrada. 12.077 construções distribuídas pelo zoneamento e 437 lombadas residenciais.
 
 O mapa oficial preserva as proporções do desenho retangular dentro do mundo quadrado, com margens externas; utiliza uma grade de controle 257 × 257 (31,25 m entre amostras), interpolada continuamente nos vértices de 1 m dos chunks de 32 m. Altitudes iniciais aproximadas de -18 a 225 m; são parâmetros provisórios, não alturas aprovadas. A água é uma única malha no nível 0 e chunks totalmente submersos não geram malha. Não é necessário manter 62.500 chunks em memória. Há bloqueio da água, do limite de mapa e da área montanhosa externa, exceto nas vias que os atravessam dentro do mapa. A física e as preferências são compartilhadas; a seleção de mapa/locais é feita via URL e recarrega a cena, evitando misturar objetos dos dois cenários.
 
 A documentação do desenho original está em [MAPA_OFICIAL.md](MAPA_OFICIAL.md). O script offline `scripts/generate-official-terrain.py` recebe as imagens originais de zoneamento e relevo (Pillow, NumPy e SciPy apenas para geração dos dados). O jogo usa os dados numéricos pré-gerados em `src/official-terrain-data.js`, sem Python ou dependências adicionais no navegador. A malha atual é uma primeira aproximação do território, sujeita a ajuste visual e de altitude.
+
+## Urbanização do mapa oficial (v0.0.23)
+
+- A superfície entre as ruas é agora calculada a partir dos perfis de altura das vias, com transição suave pelas quadras. As variações naturais residuais foram amortecidas em 30%; o asfalto e as calçadas mantêm os perfis da v0.0.22, exceto pelas novas lombadas. Água, montanhas externas e limites são preservados.
+- O zoneamento original determina lotes: 10.535 residenciais, 1.402 comerciais e 140 industriais. Os modelos existentes da Kenney são instanciados apenas nas chunks ativas. Lotes têm bases niveladas, margens interpoladas, fachadas voltadas para as vias, acessos de porta calculados quando há espaço/nível e colisão física.
+- Parques, pista de skate, cemitério, parque de diversões, praia, campos e setores especiais permanecem livres de edificações genéricas para futura instalação de assets específicos. Trata-se de uma distribuição inicial nas vias existentes, não uma malha de bairros completa.
+- 437 lombadas físicas de 4 m de comprimento e 9 cm de altura máxima, com pintura amarela, espaçadas pelo menos 110 m no mesmo trecho local residencial. Evitam pontes, cruzamentos, curvas fortes e rampas com inclinação superior a 8%. A física lê os mesmos triângulos da superfície renderizada.
+- Os dados de urbanização e lotes são gerados offline por `scripts/generate-official-urban.py` e `scripts/generate-official-lots.js`; o navegador usa tabelas compactas e índices espaciais, com descarte de instâncias distantes.
 
 ## Streaming e navegação (v0.0.22)
 
