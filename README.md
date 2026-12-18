@@ -1,4 +1,4 @@
-# Buzun Simulator — 0.0.8
+# Buzun Simulator — 0.0.9
 
 Reinício do projeto. A versão anterior está preservada na branch `legacy`.
 
@@ -42,7 +42,7 @@ Acesse http://localhost:5173. É necessário um navegador com WebGL 2 e acesso �
 
 ## Aferição de velocidade e enquadramento
 
-A escala geométrica continua 1 unidade = 1 metro do mapa. A dirigibilidade tem calibração arcade de **1,5×**: a 20 km/h indicados, percorre-se 8,33 m por segundo do mapa (equivalente a 30 km/h físicos); a 50 indicados, 20,83 m/s. O velocímetro continua medindo distância por tempo real e divide a velocidade física por 1,5 para exibir a velocidade de jogo. O odômetro exibe os metros efetivamente percorridos no mapa. O FPS exibido é medido pelo tempo real do navegador. A antiga limitação de 0,1 segundo por quadro descartava tempo abaixo de 10 FPS; agora processamos até 1 segundo de atraso ativo com passos fixos de 1/120 s. Pausar ou ocultar a aba reinicia o relógio.
+A escala geométrica continua 1 unidade = 1 metro do mapa. A dirigibilidade tem calibração arcade de **1,5× até 20 km/h indicados**, com redução contínua do ganho de deslocamento até 40 km/h. A 20 indicados, percorre-se 8,33 m/s do mapa (equivalente a 30 km/h físicos); a 30, 9,72 m/s (35 físicos); a partir de 40 indicados, a velocidade física coincide com a indicada. O deslocamento entre 20 e 40 cresce linearmente de 30 a 40 km/h físicos, evitando saltos ou redução de velocidade durante a aceleração. O velocímetro mede distância por tempo real e aplica a conversão inversa da mesma curva de calibração. O odômetro exibe os metros efetivamente percorridos no mapa. O FPS exibido é medido pelo tempo real do navegador. A antiga limitação de 0,1 segundo por quadro descartava tempo abaixo de 10 FPS; agora processamos até 1 segundo de atraso ativo com passos fixos de 1/120 s. Pausar ou ocultar a aba reinicia o relógio.
 
 A câmera externa abre o campo de visão e afasta-se em tela vertical, sem redimensionar o carro ou as ruas. A resolução de renderização se adapta ao FPS sem alterar a física.
 

@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { createVehicleState, stepVehicle, modelYawFromHeading, MAX_FORWARD_SPEED, MAX_REVERSE_SPEED, FIXED_STEP, steeringLimit, WHEELBASE, TRAVEL_SCALE, FORWARD_ACCELERATION } from '../src/driving.js';
+import { createVehicleState, stepVehicle, modelYawFromHeading, MAX_FORWARD_SPEED, MAX_REVERSE_SPEED, FIXED_STEP, steeringLimit, WHEELBASE, TRAVEL_SCALE, FORWARD_ACCELERATION, gameKphToWorldKph } from '../src/driving.js';
 
 const neutral = { throttle: 0, brake: 0, steer: 0 };
 function seconds(state, n, control) {
@@ -127,7 +127,7 @@ test('ao soltar o acelerador a velocidade permanece e decai lentamente', () => {
   const car=createVehicleState({speed:initial});
   seconds(car,1,{});
   assert.ok(car.speed>6.2 && car.speed<initial);
-  assert.ok(car.distance>6.4*TRAVEL_SCALE && car.distance<initial*TRAVEL_SCALE);
+  assert.ok(car.distance>gameKphToWorldKph(car.speed*3.6)/3.6 && car.distance<gameKphToWorldKph(initial*3.6)/3.6);
   seconds(car,3,{});
   assert.ok(car.speed>4, 'continua embalado depois de quatro segundos');
 });

@@ -1,5 +1,5 @@
 // Geometria do veículo visual: eixos e rodas do modelo original, em metros.
-import { WHEELBASE, TRACK_WIDTH } from './driving.js?v=0.0.8';
+import { WHEELBASE, TRACK_WIDTH } from './driving.js?v=0.0.9';
 const HALF_WHEELBASE = WHEELBASE / 2;
 const HALF_TRACK = TRACK_WIDTH / 2;
 

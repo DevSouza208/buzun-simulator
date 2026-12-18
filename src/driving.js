@@ -1,14 +1,34 @@
 // Unidades do mundo: metros, segundos e radianos. A velocidade interna
-// é em m/s indicados no jogo; a distância no mapa é multiplicada por 1,5.
+// é em m/s indicados no jogo; o deslocamento recebe um ganho apenas em baixa velocidade.
 // Cabeçalho 0 aponta para -Z; +PI/2 aponta para +X.
 export const MAX_FORWARD_SPEED = 26;
 export const MAX_REVERSE_SPEED = 10;
 export const FIXED_STEP = 1 / 120;
-// Calibração arcade deliberada: a cada metro indicado, percorre 1,5 m do mapa.
+// Calibração arcade: 1,5× até 20 km/h; transição monotônica até
+// 40 km/h, onde a velocidade física volta a coincidir com a indicada.
 export const TRAVEL_SCALE = 1.5;
+const BOOST_END_KPH = 20;
+const NORMAL_KPH = 40;
+const BOOSTED_KPH = BOOST_END_KPH * TRAVEL_SCALE;
+const TRANSITION_SLOPE = (NORMAL_KPH - BOOSTED_KPH) / (NORMAL_KPH - BOOST_END_KPH);
+
+export function gameKphToWorldKph(gameKph) {
+  const v = Math.abs(gameKph);
+  if (v >= NORMAL_KPH) return gameKph;
+  const worldKph = v <= BOOST_END_KPH ? v * TRAVEL_SCALE :
+    BOOSTED_KPH + (v - BOOST_END_KPH) * TRANSITION_SLOPE;
+  return Math.sign(gameKph) * worldKph;
+}
 export const FORWARD_ACCELERATION = 2.8;
 export const REVERSE_ACCELERATION = 2.2;
-export function worldKphToGameKph(worldKph) { return worldKph / TRAVEL_SCALE; }
+// Conversão inversa da mesma curva para o velocímetro medido.
+export function worldKphToGameKph(worldKph) {
+  const v = Math.abs(worldKph);
+  if (v >= NORMAL_KPH) return worldKph;
+  const gameKph = v <= BOOSTED_KPH ? v / TRAVEL_SCALE :
+    BOOST_END_KPH + (v - BOOSTED_KPH) / TRANSITION_SLOPE;
+  return Math.sign(worldKph) * gameKph;
+}
 export const WHEELBASE = 2 * 1.44 * .78;
 export const TRACK_WIDTH = 2 * 1.02 * .78;
 // Ajuste arcade: capacidade de completar as curvas do circuito inclusive
@@ -102,7 +122,7 @@ export function stepVehicle(state, input, dt, grade = 0) {
   // pelo ângulo dianteiro e o entre-eixos. A traseira não pivota no lugar.
   // O mesmo fator alimenta deslocamento e velocidade angular, preservando
   // o raio de curva ao aumentar a distância por segundo.
-  const horizontalSpeed = state.speed * TRAVEL_SCALE / Math.hypot(1, grade);
+  const horizontalSpeed = gameKphToWorldKph(state.speed * 3.6) / (3.6 * Math.hypot(1, grade));
   const tangent = Math.tan(state.steerAngle);
   const beta = Math.atan(tangent/2);
   state.yawRate = horizontalSpeed * Math.cos(beta) * tangent / WHEELBASE;
