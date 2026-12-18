@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { createVehicleState, stepVehicle, modelYawFromHeading, MAX_FORWARD_SPEED, MAX_REVERSE_SPEED, FIXED_STEP, steeringLimit, WHEELBASE, TRAVEL_SCALE, FORWARD_ACCELERATION, gameKphToWorldKph } from '../src/driving.js';
+import { createVehicleState, stepVehicle, modelYawFromHeading, MAX_FORWARD_SPEED, MAX_REVERSE_SPEED, FIXED_STEP, steeringLimit, WHEELBASE, TRAVEL_SCALE, FORWARD_ACCELERATION, gameKphToWorldKph, selectGear } from '../src/driving.js';
 
 const neutral = { throttle: 0, brake: 0, steer: 0 };
 function seconds(state, n, control) {
@@ -28,17 +28,66 @@ test('força motriz cresce progressivamente até o novo limite mais suave', () =
 });
 test('limita as velocidades de avanço e ré', () => {
   assert.equal(seconds(createVehicleState(), 30, { throttle: 1 }).speed, MAX_FORWARD_SPEED);
-  assert.equal(seconds(createVehicleState(), 30, { brake: 1 }).speed, -MAX_REVERSE_SPEED);
+  assert.equal(seconds(createVehicleState({gear:'R'}), 30, { throttle: 1 }).speed, -MAX_REVERSE_SPEED);
 });
-test('freia até zero antes de passar para ré', () => {
-  const car = seconds(createVehicleState(), 1, { throttle: 1 });
-  let stopped = false;
-  for (let i = 0; i < 150; i++) {
-    stepVehicle(car, { ...neutral, brake: 1 }, FIXED_STEP);
-    if (car.speed === 0) stopped = true;
-    if (car.speed < 0) { assert.ok(stopped); return; }
+test('freio para em D e nunca engata ré sozinho', () => {
+  const car=seconds(createVehicleState(),2,{throttle:1});
+  seconds(car,5,{brake:1});
+  assert.equal(car.speed,0);
+  assert.equal(car.gear,'D');
+  const z=car.z;
+  seconds(car,5,{brake:1});
+  assert.equal(car.speed,0);assert.equal(car.z,z);
+  assert.equal(selectGear(car,'R'),true);
+  seconds(car,1,{throttle:1});
+  assert.ok(car.speed<0&&car.z>z);
+});
+test('R acelera de ré e freio sempre resiste ao sentido de movimento',()=>{
+  const car=seconds(createVehicleState({gear:'R'}),2,{throttle:1});
+  assert.ok(car.speed<-3);
+  const before=car.speed;
+  stepVehicle(car,{throttle:1,brake:1},FIXED_STEP);
+  assert.ok(car.speed>before);
+  seconds(car,5,{brake:1,throttle:1});
+  assert.equal(car.speed,0);assert.equal(car.gear,'R');
+});
+test('intertravamento não permite engatar sentido oposto em movimento',()=>{
+  const car=createVehicleState({speed:10});
+  assert.equal(selectGear(car,'R'),false);assert.equal(car.gear,'D');
+  assert.equal(car.speed,10);
+  assert.equal(selectGear(car,'N'),true);assert.equal(car.speed,10);
+  assert.equal(selectGear(car,'R'),false);
+  assert.equal(selectGear(car,'D'),true);
+  assert.equal(selectGear(car,'invalid'),false);
+  seconds(car,3,{brake:1});assert.equal(car.speed,0);
+  assert.equal(selectGear(car,'R'),true);
+  seconds(car,2,{throttle:1});
+  assert.equal(selectGear(car,'D'),false);
+  assert.equal(selectGear(car,'N'),true);
+  assert.equal(selectGear(car,'D'),false);
+  seconds(car,3,{brake:1});
+  assert.equal(selectGear(car,'D'),true);
+});
+test('neutro desacopla motor, conserva inércia e permite frear',()=>{
+  const stopped=createVehicleState({gear:'N'});
+  seconds(stopped,5,{throttle:1});
+  assert.equal(stopped.speed,0);assert.equal(stopped.distance,0);
+  const moving=seconds(createVehicleState(),2,{throttle:1});
+  const speed=moving.speed;selectGear(moving,'N');
+  seconds(moving,.2,{throttle:1});assert.ok(moving.speed>0&&moving.speed<speed);
+  seconds(moving,3,{brake:1});assert.equal(moving.speed,0);
+  assert.equal(moving.gear,'N');
+});
+test('neutro rola pela gravidade na ladeira, freio imobiliza em todas as marchas',()=>{
+  const coast=createVehicleState({gear:'N'});
+  for(let i=0;i<240;i++)stepVehicle(coast,{},FIXED_STEP,.15);
+  assert.ok(coast.speed<0);
+  for(const gear of ['D','N','R']){
+    const car=createVehicleState({gear});
+    for(let i=0;i<240;i++)stepVehicle(car,{brake:1},FIXED_STEP,.15);
+    assert.equal(car.speed,0);
+    assert.equal(car.distance,0);
   }
-  assert.fail('não engatou a ré');
 });
 test('sem pedais perde velocidade até parar (sem cruzar o zero)', () => {
   for (const speed of [13, -6]) {
@@ -49,7 +98,7 @@ test('sem pedais perde velocidade até parar (sem cruzar o zero)', () => {
 });
 test('vira para a direita em avanço e a esquerda em ré quando esterça à direita', () => {
   const forward = seconds(createVehicleState(), 1, { throttle: 1, steer: 1 });
-  const reverse = seconds(createVehicleState(), 1, { brake: 1, steer: 1 });
+  const reverse = seconds(createVehicleState({gear:'R'}), 1, { throttle: 1, steer: 1 });
   assert.ok(forward.yaw > 0 && forward.x > 0);
   assert.ok(reverse.yaw < 0 && reverse.z > 0);
 });
@@ -142,7 +191,7 @@ test('freio responde imediatamente e mais rápido que a aceleração, mesmo apó
   assert.ok(car.driveAcceleration < -9);
 });
 test('ré ao soltar pedal também conserva inércia sem cruzar o repouso', () => {
-  const car=createVehicleState({speed:-5});
+  const car=createVehicleState({speed:-5,gear:'R'});
   seconds(car,1,{});
   assert.ok(car.speed < -4.2);
   assert.ok(car.z>4.4*TRAVEL_SCALE);

@@ -142,3 +142,20 @@ kbd { color: #fff; font-weight: 650; font-family: inherit; }
 .option-row input:focus-visible + span { outline:2px solid var(--accent); outline-offset:2px; }
 .control-options:disabled { opacity:.46; }
 .control-options:disabled .option-row label span { cursor:default; }
+
+/* Seletor D/N/R compartilhado entre teclado, mouse e toque. */
+.gear-selector { display:grid; grid-template-columns:repeat(3,minmax(0,1fr)); gap:4px; margin-top:10px; pointer-events:auto; }
+.gear-selector button { min-height:44px; padding:8px 0; font-size:16px; font-weight:750; background:#30443a; border:1px solid #ffffff20; touch-action:manipulation; }
+.gear-selector button[aria-pressed="true"] { color:#203529; background:var(--accent); border-color:var(--accent); }
+.gear-selector button[aria-pressed="false"]:hover { background:#405b51; }
+.gear-feedback { position:absolute; bottom:calc(100% + 7px); right:0; width:185px; padding:9px 12px; background:var(--panel); border:1px solid #ffffff30; border-radius:8px; font-size:12px; text-align:center; color:#f2e1bb; }
+@media (pointer: coarse), (max-width: 760px) {
+  .dashboard { width:170px; bottom:calc(max(12px, env(safe-area-inset-bottom)) + 74px); }
+  .gear-selector { margin-top:8px; }
+}
+@media (pointer: coarse) and (max-height: 390px) and (orientation:landscape) {
+  .dashboard { padding-top:8px; padding-bottom:8px; }
+  .speed { margin:2px 0 5px; }
+  .speed strong { font-size:31px; }
+  .telemetry { margin-top:5px; }
+}

@@ -4,6 +4,8 @@
 export const MAX_FORWARD_SPEED = 26;
 export const MAX_REVERSE_SPEED = 10;
 export const FIXED_STEP = 1 / 120;
+export const GEARS = Object.freeze(['D','N','R']);
+export const SHIFT_STOP_SPEED = .15; // m/s indicados; tolerância de quase parado.
 // Calibração arcade: 1,5× até 20 km/h; transição monotônica até
 // 40 km/h, onde a velocidade física volta a coincidir com a indicada.
 export const TRAVEL_SCALE = 1.5;
@@ -38,7 +40,22 @@ const DEG = Math.PI / 180;
 const clamp = (x, min, max) => Math.max(min, Math.min(max, x));
 
 export function createVehicleState(initial = {}) {
-  return { x: 0, z: 0, yaw: 0, speed: 0, ...initial, steerAngle: 0, yawRate: 0, distance: 0, driveAcceleration: 0, longitudinalAcceleration: 0 };
+  return { x: 0, z: 0, yaw: 0, speed: 0, ...initial,
+    gear: GEARS.includes(initial.gear) ? initial.gear : 'D',
+    steerAngle: 0, yawRate: 0, distance: 0, driveAcceleration: 0, longitudinalAcceleration: 0 };
+}
+
+// Neutro pode ser selecionado em movimento. Engatar uma direção
+// contrária ao movimento só é permitido quando o veículo quase parou.
+export function selectGear(state,gear) {
+  if(!GEARS.includes(gear))return false;
+  if(state.gear===gear)return true;
+  const opposite=(gear==='D'&&state.speed<0)||(gear==='R'&&state.speed>0);
+  if(opposite&&Math.abs(state.speed)>SHIFT_STOP_SPEED)return false;
+  if(opposite)state.speed=0;
+  state.gear=gear;
+  state.driveAcceleration=0;
+  return true;
 }
 
 // O limite é um ângulo real das rodas dianteiras, não uma rotação do carro
@@ -67,18 +84,16 @@ export function stepVehicle(state, input, dt, grade = 0) {
   const brake = clamp(input.brake || 0, 0, 1);
   const steer = clamp(input.steer || 0, -1, 1);
   const previousSpeed = state.speed;
-  let targetAcceleration = 0;
+  const motorDirection=state.gear==='R'?-1:state.gear==='D'?1:0;
+  const motorThrottle=throttle*Math.abs(motorDirection);
+  // O pedal de freio sempre resiste ao movimento; nunca engata ré.
+  const targetAcceleration=brake ? -Math.sign(previousSpeed)*12*brake :
+    motorDirection* (motorDirection<0 ? REVERSE_ACCELERATION : FORWARD_ACCELERATION)*motorThrottle;
 
-  // O freio tem prioridade sobre o acelerador; após parar, engata ré.
-  if (brake) targetAcceleration = -(state.speed > 0.2 ? 12 : REVERSE_ACCELERATION) * brake;
-  else if (throttle) targetAcceleration = (state.speed < -0.2 ? 12 : FORWARD_ACCELERATION) * throttle;
-
-  // A força motriz cresce progressivamente, simulando a massa do carro.
-  // O freio responde mais rápido que o motor e nunca herda a aceleração
-  // de um comando contrário. Ao soltar ambos os pedais, o carro embala.
-  const coasting = !throttle && !brake;
+  // Mantém a resposta progressiva do motor e o freio mais rápido.
+  const coasting = !motorThrottle && !brake;
   let actuator = state.driveAcceleration || 0;
-  if (coasting) actuator = 0;
+  if (coasting || targetAcceleration===0) actuator = 0;
   else {
     if (actuator * targetAcceleration < 0) actuator = 0;
     const brakingMotion = previousSpeed * targetAcceleration < 0;
@@ -88,24 +103,24 @@ export function stepVehicle(state, input, dt, grade = 0) {
   state.driveAcceleration = actuator;
   let acceleration = actuator;
 
-  // Subida positiva resiste ao movimento. Parado e sem comando conserva
-  // a retenção automática do protótipo original.
-  if (Math.abs(state.speed) > .45 || throttle || brake) {
+  // Neutro desacopla o motor, inclusive nas ladeiras. Conservamos a
+  // retenção de baixa velocidade das marchas D/R e o freio parado.
+  if (!(brake && previousSpeed===0) &&
+      (state.gear==='N' || Math.abs(previousSpeed)>.45 || motorThrottle || brake)) {
     acceleration -= 9.81 * grade / Math.hypot(1, grade);
   }
   state.speed += acceleration * dt;
   if (coasting) {
-    // Resistência de rolamento e arrasto: perder velocidade gradualmente,
-    // sem aplicar o equivalente a um freio forte ao soltar o acelerador.
     const drag = (.55 + .0035 * state.speed ** 2) * dt;
     state.speed = Math.sign(state.speed) * Math.max(0, Math.abs(state.speed) - drag);
   }
-  if ((previousSpeed > 0 && state.speed < 0 && brake) ||
-      (previousSpeed < 0 && state.speed > 0 && throttle && !brake)) {
-    state.speed = 0;
-    state.driveAcceleration = 0;
+  if (brake && (previousSpeed===0 || previousSpeed*state.speed<=0)) {
+    state.speed=0;
+    state.driveAcceleration=0;
   }
-  if (!throttle && !brake && previousSpeed * state.speed < 0) state.speed = 0;
+  // Sem marcha motriz, um aclive pode parar o carro; a descida em N
+  // permite retomada pelo peso no passo seguinte.
+  if (coasting && previousSpeed*state.speed<0)state.speed=0;
   state.speed = clamp(state.speed, -MAX_REVERSE_SPEED, MAX_FORWARD_SPEED);
   state.longitudinalAcceleration = (state.speed-previousSpeed)/dt;
 

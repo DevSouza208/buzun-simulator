@@ -94,12 +94,12 @@ test('calibração progressiva: odômetro real e velocímetro de jogo coincidem 
 test('deslocamento 1,5× até 20, transição até 40 e 1× a partir de 40, inclusive em ré',()=>{
   for(const [gameKph,expectedKph] of [[-30,-35],[-20,-30],[0,0],[10,15],[20,30],[25,32.5],[30,35],[35,37.5],[40,40],[50,50],[93.6,93.6]]){
     const clock=createFixedClock(FIXED_STEP);
-    const car=createVehicleState({speed:gameKph/3.6});
+    const car=createVehicleState({speed:gameKph/3.6,gear:gameKph<0?'R':'D'});
     const meter=createTravelMeter(.99);
     let kph;
     for(let i=0;i<60;i++){
       const before=car.distance;
-      clock.advance(1/60,dt=>stepVehicle(car,gameKph<0?{brake:1e-12}:{throttle:1e-12},dt));
+      clock.advance(1/60,dt=>stepVehicle(car,{throttle:1e-12},dt));
       kph=meter.sample(1/60,car.distance-before);
     }
     approx(car.distance,Math.abs(expectedKph)/3.6,1e-6);

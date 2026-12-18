@@ -1,4 +1,4 @@
-# Buzun Simulator — 0.0.10
+# Buzun Simulator — 0.0.11
 
 Reinício do projeto. A versão anterior está preservada na branch `legacy`.
 
@@ -14,8 +14,9 @@ Acesse http://localhost:5173. É necessário um navegador com WebGL 2 e acesso �
 
 ## Controles
 
-- W / ↑: acelerar.
-- S / ↓: frear e, a partir da imobilidade, dar ré.
+- W / ↑: acelerar na marcha selecionada.
+- S / ↓: frear (não engata ré automaticamente).
+- Seletor abaixo do velocímetro: D (avanço), N (neutro), R (ré); teclas 1, 2 e 3, respectivamente. Inicia em D; a seleção de sentido contrário exige velocidade praticamente zero. N desacopla o motor e permite rodar por inércia e gravidade.
 - A e D / ← e →: direção.
 - Arrastar o mouse ou o dedo no cenário: girar a câmera.
 - C: alternar câmera externa e próxima.
@@ -23,13 +24,14 @@ Acesse http://localhost:5173. É necessário um navegador com WebGL 2 e acesso �
 - Esc / Ajustes: abrir o menu de vídeo e pausar a direção.
 - Celular: volante arrastável e pedais simultâneos (padrão), ou setas nos ajustes.
 - Ajustes → Controles: escolha volante (270°, 540° ou 900° de giro total) ou setas. A preferência é persistida. O volante recenteriza ao soltar e captura o toque independentemente dos pedais.
-- Gamepad: analógico esquerdo, gatilhos e analógico direito para câmera.
+- Gamepad: analógico esquerdo, gatilhos e analógico direito para câmera; LB/RB mudam a seleção entre D, N e R.
 
 ## Arquitetura
 
 - `src/driving.js`: física independente da renderização, em metros e segundos. A aceleração máxima em avanço é de 2,8 m/s² indicados, com avanço mais gradual; o freio mantém os coeficientes anteriores. A força de cada pedal cresce progressivamente. Ao soltar o acelerador, resistência de rolamento e arrasto permitem que o veículo mantenha sua inércia por mais tempo. Direção com ângulo dianteiro progressivo, retorno rápido, entre-eixos real do modelo e limite de esterçamento em função da velocidade. O acerto é arcade, para permitir curvas fechadas no circuito; a inclinação longitudinal aplica gravidade em movimento.
 - `src/car.js`: modelo low-poly anterior, isolado.
 - `src/input.js`: teclado, toque, volante e gamepad.
+- `src/gear-controls.js`: seletor D/N/R por botões e teclado.
 - `src/wheel.js`: ângulos, batentes, giro acumulado e retorno do volante; independente de WebGL.
 - `src/chunks.js`: coordenadas de célula e chunk, amostragem de altitudes e janela de streaming independente do Three.js.
 - `src/terrain.js`: malhas dos chunks. Cada região plana usa uma geometria compartilhada de dois triângulos em vez de 1.024 cubos; os chunks com relevo usam 33 × 33 vértices, com altura e normais amostradas no mundo para evitar fissuras entre regiões.

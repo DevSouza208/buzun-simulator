@@ -1,14 +1,15 @@
 import * as THREE from 'https://cdn.jsdelivr.net/npm/three@0.180.0/build/three.module.js';
-import { createCar } from './car.js?v=0.0.10';
-import { createInput } from './input.js?v=0.0.10';
-import { createTerrain } from './terrain.js?v=0.0.10';
-import { createRoads } from './roads.js?v=0.0.10';
-import { SPAWN, elevation, terrainHeight, drivingHeight } from './world.js?v=0.0.10';
-import { sampleVehicleGround } from './vehicle-ground.js?v=0.0.10';
-import { CHUNK_SIZE } from './chunks.js?v=0.0.10';
-import { bindSettings, getRenderDistance, getControls } from './settings.js?v=0.0.10';
-import { createVehicleState, stepVehicle, MAX_FORWARD_SPEED, FIXED_STEP, worldKphToGameKph } from './driving.js?v=0.0.10';
-import { createFixedClock, createFrameMeter, chaseFraming, createTravelMeter } from './frame-timing.js?v=0.0.10';
+import { createCar } from './car.js?v=0.0.11';
+import { createInput } from './input.js?v=0.0.11';
+import { createTerrain } from './terrain.js?v=0.0.11';
+import { createRoads } from './roads.js?v=0.0.11';
+import { SPAWN, elevation, terrainHeight, drivingHeight } from './world.js?v=0.0.11';
+import { sampleVehicleGround } from './vehicle-ground.js?v=0.0.11';
+import { CHUNK_SIZE } from './chunks.js?v=0.0.11';
+import { bindSettings, getRenderDistance, getControls } from './settings.js?v=0.0.11';
+import { createVehicleState, stepVehicle, MAX_FORWARD_SPEED, FIXED_STEP, worldKphToGameKph, selectGear, GEARS } from './driving.js?v=0.0.11';
+import { bindGearSelector } from './gear-controls.js?v=0.0.11';
+import { createFixedClock, createFrameMeter, chaseFraming, createTravelMeter } from './frame-timing.js?v=0.0.11';
 
 const $ = id => document.getElementById(id);
 const canvas = $('game');
@@ -56,6 +57,8 @@ createRoads(scene);
 let renderDistance = getRenderDistance();
 let player = createVehicleState(SPAWN);
 let paused = false;
+let gearFeedbackTimer;
+const gearControls=bindGearSelector($('gear-selector'),requestGear);
 const controls = getControls();
 const input = createInput($('touch'), () => !paused, controls);
 let cameraMode = 0;
@@ -170,8 +173,8 @@ function hud() {
   const kph = Math.round(measuredKph);
   const speedText=String(kph).padStart(2,'0');
   if ($('speed').textContent!==speedText) $('speed').textContent=speedText;
-  const gear=player.speed < -.05 ? 'R' : player.speed > .05 ? 'D' : 'N';
-  if ($('gear').textContent!==gear) $('gear').textContent=gear;
+  if ($('gear').textContent!==player.gear) $('gear').textContent=player.gear;
+  gearControls.sync(player.gear);
   const distance = player.distance>=1000 ? (player.distance/1000).toFixed(2).replace('.',',')+' km' : Math.floor(player.distance)+' m';
   const distanceText=distance;
   if ($('odometer').textContent!==distanceText) $('odometer').textContent=distanceText;
@@ -179,8 +182,24 @@ function hud() {
   if ($('fps').textContent!==fpsText) $('fps').textContent=fpsText;
   $('speed-bar').style.width = Math.min(100, kph / (MAX_FORWARD_SPEED * 3.6) * 100) + '%';
 }
+function requestGear(gear) {
+  if(paused)return false;
+  const feedback=$('gear-feedback');
+  clearTimeout(gearFeedbackTimer);
+  if(!selectGear(player,gear)){
+    feedback.textContent=gear==='R'?'Pare o veículo para engatar a ré.':'Pare o veículo para engatar D.';
+    feedback.hidden=false;
+    gearFeedbackTimer=setTimeout(()=>{feedback.hidden=true;},2500);
+  }else{
+    feedback.hidden=true;
+    hud();
+  }
+  return true;
+}
 function reset() {
   player = createVehicleState(SPAWN);
+  clearTimeout(gearFeedbackTimer);
+  $('gear-feedback').hidden=true;
   clock.reset();
   frameMeter.reset();
   travelMeter.reset();
@@ -284,6 +303,7 @@ function frame(now) {
     return;
   }
   const ctrl=input.read(dt);
+  if(ctrl.gearStep)requestGear(GEARS[Math.max(0,Math.min(GEARS.length-1,GEARS.indexOf(player.gear)+ctrl.gearStep))]);
   yawOrbit=THREE.MathUtils.clamp(yawOrbit-ctrl.orbit*1.92*dt,-2.2,2.2);
   // Mesmo a 5 FPS, cada quadro processa os 0,2 segundos de física.
   // Antes o teto de 0,1 s descartava parte do tempo real do jogador.

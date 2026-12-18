@@ -4,13 +4,13 @@
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
   <meta name="theme-color" content="#182624">
-  <title>Buzun Simulator — v0.0.10</title>
-  <link rel="stylesheet" href="./src/styles.css?v=0.0.10">
+  <title>Buzun Simulator — v0.0.11</title>
+  <link rel="stylesheet" href="./src/styles.css?v=0.0.11">
 </head>
 <body>
   <canvas id="game" aria-label="Área 3D de direção livre"></canvas>
   <header class="topbar">
-    <div class="brand"><strong>BUZUN<span>.</span></strong><small>SIMULATOR / 0.0.10</small></div>
+    <div class="brand"><strong>BUZUN<span>.</span></strong><small>SIMULATOR / 0.0.11</small></div>
     <div class="actions">
       <button type="button" id="camera" title="Alternar câmera (C)" aria-label="Alternar câmera">Câmera</button>
       <button type="button" id="reset" title="Reposicionar (R)">Reiniciar</button>
@@ -19,12 +19,18 @@
   </header>
   <div class="status" id="status" role="status">Carregando a cena 3D...</div>
   <section class="dashboard" aria-label="Velocímetro de jogo com calibração progressiva de velocidade">
-    <div class="speed-top"><span title="Velocidade indicada · ganho em baixa velocidade até 40 km/h">VELOCIDADE</span><span id="gear">N</span></div>
+    <div class="speed-top"><span title="Velocidade indicada · ganho em baixa velocidade até 40 km/h">VELOCIDADE</span><span id="gear">D</span></div>
     <div class="speed"><strong id="speed">00</strong><span>km/h</span></div>
     <div class="track"><div id="speed-bar"></div></div>
     <div class="telemetry"><span id="odometer" title="Distância percorrida">0 m</span><span id="fps" title="Quadros por segundo">— FPS</span></div>
+    <div class="gear-selector" id="gear-selector" role="group" aria-label="Seletor de marchas">
+      <button type="button" data-gear="D" aria-label="Avanço (1)" title="Avanço (1)" aria-pressed="true">D</button>
+      <button type="button" data-gear="N" aria-label="Neutro (2)" title="Neutro (2)" aria-pressed="false">N</button>
+      <button type="button" data-gear="R" aria-label="Ré (3)" title="Ré (3)" aria-pressed="false">R</button>
+    </div>
+    <div id="gear-feedback" class="gear-feedback" role="status" hidden></div>
   </section>
-  <p class="keyboard"><kbd>W</kbd> <kbd>A</kbd> <kbd>S</kbd> <kbd>D</kbd> / setas · <kbd>Mouse</kbd> câmera · <kbd>C</kbd> visão · <kbd>R</kbd> reiniciar</p>
+  <p class="keyboard"><kbd>W</kbd> <kbd>A</kbd> <kbd>S</kbd> <kbd>D</kbd> / setas · <kbd>Mouse</kbd> câmera · <kbd>C</kbd> visão · <kbd>R</kbd> reiniciar · <kbd>1</kbd> D · <kbd>2</kbd> N · <kbd>3</kbd> R</p>
   <nav class="touch" id="touch" aria-label="Controles de direção por toque">
     <div class="steering" id="steering-arrows" hidden>
       <button data-drive="left" aria-label="Virar à esquerda" aria-pressed="false">←</button>
@@ -43,7 +49,7 @@
       <span id="wheel-readout" aria-hidden="true">0°</span>
     </div>
     <div class="pedals">
-      <button data-drive="brake" aria-label="Frear e dar ré" aria-pressed="false">Freio / ré</button>
+      <button data-drive="brake" aria-label="Frear" aria-pressed="false">Freio</button>
       <button data-drive="accelerate" aria-label="Acelerar" aria-pressed="false">Acelerar</button>
     </div>
   </nav>
@@ -90,7 +96,7 @@
     </footer>
   </dialog>
   <script type="module">
-    import('./src/main.js?v=0.0.10').catch(error => {
+    import('./src/main.js?v=0.0.11').catch(error => {
       const status = document.getElementById('status');
       status.textContent = 'Não foi possível iniciar a cena 3D. Recarregue a página; se persistir, informe o erro abaixo.';
       const detail = document.createElement('small');

@@ -149,3 +149,26 @@ test('volante e pedais têm toques independentes; alternar para setas libera com
     else delete globalThis.navigator;
   }
 });
+
+test('botões superiores do gamepad pedem uma troca por pressionamento',()=>{
+  const oldWindow=globalThis.window,oldDocument=globalThis.document;
+  const oldNavigator=Object.getOwnPropertyDescriptor(globalThis,'navigator');
+  globalThis.window=new EventTarget();
+  globalThis.document=Object.assign(new EventTarget(),{hidden:false,hasFocus:()=>true});
+  const buttons=Array.from({length:8},()=>({pressed:false,value:0}));
+  Object.defineProperty(globalThis,'navigator',{configurable:true,value:{getGamepads:()=>[{buttons,axes:[0,0,0]}]}});
+  try{
+    const input=createInput({querySelectorAll:()=>[],querySelector:()=>null});
+    assert.equal(input.read().gearStep,0);
+    buttons[5].pressed=true;
+    assert.equal(input.read().gearStep,1);
+    assert.equal(input.read().gearStep,0);
+    buttons[5].pressed=false;input.read();
+    buttons[4].pressed=true;
+    assert.equal(input.read().gearStep,-1);
+    assert.equal(input.read().gearStep,0);
+  }finally{
+    globalThis.window=oldWindow;globalThis.document=oldDocument;
+    if(oldNavigator)Object.defineProperty(globalThis,'navigator',oldNavigator);else delete globalThis.navigator;
+  }
+});

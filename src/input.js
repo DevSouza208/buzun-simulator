@@ -1,4 +1,4 @@
-import { createWheelState, normalizeControls, pointerAngle } from './wheel.js?v=0.0.10';
+import { createWheelState, normalizeControls, pointerAngle } from './wheel.js?v=0.0.11';
 const clamp = value => Math.max(-1, Math.min(1, value));
 
 export function createInput(root, canDrive = () => true, initialControls) {
@@ -12,6 +12,7 @@ export function createInput(root, canDrive = () => true, initialControls) {
   let options=normalizeControls(initialControls);
   const wheel=createWheelState(options.rotation);
   let wheelPointer=null, wheelBounds=null, lastDegrees=null;
+  let shiftLeftHeld=false,shiftRightHeld=false;
   const drivingKeys = new Set(['KeyW', 'KeyA', 'KeyS', 'KeyD', 'ArrowUp', 'ArrowLeft', 'ArrowDown', 'ArrowRight']);
 
   function syncWheel() {
@@ -152,7 +153,7 @@ export function createInput(root, canDrive = () => true, initialControls) {
     let steer = options.mode==='arrows' ?
       Number(held('right','KeyD','ArrowRight'))-Number(held('left','KeyA','ArrowLeft')) :
       (keyboard || wheel.steer);
-    let orbit = 0;
+    let orbit = 0, gearStep=0;
     const pad = navigator.getGamepads ? Array.from(navigator.getGamepads()).find(Boolean) : null;
     if (pad) {
       const axis = Math.abs(pad.axes[0] || 0) > .15 ? pad.axes[0] : 0;
@@ -160,8 +161,12 @@ export function createInput(root, canDrive = () => true, initialControls) {
       throttle = Math.max(throttle, pad.buttons[7]?.value || (pad.buttons[0]?.pressed ? 1 : 0));
       brake = Math.max(brake, pad.buttons[6]?.value || 0);
       orbit = Math.abs(pad.axes[2] || 0) > .18 ? pad.axes[2] : 0;
+      const left=!!pad.buttons[4]?.pressed,right=!!pad.buttons[5]?.pressed;
+      gearStep=Number(right&&!shiftRightHeld)-Number(left&&!shiftLeftHeld);
+      shiftLeftHeld=left;shiftRightHeld=right;
     }
-    return { throttle, brake, steer: clamp(steer), orbit };
+    else { shiftLeftHeld=false;shiftRightHeld=false; }
+    return { throttle, brake, steer: clamp(steer), orbit, gearStep };
   }
   return { read, releaseAll, setControls };
 }
