@@ -1,11 +1,13 @@
 import * as THREE from 'https://cdn.jsdelivr.net/npm/three@0.180.0/build/three.module.js';
-import { createChunkStream, chunkKey } from './chunks.js?v=0.0.16';
+import { accessGeometry } from './city-access.js?v=0.0.17';
+import { createChunkStream, chunkKey } from './chunks.js?v=0.0.17';
 
 // Modelos GLB são carregados uma vez por tipo; cada chunk usa instâncias
 // que compartilham geometria e materiais. A direção não depende da rede.
 export function createCity(scene,index,{shadows=true}={}){
   const group=new THREE.Group();group.name='city-chunks';scene.add(group);
   const unitBox=new THREE.BoxGeometry(1,1,1);
+  const accessMaterial=new THREE.MeshLambertMaterial({color:'#b6b4a8',side:THREE.DoubleSide});
   const foundationMaterial=new THREE.MeshLambertMaterial({color:'#a9aaa0'});
   const fallbackMaterials=Object.fromEntries(Object.entries({
     residential:'#ddc3a1',commercial:'#899da9',industrial:'#988e80'
@@ -47,8 +49,8 @@ export function createCity(scene,index,{shadows=true}={}){
   function instance(parent,geometry,material,lots,transform,castShadow=shadows){
     const mesh=new THREE.InstancedMesh(geometry,material,lots.length);
     lots.forEach((lot,i)=>{
-      const {position,scale}=transform(lot);
-      helper.position.set(...position);helper.scale.set(...scale);helper.rotation.set(0,lot.yaw,0);
+      const {position,scale,yaw=lot.yaw}=transform(lot);
+      helper.position.set(...position);helper.scale.set(...scale);helper.rotation.set(0,yaw,0);
       helper.updateMatrix();mesh.setMatrixAt(i,helper.matrix);
     });
     mesh.instanceMatrix.needsUpdate=true;mesh.computeBoundingSphere();
@@ -57,13 +59,13 @@ export function createCity(scene,index,{shadows=true}={}){
   }
   function showModel(parent,model,lots){
     const placeholder=instance(parent,unitBox,fallbackMaterials[model.category],lots,l=>({
-      position:[l.x,l.base+model.height/2,l.z],scale:[model.width,model.height,model.depth]
+      position:[l.x,l.base+model.height/2,l.z],scale:[l.width,model.height,l.depth]
     }));
     load(model).then(parts=>{
       if(!parts||!parent.parent)return;
       parent.remove(placeholder);placeholder.dispose();
       for(const part of parts)instance(parent,part.geometry,part.material,lots,l=>({
-        position:[l.x,l.base,l.z],scale:[model.scale,model.scale,model.scale]
+        position:[l.x,l.base,l.z],scale:[model.scale,model.scale,model.scale],yaw:l.yaw+model.frontYaw
       }));
     });
   }
@@ -73,8 +75,14 @@ export function createCity(scene,index,{shadows=true}={}){
       if(!lots?.length)return null;
       const chunk=new THREE.Group();chunk.name='city:'+cx+','+cz;group.add(chunk);
       instance(chunk,unitBox,foundationMaterial,lots,l=>({
-        position:[l.x,(l.base+l.bottom)/2,l.z],scale:[l.model.width,l.base-l.bottom,l.model.depth]
+        position:[l.x,(l.base+l.bottom)/2,l.z],scale:[l.width,l.base-l.bottom,l.depth]
       }),false);
+      const data=accessGeometry(lots.flatMap(l=>l.accesses));
+      const geometry=new THREE.BufferGeometry();
+      geometry.setAttribute('position',new THREE.Float32BufferAttribute(data.positions,3));
+      geometry.setIndex(data.indices);geometry.computeVertexNormals();
+      const accesses=new THREE.Mesh(geometry,accessMaterial);accesses.name='entrance-ramps';
+      accesses.receiveShadow=true;chunk.add(accesses);
       const models=new Map();
       for(const lot of lots){
         if(!models.has(lot.model.id))models.set(lot.model.id,[]);
@@ -88,7 +96,10 @@ export function createCity(scene,index,{shadows=true}={}){
       group.remove(chunk);
       // Dispose somente dados específicos de cada instância. Modelos e
       // materiais compartilhados continuam no cache para o próximo chunk.
-      for(const object of chunk.children)object.dispose();
+      for(const object of chunk.children){
+        if(object.isInstancedMesh)object.dispose();
+        else object.geometry.dispose();
+      }
     }
   });
   return {update:stream.update};

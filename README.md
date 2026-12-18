@@ -1,8 +1,8 @@
-# Buzun Simulator — 0.0.16
+# Buzun Simulator — 0.0.17
 
 Reinício do projeto. A versão anterior está preservada na branch `legacy`.
 
-Nesta etapa há um carro em um terreno 3D com relevo fictício, células de 1 × 1 m e chunks de 32 × 32 m. Uma rede vetorial combina o circuito quadrado original com um cruzamento inclinado, uma bifurcação em Y com dois braços curvos e dois encontros em T. Os 13 acessos dessas quatro junções possuem faixas de pedestres, linhas de retenção e semáforos. O terreno é gerado ao redor do veículo sem limites de exploração. A primeira cidade fictícia tem 54 construções divididas em três setores: 24 residenciais ao sul, 25 comerciais ao norte/leste e 5 industriais a oeste. Ainda não há mapas reais, rotas, editor, passageiros ou economia.
+Nesta etapa há um carro em um terreno 3D com relevo fictício, células de 1 × 1 m e chunks de 32 × 32 m. Uma rede vetorial combina o circuito quadrado original com um cruzamento inclinado, uma bifurcação em Y com dois braços curvos e dois encontros em T. Os 13 acessos dessas quatro junções possuem faixas de pedestres, linhas de retenção e semáforos. O terreno é gerado ao redor do veículo sem limites de exploração. A primeira cidade fictícia tem 52 construções divididas em três setores: 23 residenciais ao sul, 25 comerciais ao norte/leste e 4 industriais a oeste. Ainda não há mapas reais, rotas, editor, passageiros ou economia.
 
 ## Executar
 
@@ -43,8 +43,9 @@ Acesse http://localhost:5173. É necessário um navegador com WebGL 2 e acesso �
 - `src/roads.js`: gera cinco malhas estáticas (asfalto, calçadas, linhas de bordo, faixas centrais e pinturas de travessia/retenção), com recorte das pinturas nas junções. O asfalto segue a mesma triangulação e altura usada pelo veículo; nenhum processamento geométrico por quadro.
 - `src/traffic.js`: posiciona travessias e linhas de retenção nos acessos, fora das interseções, e organiza fases de semáforos por via. Cada fase tem 15 s de verde, 3 s de amarelo e 1 s de vermelho geral; as junções têm ciclos defasados.
 - `src/traffic-signals.js`: sinalização veicular com três malhas instanciadas e mudança de cor ao trocar a fase. Por enquanto não há pedestres, tráfego de NPCs, multas ou controle de conflitos de conversão.
-- `src/city-layout.js`: setores declarativos, lotes orientados pelas tangentes das vias, rejeição de sobreposições, fundações niveladas e índice de colisões por chunk. Colisão cinemática simples bloqueia o movimento contra um edifício; não simula impacto ou dano.
-- `src/city-models.js` e `src/city.js`: catálogo de modelos low-poly GLB em escala métrica, carregamento assíncrono e instâncias por tipo e chunk, reaproveitando modelos e materiais. Caixas provisórias mantêm a ocupação visível até o modelo carregar (ou se houver falha). Sombras dos edifícios são desativadas em dispositivos touch para reduzir custo.
+- `src/city-layout.js`: setores declarativos, lotes orientados pelas tangentes das vias, rejeição de sobreposições, fundações niveladas e índice de colisões por chunk. Ajusta o recuo dos lotes para acomodar rampas com inclinação longitudinal de até 35% no protótipo; lotes que não cabem com segurança geométrica são descartados. Colisão cinemática simples bloqueia o movimento contra um edifício; não simula impacto ou dano.
+- `src/city-access.js`: 64 acessos a entradas principais e garagens, medidos a partir das vistas dos GLBs; patamares, rampas e ligações à calçada seguem o relevo, com malha agrupada por chunk e altura física interpolada pelos mesmos triângulos. Portas secundárias de fundos/laterais não recebem conexão nesta etapa; não é um sistema de acessibilidade regulamentar.
+- `src/city-models.js` e `src/city.js`: catálogo de modelos low-poly GLB em escala métrica com rotação de fachada e âncoras de entradas, carregamento assíncrono e instâncias por tipo e chunk, reaproveitando modelos e materiais. Caixas provisórias mantêm a ocupação visível até o modelo carregar (ou se houver falha). Sombras dos edifícios são desativadas em dispositivos touch para reduzir custo.
 - `src/vehicle-ground.js`: consulta altura nas quatro rodas para alinhar veículo à inclinação longitudinal e lateral.
 - `src/frame-timing.js`: relógio de física de tempo real, medição de FPS e enquadramento responsivo.
 - `src/settings.js`: menu de vídeo e persistência da preferência no navegador.

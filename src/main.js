@@ -1,20 +1,20 @@
 import * as THREE from 'https://cdn.jsdelivr.net/npm/three@0.180.0/build/three.module.js';
-import { createCar } from './car.js?v=0.0.16';
-import { createInput } from './input.js?v=0.0.16';
-import { createTerrain } from './terrain.js?v=0.0.16';
-import { createTrafficLayout } from './traffic.js?v=0.0.16';
-import { createTrafficSignals } from './traffic-signals.js?v=0.0.16';
-import { createCityLayout, indexCity, stopAtBuilding } from './city-layout.js?v=0.0.16';
-import { createCity } from './city.js?v=0.0.16';
-import { createRoads } from './roads.js?v=0.0.16';
-import { SPAWN, elevation, terrainHeight, drivingHeight } from './world.js?v=0.0.16';
-import { sampleVehicleGround } from './vehicle-ground.js?v=0.0.16';
-import { CHUNK_SIZE } from './chunks.js?v=0.0.16';
-import { bindSettings, getRenderDistance, getControls } from './settings.js?v=0.0.16';
-import { createVehicleState, stepVehicle, MAX_FORWARD_SPEED, FIXED_STEP, worldKphToGameKph, selectGear, GEARS } from './driving.js?v=0.0.16';
-import { getBindings,bindingLabel } from './bindings.js?v=0.0.16';
-import { bindGearSelector } from './gear-controls.js?v=0.0.16';
-import { createFixedClock, createFrameMeter, chaseFraming, createTravelMeter } from './frame-timing.js?v=0.0.16';
+import { createCar } from './car.js?v=0.0.17';
+import { createInput } from './input.js?v=0.0.17';
+import { createTerrain } from './terrain.js?v=0.0.17';
+import { createTrafficLayout } from './traffic.js?v=0.0.17';
+import { createTrafficSignals } from './traffic-signals.js?v=0.0.17';
+import { createCityLayout, indexCity, stopAtBuilding, cityGroundHeight } from './city-layout.js?v=0.0.17';
+import { createCity } from './city.js?v=0.0.17';
+import { createRoads } from './roads.js?v=0.0.17';
+import { SPAWN, elevation, terrainHeight, drivingHeight } from './world.js?v=0.0.17';
+import { sampleVehicleGround } from './vehicle-ground.js?v=0.0.17';
+import { CHUNK_SIZE } from './chunks.js?v=0.0.17';
+import { bindSettings, getRenderDistance, getControls } from './settings.js?v=0.0.17';
+import { createVehicleState, stepVehicle, MAX_FORWARD_SPEED, FIXED_STEP, worldKphToGameKph, selectGear, GEARS } from './driving.js?v=0.0.17';
+import { getBindings,bindingLabel } from './bindings.js?v=0.0.17';
+import { bindGearSelector } from './gear-controls.js?v=0.0.17';
+import { createFixedClock, createFrameMeter, chaseFraming, createTravelMeter } from './frame-timing.js?v=0.0.17';
 
 const $ = id => document.getElementById(id);
 const canvas = $('game');
@@ -63,6 +63,8 @@ createRoads(scene,trafficLayout);
 const trafficSignals=createTrafficSignals(scene,trafficLayout);
 const cityIndex=indexCity(createCityLayout());
 const city=createCity(scene,cityIndex,{shadows:!mobile});
+const cityDrivingHeight=(x,z)=>cityGroundHeight(cityIndex,x,z,drivingHeight);
+const cityTerrainHeight=(x,z)=>cityGroundHeight(cityIndex,x,z,terrainHeight);
 let renderDistance = getRenderDistance();
 let player = createVehicleState(SPAWN);
 let paused = false;
@@ -84,7 +86,7 @@ const desired = new THREE.Vector3();
 const target = new THREE.Vector3();
 const forward = new THREE.Vector3(), right = new THREE.Vector3(), up = new THREE.Vector3(), back = new THREE.Vector3();
 const rotation = new THREE.Matrix4();
-let groundPose = sampleVehicleGround(player, drivingHeight);
+let groundPose = sampleVehicleGround(player, cityDrivingHeight);
 
 function applyRenderDistance() {
   // A borda mais próxima pode ficar a apenas raio × 32 m do carro, e
@@ -136,7 +138,7 @@ const settings = bindSettings({
 });
 
 function updateScene(dt) {
-  groundPose = sampleVehicleGround(player, drivingHeight);
+  groundPose = sampleVehicleGround(player, cityDrivingHeight);
   const fx = Math.sin(player.yaw), fz = -Math.cos(player.yaw);
   forward.set(fx, groundPose.grade, fz).normalize();
   right.set(Math.cos(player.yaw), groundPose.crossSlope, Math.sin(player.yaw)).normalize();
@@ -171,19 +173,19 @@ function updateCamera(dt, instant = false) {
       applyRenderDistance();
     }
     desired.set(player.x - fx*framing.distance, groundPose.height+framing.height+pitchOrbit*2, player.z - fz*framing.distance);
-    desired.y = Math.max(desired.y, terrainHeight(desired.x,desired.z)+1.8);
+    desired.y = Math.max(desired.y, cityTerrainHeight(desired.x,desired.z)+1.8);
     const tx = player.x+fx*framing.lookAhead, tz = player.z+fz*framing.lookAhead;
     target.set(tx, terrainHeight(tx,tz)+.95+pitchOrbit, tz);
     car.visible = true;
   } else {
     if (camera.fov!==64) { camera.fov=64; applyRenderDistance(); }
     const cx = player.x + Math.sin(player.yaw), cz = player.z - Math.cos(player.yaw);
-    desired.set(cx, drivingHeight(cx,cz)+1.84, cz);
+    desired.set(cx, cityDrivingHeight(cx,cz)+1.84, cz);
     target.set(desired.x + fx * 20, desired.y + pitchOrbit * 3, desired.z + fz * 20);
     car.visible = false;
   }
   camera.position.lerp(desired, instant ? 1 : 1 - Math.exp(-dt * (cameraMode === 0 ? 5.5 : 8)));
-  camera.position.y = Math.max(camera.position.y, terrainHeight(camera.position.x,camera.position.z)+1.1);
+  camera.position.y = Math.max(camera.position.y, cityTerrainHeight(camera.position.x,camera.position.z)+1.1);
   camera.lookAt(target);
 }
 
@@ -355,7 +357,7 @@ function frame(now) {
   // Antes o teto de 0,1 s descartava parte do tempo real do jogador.
   const distanceBefore=player.distance;
   clock.advance(elapsed,step=>{
-    const grade=sampleVehicleGround(player,terrainHeight).grade;
+    const grade=sampleVehicleGround(player,cityTerrainHeight).grade;
     const previous={x:player.x,z:player.z,yaw:player.yaw,distance:player.distance};
     stepVehicle(player,ctrl,step,grade);
     stopAtBuilding(player,previous,cityIndex);

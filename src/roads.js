@@ -1,8 +1,8 @@
 import * as THREE from 'https://cdn.jsdelivr.net/npm/three@0.180.0/build/three.module.js';
-import { ROADS, ROAD_FOOTPRINT, ROAD_LIFT, terrainHeight, roadFootprints, roadMarkingFootprints } from './world.js?v=0.0.16';
-import { SIDEWALK_WIDTH } from './city-layout.js?v=0.0.16';
-import { createTrafficLayout } from './traffic.js?v=0.0.16';
-import { indexFootprints, surfaceTiles, meshFromTiles } from './road-surface.js?v=0.0.16';
+import { ROADS, ROAD_FOOTPRINT, ROAD_LIFT, terrainHeight, roadFootprints, roadMarkingFootprints } from './world.js?v=0.0.17';
+import { SIDEWALK_WIDTH } from './city-layout.js?v=0.0.17';
+import { createTrafficLayout } from './traffic.js?v=0.0.17';
+import { indexFootprints, surfaceTiles, meshFromTiles } from './road-surface.js?v=0.0.17';
 
 export function createRoads(scene,traffic=createTrafficLayout()){
   const group=new THREE.Group();
