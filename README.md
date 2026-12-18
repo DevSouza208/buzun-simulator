@@ -1,4 +1,4 @@
-# Buzun Simulator — 0.0.7
+# Buzun Simulator — 0.0.8
 
 Reinício do projeto. A versão anterior está preservada na branch `legacy`.
 
@@ -50,6 +50,6 @@ A câmera externa abre o campo de visão e afasta-se em tela vertical, sem redim
 
 A distância de renderização é o raio da janela quadrada de chunks em torno do chunk atual. De 2 a 8 chunks (64 a 256 metros de raio nominal), padrão 5 (160 m). A neblina é adaptada à distância e à abertura da câmera para ocultar a borda da área carregada. Apenas os chunks dentro dessa janela ficam na cena; ao cruzar uma fronteira, o sistema reaproveita os chunks compartilhados e carrega apenas os novos. A preferência é salva localmente.
 
-Validação com `npm run verify`.
+Validação com `npm run verify`. Ao atualizar a versão em package.json, execute `npm run version-assets` para que os módulos locais e a folha de estilo sejam carregados com a mesma versão, sem reutilizar o cache da publicação anterior.
 
 Próxima etapa: validar o circuito no celular e no PC, depois criar nós de conexão e cruzamentos entre diferentes vias. O circuito é uma única malha simples de teste; a futura malha de cidade poderá ser repartida em chunks.

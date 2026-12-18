@@ -1,5 +1,5 @@
-import { normalizeRenderDistance, DEFAULT_RENDER_DISTANCE, CHUNK_SIZE, chunkCount } from './chunks.js';
-import { normalizeControls, DEFAULT_CONTROLS } from './wheel.js';
+import { normalizeRenderDistance, DEFAULT_RENDER_DISTANCE, CHUNK_SIZE, chunkCount } from './chunks.js?v=0.0.8';
+import { normalizeControls, DEFAULT_CONTROLS } from './wheel.js?v=0.0.8';
 
 export const CONTROLS_STORAGE_KEY = 'buzun.controls';
 export function loadControls(storage) {

@@ -1,14 +1,14 @@
 import * as THREE from 'https://cdn.jsdelivr.net/npm/three@0.180.0/build/three.module.js';
-import { createCar } from './car.js';
-import { createInput } from './input.js';
-import { createTerrain } from './terrain.js';
-import { createRoads } from './roads.js';
-import { SPAWN, elevation, terrainHeight, drivingHeight } from './world.js';
-import { sampleVehicleGround } from './vehicle-ground.js';
-import { CHUNK_SIZE } from './chunks.js';
-import { bindSettings, getRenderDistance, getControls } from './settings.js';
-import { createVehicleState, stepVehicle, MAX_FORWARD_SPEED, FIXED_STEP, worldKphToGameKph } from './driving.js';
-import { createFixedClock, createFrameMeter, chaseFraming, createTravelMeter } from './frame-timing.js';
+import { createCar } from './car.js?v=0.0.8';
+import { createInput } from './input.js?v=0.0.8';
+import { createTerrain } from './terrain.js?v=0.0.8';
+import { createRoads } from './roads.js?v=0.0.8';
+import { SPAWN, elevation, terrainHeight, drivingHeight } from './world.js?v=0.0.8';
+import { sampleVehicleGround } from './vehicle-ground.js?v=0.0.8';
+import { CHUNK_SIZE } from './chunks.js?v=0.0.8';
+import { bindSettings, getRenderDistance, getControls } from './settings.js?v=0.0.8';
+import { createVehicleState, stepVehicle, MAX_FORWARD_SPEED, FIXED_STEP, worldKphToGameKph } from './driving.js?v=0.0.8';
+import { createFixedClock, createFrameMeter, chaseFraming, createTravelMeter } from './frame-timing.js?v=0.0.8';
 
 const $ = id => document.getElementById(id);
 const canvas = $('game');

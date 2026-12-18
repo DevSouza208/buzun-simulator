@@ -1,5 +1,5 @@
 import * as THREE from 'https://cdn.jsdelivr.net/npm/three@0.180.0/build/three.module.js';
-import { ROAD, ROAD_LIFT, terrainHeight, roadLength, sampleRoadRange } from './world.js';
+import { ROAD, ROAD_LIFT, terrainHeight, roadLength, sampleRoadRange } from './world.js?v=0.0.8';
 
 // Malha em fita: extrudimos a seção transversal sobre cada reta/arco,
 // em coordenadas de mundo. As marcações usam exatamente a mesma trajetória.
