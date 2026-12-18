@@ -1,4 +1,4 @@
-# Buzun Simulator — 0.0.5
+# Buzun Simulator — 0.0.6
 
 Reinício do projeto. A versão anterior está preservada na branch `legacy`.
 
@@ -21,14 +21,16 @@ Acesse http://localhost:5173. É necessário um navegador com WebGL 2 e acesso �
 - C: alternar câmera externa e próxima.
 - R: reposicionar o carro.
 - Esc / Ajustes: abrir o menu de vídeo e pausar a direção.
-- Celular: setas e pedais simultâneos.
+- Celular: volante arrastável e pedais simultâneos (padrão), ou setas nos ajustes.
+- Ajustes → Controles: escolha volante (270°, 540° ou 900° de giro total) ou setas. A preferência é persistida. O volante recenteriza ao soltar e captura o toque independentemente dos pedais.
 - Gamepad: analógico esquerdo, gatilhos e analógico direito para câmera.
 
 ## Arquitetura
 
 - `src/driving.js`: física independente da renderização, em metros e segundos. Limites de aceleração e frenagem anteriores mantidos, mas a força de cada pedal cresce progressivamente. Ao soltar o acelerador, resistência de rolamento e arrasto permitem que o veículo mantenha sua inércia por mais tempo. Direção com ângulo dianteiro progressivo, retorno rápido, entre-eixos real do modelo e limite de esterçamento em função da velocidade. O acerto é arcade, para permitir curvas fechadas no circuito; a inclinação longitudinal aplica gravidade em movimento.
 - `src/car.js`: modelo low-poly anterior, isolado.
-- `src/input.js`: teclado, toque e gamepad.
+- `src/input.js`: teclado, toque, volante e gamepad.
+- `src/wheel.js`: ângulos, batentes, giro acumulado e retorno do volante; independente de WebGL.
 - `src/chunks.js`: coordenadas de célula e chunk, amostragem de altitudes e janela de streaming independente do Three.js.
 - `src/terrain.js`: malhas dos chunks. Cada região plana usa uma geometria compartilhada de dois triângulos em vez de 1.024 cubos; os chunks com relevo usam 33 × 33 vértices, com altura e normais amostradas no mundo para evitar fissuras entre regiões.
 - `src/world.js`: circuito original de 96 × 96 m entre eixos, quatro retas e quatro arcos de raio 12 m, pista de 7,2 m e relevo de 0 a 6 m.

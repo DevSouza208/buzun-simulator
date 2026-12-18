@@ -6,7 +6,7 @@ import { createRoads } from './roads.js';
 import { SPAWN, elevation, terrainHeight, drivingHeight } from './world.js';
 import { sampleVehicleGround } from './vehicle-ground.js';
 import { CHUNK_SIZE } from './chunks.js';
-import { bindSettings, getRenderDistance } from './settings.js';
+import { bindSettings, getRenderDistance, getControls } from './settings.js';
 import { createVehicleState, stepVehicle, MAX_FORWARD_SPEED, FIXED_STEP } from './driving.js';
 import { createFixedClock, createFrameMeter, chaseFraming, createTravelMeter } from './frame-timing.js';
 
@@ -56,7 +56,8 @@ createRoads(scene);
 let renderDistance = getRenderDistance();
 let player = createVehicleState(SPAWN);
 let paused = false;
-const input = createInput($('touch'), () => !paused);
+const controls = getControls();
+const input = createInput($('touch'), () => !paused, controls);
 let cameraMode = 0;
 let yawOrbit = 0, pitchOrbit = .15;
 const clock = createFixedClock(FIXED_STEP);
@@ -89,6 +90,8 @@ applyRenderDistance();
 
 const settings = bindSettings({
   initial: renderDistance,
+  initialControls: controls,
+  onControlsChange: next => input.setControls(next),
   onChange(distance) {
     renderDistance = distance;
     applyRenderDistance();
@@ -280,7 +283,7 @@ function frame(now) {
     requestAnimationFrame(frame);
     return;
   }
-  const ctrl=input.read();
+  const ctrl=input.read(dt);
   yawOrbit=THREE.MathUtils.clamp(yawOrbit-ctrl.orbit*1.92*dt,-2.2,2.2);
   // Mesmo a 5 FPS, cada quadro processa os 0,2 segundos de física.
   // Antes o teto de 0,1 s descartava parte do tempo real do jogador.

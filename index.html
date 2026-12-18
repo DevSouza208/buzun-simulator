@@ -4,13 +4,13 @@
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
   <meta name="theme-color" content="#182624">
-  <title>Buzun Simulator — v0.0.5</title>
+  <title>Buzun Simulator — v0.0.6</title>
   <link rel="stylesheet" href="./src/styles.css">
 </head>
 <body>
   <canvas id="game" aria-label="Área 3D de direção livre"></canvas>
   <header class="topbar">
-    <div class="brand"><strong>BUZUN<span>.</span></strong><small>SIMULATOR / 0.0.5</small></div>
+    <div class="brand"><strong>BUZUN<span>.</span></strong><small>SIMULATOR / 0.0.6</small></div>
     <div class="actions">
       <button type="button" id="camera" title="Alternar câmera (C)" aria-label="Alternar câmera">Câmera</button>
       <button type="button" id="reset" title="Reposicionar (R)">Reiniciar</button>
@@ -26,9 +26,21 @@
   </section>
   <p class="keyboard"><kbd>W</kbd> <kbd>A</kbd> <kbd>S</kbd> <kbd>D</kbd> / setas · <kbd>Mouse</kbd> câmera · <kbd>C</kbd> visão · <kbd>R</kbd> reiniciar</p>
   <nav class="touch" id="touch" aria-label="Controles de direção por toque">
-    <div class="steering">
+    <div class="steering" id="steering-arrows" hidden>
       <button data-drive="left" aria-label="Virar à esquerda" aria-pressed="false">←</button>
       <button data-drive="right" aria-label="Virar à direita" aria-pressed="false">→</button>
+    </div>
+    <div id="steering-wheel" class="steering-wheel" role="slider" tabindex="0"
+         aria-label="Volante" aria-valuemin="-135" aria-valuemax="135" aria-valuenow="0" aria-valuetext="Centralizado">
+      <div class="wheel-art" id="wheel-art" aria-hidden="true">
+        <div class="wheel-ring"></div>
+        <div class="wheel-spoke spoke-bottom"></div>
+        <div class="wheel-spoke spoke-left"></div>
+        <div class="wheel-spoke spoke-right"></div>
+        <div class="wheel-hub"></div>
+        <div class="wheel-center-mark"></div>
+      </div>
+      <span id="wheel-readout" aria-hidden="true">0°</span>
     </div>
     <div class="pedals">
       <button data-drive="brake" aria-label="Frear e dar ré" aria-pressed="false">Freio / ré</button>
@@ -42,6 +54,7 @@
     </header>
     <div class="settings-tabs" role="tablist" aria-label="Categorias de ajustes">
       <button type="button" role="tab" id="video-tab" aria-selected="true" aria-controls="video-panel">Vídeo</button>
+      <button type="button" role="tab" id="controls-tab" aria-selected="false" aria-controls="controls-panel" tabindex="-1">Controles</button>
     </div>
     <section role="tabpanel" id="video-panel" aria-labelledby="video-tab">
       <div class="setting-label">
@@ -52,6 +65,24 @@
       <div class="range-ends"><span>2 chunks</span><span>8 chunks</span></div>
       <p class="render-estimate" id="render-estimate"></p>
       <p id="render-note" class="setting-note">Distâncias menores carregam menos terreno e podem melhorar o desempenho.</p>
+    </section>
+    <section role="tabpanel" id="controls-panel" aria-labelledby="controls-tab" hidden>
+      <fieldset class="control-options">
+        <legend>Direção no celular</legend>
+        <div class="option-row">
+          <label><input type="radio" name="steering-mode" value="wheel" checked><span>Volante</span></label>
+          <label><input type="radio" name="steering-mode" value="arrows"><span>Setas</span></label>
+        </div>
+      </fieldset>
+      <fieldset class="control-options" id="rotation-group">
+        <legend>Rotação total do volante</legend>
+        <div class="option-row">
+          <label><input type="radio" name="steering-rotation" value="270" checked><span>270°</span></label>
+          <label><input type="radio" name="steering-rotation" value="540"><span>540°</span></label>
+          <label><input type="radio" name="steering-rotation" value="900"><span>900°</span></label>
+        </div>
+        <p class="setting-note">De batente a batente. Quanto maior o giro, menor a sensibilidade. O volante retorna ao centro ao soltar.</p>
+      </fieldset>
     </section>
     <footer class="settings-footer">
       <button type="button" id="settings-default">Restaurar padrão</button>

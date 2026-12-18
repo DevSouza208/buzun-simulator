@@ -1,4 +1,20 @@
 import { normalizeRenderDistance, DEFAULT_RENDER_DISTANCE, CHUNK_SIZE, chunkCount } from './chunks.js';
+import { normalizeControls, DEFAULT_CONTROLS } from './wheel.js';
+
+export const CONTROLS_STORAGE_KEY = 'buzun.controls';
+export function loadControls(storage) {
+  try { return normalizeControls(JSON.parse(storage.getItem(CONTROLS_STORAGE_KEY) || '{}')); }
+  catch { return {...DEFAULT_CONTROLS}; }
+}
+export function saveControls(storage,value) {
+  const settings=normalizeControls(value);
+  try { storage.setItem(CONTROLS_STORAGE_KEY, JSON.stringify(settings)); } catch {}
+  return settings;
+}
+export function getControls() {
+  try { return loadControls(window.localStorage); }
+  catch { return {...DEFAULT_CONTROLS}; }
+}
 
 export const VIDEO_STORAGE_KEY = 'buzun.renderDistance';
 
@@ -15,7 +31,7 @@ export function getRenderDistance() {
   try { return loadRenderDistance(window.localStorage); }
   catch { return DEFAULT_RENDER_DISTANCE; }
 }
-export function bindSettings({ initial, onChange, onOpen, onClose }) {
+export function bindSettings({ initial, initialControls, onChange, onControlsChange, onOpen, onClose }) {
   const dialog = document.getElementById('settings-dialog');
   const openButton = document.getElementById('settings-button');
   const slider = document.getElementById('render-distance');
@@ -23,6 +39,51 @@ export function bindSettings({ initial, onChange, onOpen, onClose }) {
   const estimate = document.getElementById('render-estimate');
   const reset = document.getElementById('settings-default');
   let distance = normalizeRenderDistance(initial);
+  let controls=normalizeControls(initialControls);
+  const modes=[...dialog.querySelectorAll('input[name="steering-mode"]')];
+  const rotations=[...dialog.querySelectorAll('input[name="steering-rotation"]')];
+  const rotationGroup=document.getElementById('rotation-group');
+  const tabs=[...dialog.querySelectorAll('[role="tab"]')];
+  let selectedTab='video-tab';
+  function selectTab(id, focus=false) {
+    selectedTab=id;
+    for(const tab of tabs){
+      const selected=tab.id===id;
+      tab.setAttribute('aria-selected', String(selected));
+      tab.tabIndex=selected?0:-1;
+      document.getElementById(tab.getAttribute('aria-controls')).hidden=!selected;
+      if(selected && focus) tab.focus();
+    }
+  }
+  for(const tab of tabs){
+    tab.addEventListener('click',()=>selectTab(tab.id));
+    tab.addEventListener('keydown',event=>{
+      const index=tabs.indexOf(tab);
+      let next;
+      if(event.key==='ArrowLeft') next=(index+tabs.length-1)%tabs.length;
+      else if(event.key==='ArrowRight') next=(index+1)%tabs.length;
+      else if(event.key==='Home') next=0;
+      else if(event.key==='End') next=tabs.length-1;
+      else return;
+      event.preventDefault();
+      selectTab(tabs[next].id,true);
+    });
+  }
+  function syncControls(){
+    modes.forEach(el=>el.checked=el.value===controls.mode);
+    rotations.forEach(el=>el.checked=Number(el.value)===controls.rotation);
+    rotationGroup.disabled=controls.mode!=='wheel';
+  }
+  function changeControls(value){
+    controls=normalizeControls(value);
+    try { saveControls(window.localStorage,controls); } catch {}
+    syncControls();
+    onControlsChange?.(controls);
+  }
+  for(const el of modes) el.addEventListener('change',()=>{if(el.checked)changeControls({...controls,mode:el.value});});
+  for(const el of rotations) el.addEventListener('change',()=>{if(el.checked)changeControls({...controls,rotation:Number(el.value)});});
+  syncControls();
+  selectTab(selectedTab);
   function sync() {
     slider.value = String(distance);
     value.textContent = distance + ' chunks';
@@ -36,12 +97,16 @@ export function bindSettings({ initial, onChange, onOpen, onClose }) {
   }
   sync();
   slider.addEventListener('input', () => change(slider.value));
-  reset.addEventListener('click', () => change(DEFAULT_RENDER_DISTANCE));
+  reset.addEventListener('click', () => {
+    if (selectedTab==='controls-tab') changeControls(DEFAULT_CONTROLS);
+    else change(DEFAULT_RENDER_DISTANCE);
+  });
   function open() {
     if (dialog.open) return;
     onOpen();
     dialog.showModal();
-    slider.focus();
+    if(selectedTab==='controls-tab') modes.find(el=>el.checked)?.focus();
+    else slider.focus();
   }
   function close() { if (dialog.open) dialog.close(); }
   openButton.addEventListener('click', open);
