@@ -1,5 +1,5 @@
 import * as THREE from 'https://cdn.jsdelivr.net/npm/three@0.180.0/build/three.module.js';
-import { CHUNK_SIZE, createChunkStream, sampleChunk } from './chunks.js?v=0.0.19';
+import { CHUNK_SIZE, createChunkStream, sampleChunk } from './chunks.js?v=0.0.20';
 
 // Grid de 1 m produzido por uma única textura repetível de 8 m.
 // Não há caixas individuais nem linhas sobrepostas nos limites dos chunks.
@@ -25,20 +25,23 @@ function gridTexture() {
   return texture;
 }
 
-export function createTerrain(scene, heightAt = () => 0) {
+export function createTerrain(scene, heightAt = () => 0, {colorAt=null,waterLevel=null}={}) {
   const group = new THREE.Group();
   group.name = 'terrain-chunks';
   scene.add(group);
-  const texture = gridTexture();
-  const material = new THREE.MeshLambertMaterial({ map: texture });
+  const texture = colorAt ? null : gridTexture();
+  const material = new THREE.MeshLambertMaterial(colorAt ? {vertexColors:true} : {map:texture});
+  const vertexColor=new THREE.Color();
   const flatGeometry = new THREE.PlaneGeometry(CHUNK_SIZE, CHUNK_SIZE).rotateX(-Math.PI / 2);
 
   const stream = createChunkStream({
     create(cx, cz) {
       const data = sampleChunk(cx, cz, heightAt);
+      // No opaque water-covered geometry needs to be rendered.
+      if(waterLevel!==null && data.heights.every(y=>y<waterLevel))return null;
       // Terrenos planos têm apenas dois triângulos; quando houver relevo,
       // haverá um vértice por metro, usando exatamente a mesma grade lógica.
-      let useFlat = data.flat;
+      let useFlat = data.flat && !colorAt;
       if (useFlat) {
         const level = data.heights[0];
         for (let i=0; i<=CHUNK_SIZE && useFlat; i++) {
@@ -55,6 +58,16 @@ export function createTerrain(scene, heightAt = () => 0) {
         const positions = geometry.getAttribute('position');
         for (let i = 0; i < positions.count; i++) positions.setY(i, data.heights[i]);
         positions.needsUpdate = true;
+        if(colorAt){
+          const colors=new Float32Array(positions.count*3);
+          for(let z=0;z<=CHUNK_SIZE;z++)for(let x=0;x<=CHUNK_SIZE;x++){
+            const i=z*(CHUNK_SIZE+1)+x;
+            const rgb=colorAt(data.originX+x,data.originZ+z,data.heights[i]);
+            vertexColor.setRGB(...rgb,THREE.SRGBColorSpace);
+            colors[i*3]=vertexColor.r;colors[i*3+1]=vertexColor.g;colors[i*3+2]=vertexColor.b;
+          }
+          geometry.setAttribute('color',new THREE.BufferAttribute(colors,3));
+        }
         // A mesma derivada global em ambos os lados da fronteira evita
         // costuras de iluminação mesmo quando o relevo muda entre chunks.
         const normals = geometry.getAttribute('normal');
@@ -77,6 +90,7 @@ export function createTerrain(scene, heightAt = () => 0) {
       return { mesh, data };
     },
     dispose(chunk) {
+      if(!chunk)return;
       group.remove(chunk.mesh);
       if (chunk.mesh.geometry !== flatGeometry) chunk.mesh.geometry.dispose();
     },
@@ -89,7 +103,7 @@ export function createTerrain(scene, heightAt = () => 0) {
       scene.remove(group);
       flatGeometry.dispose();
       material.dispose();
-      texture.dispose();
+      texture?.dispose();
     },
   };
 }

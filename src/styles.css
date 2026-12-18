@@ -221,3 +221,20 @@ kbd { color: #fff; font-weight: 650; font-family: inherit; }
 
 .vehicle-specs{display:grid;gap:3px;padding:3px 3px 5px;border-top:1px solid #ffffff16;font-size:10px;line-height:1.3;color:#b3c9be}
 .vehicle-card .vehicle-max{font-size:13px;color:#e8f1e1;padding:0;line-height:1.2}
+
+/* Selection between the unchanged test city and the official geography. */
+#map-current {letter-spacing:0;color:var(--accent);margin-top:4px;}
+.map-dialog::backdrop{background:#0b15149c}
+.map-dialog{max-width:460px;}
+.map-choice{display:grid;gap:12px;padding:0 20px 20px;}
+.map-option{padding:14px;border:1px solid #ffffff20;border-radius:10px;background:#20382e;display:grid;gap:10px;}
+.map-option h2{margin:0;font-size:16px;letter-spacing:-.02em;}
+.map-option p{margin:0;font-size:12px;line-height:1.4;color:#bfd0c4;}
+.map-option-header{display:flex;align-items:center;justify-content:space-between;gap:8px;}
+.map-option-header span{font-size:12px;color:var(--accent);font-weight:700;}
+#official-overview{display:block;width:min(100%,220px);height:auto;image-rendering:auto;border-radius:8px;justify-self:center;}
+.map-option label{font-size:12px;font-weight:650;}
+#map-spawn{width:100%;padding:10px;background:#30443a;color:#edf4ed;border:1px solid #ffffff28;border-radius:7px;font:inherit;font-size:14px;}
+.map-option button{min-height:40px;}
+#map-official{background:var(--accent);color:#20362a;}
+@media(max-width:460px){.topbar .actions{grid-template-columns:repeat(3,minmax(0,1fr));}.topbar .actions button{padding:8px 5px;font-size:10px;}.map-choice{padding:0 14px 14px;}}

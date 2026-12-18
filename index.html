@@ -4,16 +4,17 @@
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
   <meta name="theme-color" content="#182624">
-  <title>Buzun Simulator — v0.0.19</title>
-  <link rel="stylesheet" href="./src/styles.css?v=0.0.19">
+  <title>Buzun Simulator — v0.0.20</title>
+  <link rel="stylesheet" href="./src/styles.css?v=0.0.20">
 </head>
 <body>
   <canvas id="game" aria-label="Área 3D de direção livre"></canvas>
   <header class="topbar">
-    <div class="brand"><strong>BUZUN<span>.</span></strong><small>SIMULATOR / 0.0.19</small></div>
+    <div class="brand"><strong>BUZUN<span>.</span></strong><small>SIMULATOR / 0.0.20</small><small id="map-current">Zona de teste</small></div>
     <div class="actions">
       <button type="button" id="camera" title="Alternar câmera (C)" aria-label="Alternar câmera">Câmera</button>
       <button type="button" id="reset" title="Reposicionar (R)">Reiniciar</button>
+      <button type="button" id="map-button" aria-haspopup="dialog">Mapas</button>
       <button type="button" id="garage-button" aria-haspopup="dialog">Garagem</button>
       <button type="button" id="settings-button" title="Ajustes (Esc)" aria-haspopup="dialog">Ajustes</button>
     </div>
@@ -135,11 +136,32 @@
     <div id="garage-list" class="garage-list"></div>
     <footer class="garage-footer"><p id="garage-notice" role="status">Escolha um veículo para dirigir.</p></footer>
   </dialog>
+  <dialog id="map-dialog" class="settings-dialog map-dialog" aria-labelledby="map-title">
+    <header class="settings-header">
+      <h1 id="map-title">Mapas</h1>
+      <button type="button" id="map-close" aria-label="Fechar mapas">×</button>
+    </header>
+    <div class="map-choice">
+      <div class="map-option">
+        <h2>Zona de teste</h2>
+        <p>Ruas, cidade, semáforos, calçadas e faixas preservados.</p>
+        <button id="map-test" type="button">Entrar na zona de teste</button>
+      </div>
+      <div class="map-option official-option">
+        <div class="map-option-header"><h2>Mapa oficial</h2><span>8 × 8 km</span></div>
+        <p>Terreno em construção · sem ruas ou edifícios nesta etapa.</p>
+        <canvas id="official-overview" width="257" height="257" aria-label="Visão aérea do relevo e dos pontos de teste"></canvas>
+        <label for="map-spawn">Local de exploração</label>
+        <select id="map-spawn"></select>
+        <button id="map-official" type="button">Entrar no mapa oficial</button>
+      </div>
+    </div>
+  </dialog>
   <script type="importmap">
     {"imports":{"three":"https://cdn.jsdelivr.net/npm/three@0.180.0/build/three.module.js"}}
   </script>
   <script type="module">
-    import('./src/main.js?v=0.0.19').catch(error => {
+    import('./src/main.js?v=0.0.20').catch(error => {
       const status = document.getElementById('status');
       status.textContent = 'Não foi possível iniciar a cena 3D. Recarregue a página; se persistir, informe o erro abaixo.';
       const detail = document.createElement('small');

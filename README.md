@@ -1,6 +1,18 @@
-# Buzun Simulator — 0.0.19
+# Buzun Simulator — 0.0.20
 
 Reinício do projeto. A versão anterior está preservada na branch `legacy`.
+
+## Mapas disponíveis
+
+Use **Mapas** no HUD para selecionar:
+- **Zona de teste** (padrão): circuito, 75 imóveis, 140 acessos, calçadas, faixas, 13 aproximações com postes/semáforos e toda a física da v0.0.19, sem mudança nos sistemas de direção.
+- **Mapa oficial**: primeira versão do terreno de 8.000 × 8.000 m (64 km²), construído a partir do desenho de zoneamento e do relevo do idealizador. Oceano, canal, ilha, praia, costa rochosa e encostas; seis locais de inspeção (orla, centro, oeste, norte, nordeste e ilha). As ruas, pontes, prédios e equipamentos urbanos ainda não foram implantados neste mapa. A ilha é acessada pelo seletor de exploração por enquanto.
+
+O mapa oficial preserva as proporções do desenho retangular dentro do mundo quadrado, com margens externas; utiliza uma grade de controle 257 × 257 (31,25 m entre amostras), interpolada continuamente nos vértices de 1 m dos chunks de 32 m. Altitudes iniciais aproximadas de -18 a 225 m; são parâmetros provisórios, não alturas aprovadas. A água é uma única malha no nível 0 e chunks totalmente submersos não geram malha. Não é necessário manter 62.500 chunks em memória. Há bloqueio da água, do limite de mapa e da área montanhosa externa. A física e as preferências são compartilhadas; a seleção de mapa/locais é feita via URL e recarrega a cena, evitando misturar objetos dos dois cenários.
+
+A documentação do desenho original está em [MAPA_OFICIAL.md](MAPA_OFICIAL.md). O script offline `scripts/generate-official-terrain.py` recebe as imagens originais de zoneamento e relevo (Pillow, NumPy e SciPy apenas para geração dos dados). O jogo usa os dados numéricos pré-gerados em `src/official-terrain-data.js`, sem Python ou dependências adicionais no navegador. A malha atual é uma primeira aproximação do território, sujeita a ajuste visual e de altitude.
+
+## Zona de teste
 
 Nesta etapa há um carro em um terreno 3D com relevo fictício, células de 1 × 1 m e chunks de 32 × 32 m. Uma rede vetorial combina o circuito quadrado original com um cruzamento inclinado, uma bifurcação em Y com dois braços curvos e dois encontros em T. Os 13 acessos dessas quatro junções possuem faixas de pedestres, linhas de retenção e semáforos. O terreno é gerado ao redor do veículo sem limites de exploração. A primeira cidade fictícia tem 75 construções divididas em três setores: 37 residenciais ao sul, 32 comerciais ao norte/leste e 6 industriais a oeste. Ainda não há mapas reais, rotas, editor, passageiros ou economia.
 
@@ -68,7 +80,7 @@ Validação com `npm run verify`. Ao atualizar a versão em package.json, execut
 
 Siga reto por aproximadamente 29 m desde o spawn para o cruzamento na ladeira. Vire à direita para acessar a diagonal ascendente; cerca de 40 m depois está a bifurcação em Y. O braço superior continua subindo até a lateral leste do circuito; o inferior desce até outro encontro em T.
 
-Próxima etapa: testar direção e continuidade visual no PC/celular e transformar as junções declaradas numa rede de navegação. As vias deste protótipo são finitas e agrupadas em cinco malhas estáticas; para uma cidade maior, serão repartidas em chunks.
+Próxima etapa: validar a geografia do mapa oficial no PC/celular e, em seguida, implantar as avenidas da planta, com larguras variáveis, pontes e ruas por chunks. Reaproveitar os sistemas de junções, calçadas, faixas e semáforos desta zona de teste. As vias deste protótipo são finitas e agrupadas em cinco malhas estáticas; não devem ser copiadas como malhas globais para toda a cidade.
 
 ## Modelos da cidade
 

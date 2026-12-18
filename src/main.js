@@ -1,23 +1,32 @@
 import * as THREE from 'https://cdn.jsdelivr.net/npm/three@0.180.0/build/three.module.js';
-import { createKitCar, disposeCar } from './kit-car.js?v=0.0.19';
-import { DEFAULT_VEHICLE, PROTOTYPE_VEHICLE } from './vehicle-catalog.js?v=0.0.19';
-import { bindGarage } from './garage.js?v=0.0.19';
-import { createCar } from './car.js?v=0.0.19';
-import { createInput } from './input.js?v=0.0.19';
-import { createTerrain } from './terrain.js?v=0.0.19';
-import { createTrafficLayout } from './traffic.js?v=0.0.19';
-import { createTrafficSignals } from './traffic-signals.js?v=0.0.19';
-import { createCityLayout, indexCity, stopAtBuilding, cityGroundHeight, collidesWithCity } from './city-layout.js?v=0.0.19';
-import { createCity } from './city.js?v=0.0.19';
-import { createRoads } from './roads.js?v=0.0.19';
-import { SPAWN, elevation, terrainHeight, drivingHeight } from './world.js?v=0.0.19';
-import { sampleVehicleGround } from './vehicle-ground.js?v=0.0.19';
-import { CHUNK_SIZE } from './chunks.js?v=0.0.19';
-import { bindSettings, getRenderDistance, getControls } from './settings.js?v=0.0.19';
-import { createVehicleState, stepVehicle, MAX_FORWARD_SPEED, forwardSpeedLimit, reverseSpeedLimit, FIXED_STEP, worldKphToGameKph, gameKphToWorldKph, selectGear, GEARS } from './driving.js?v=0.0.19';
-import { getBindings,bindingLabel } from './bindings.js?v=0.0.19';
-import { bindGearSelector } from './gear-controls.js?v=0.0.19';
-import { createFixedClock, createFrameMeter, chaseFraming, createTravelMeter } from './frame-timing.js?v=0.0.19';
+import { createKitCar, disposeCar } from './kit-car.js?v=0.0.20';
+import { DEFAULT_VEHICLE, PROTOTYPE_VEHICLE } from './vehicle-catalog.js?v=0.0.20';
+import { bindGarage } from './garage.js?v=0.0.20';
+import { createCar } from './car.js?v=0.0.20';
+import { createInput } from './input.js?v=0.0.20';
+import { createTerrain } from './terrain.js?v=0.0.20';
+import { createTrafficLayout } from './traffic.js?v=0.0.20';
+import { createTrafficSignals } from './traffic-signals.js?v=0.0.20';
+import { createCityLayout, indexCity, stopAtBuilding, cityGroundHeight, collidesWithCity } from './city-layout.js?v=0.0.20';
+import { createCity } from './city.js?v=0.0.20';
+import { createRoads } from './roads.js?v=0.0.20';
+import { SPAWN as TEST_SPAWN, elevation as testElevation, terrainHeight as testTerrainHeight, drivingHeight as testDrivingHeight } from './world.js?v=0.0.20';
+import { sampleVehicleGround } from './vehicle-ground.js?v=0.0.20';
+import { CHUNK_SIZE } from './chunks.js?v=0.0.20';
+import { bindSettings, getRenderDistance, getControls } from './settings.js?v=0.0.20';
+import { createVehicleState, stepVehicle, MAX_FORWARD_SPEED, forwardSpeedLimit, reverseSpeedLimit, FIXED_STEP, worldKphToGameKph, gameKphToWorldKph, selectGear, GEARS } from './driving.js?v=0.0.20';
+import { getBindings,bindingLabel } from './bindings.js?v=0.0.20';
+import { bindGearSelector } from './gear-controls.js?v=0.0.20';
+import { createFixedClock, createFrameMeter, chaseFraming, createTravelMeter } from './frame-timing.js?v=0.0.20';
+
+import { MAP_SIZE, SEA_LEVEL, officialElevation, officialTerrainHeight, officialColorAt, getOfficialSpawn, readMapSelection, canDriveOfficial, stopAtOfficialBoundary } from './official-map.js?v=0.0.20';
+import { bindMapPicker } from './map-picker.js?v=0.0.20';
+
+const selection=readMapSelection(location.search);
+const official=selection.id==='official';
+const SPAWN=official?getOfficialSpawn(selection.spawn):TEST_SPAWN;
+const elevation=official?officialElevation:testElevation;
+const terrainHeight=official?officialTerrainHeight:testTerrainHeight;
 
 const $ = id => document.getElementById(id);
 const canvas = $('game');
@@ -65,14 +74,24 @@ scene.add(car);
 
 // O terreno 1 × 1 m agora é organizado em chunks reais e reciclado ao
 // redor do jogador. O renderizador só recebe a janela de chunks ativos.
-const terrain = createTerrain(scene, elevation);
-const trafficLayout=createTrafficLayout();
-createRoads(scene,trafficLayout);
-const trafficSignals=createTrafficSignals(scene,trafficLayout);
-const cityIndex=indexCity(createCityLayout());
-const city=createCity(scene,cityIndex,{shadows:!mobile});
-const cityDrivingHeight=(x,z)=>cityGroundHeight(cityIndex,x,z,drivingHeight);
-const cityTerrainHeight=(x,z)=>cityGroundHeight(cityIndex,x,z,terrainHeight);
+const terrain = createTerrain(scene,elevation,official?{colorAt:officialColorAt,waterLevel:SEA_LEVEL}:{});
+let trafficSignals=null,cityIndex=null,city=null;
+if(official){
+  // Ocean and canal share sea level; land occludes the plane naturally.
+  // No logistics, asphalt, buildings, or test objects in the official map yet.
+  const water=new THREE.Mesh(new THREE.PlaneGeometry(MAP_SIZE+1024,MAP_SIZE+1024),
+    new THREE.MeshBasicMaterial({color:'#639db9'}));
+  water.name='official-water';water.rotation.x=-Math.PI/2;water.position.y=SEA_LEVEL;
+  scene.add(water);
+}else{
+  const trafficLayout=createTrafficLayout();
+  createRoads(scene,trafficLayout);
+  trafficSignals=createTrafficSignals(scene,trafficLayout);
+  cityIndex=indexCity(createCityLayout());
+  city=createCity(scene,cityIndex,{shadows:!mobile});
+}
+const cityDrivingHeight=official?terrainHeight:(x,z)=>cityGroundHeight(cityIndex,x,z,testDrivingHeight);
+const cityTerrainHeight=official?terrainHeight:(x,z)=>cityGroundHeight(cityIndex,x,z,testTerrainHeight);
 let renderDistance = getRenderDistance();
 let player = createVehicleState({...SPAWN,vehicle});
 let paused = false;
@@ -125,7 +144,7 @@ const settings = bindSettings({
     renderDistance = distance;
     applyRenderDistance();
     terrain.update(player.x, player.z, renderDistance);
-    city.update(player.x, player.z, renderDistance);
+    city?.update(player.x, player.z, renderDistance);
   },
   onOpen:pauseGame,
   onClose:resumeGame,
@@ -145,7 +164,8 @@ bindGarage({
   onOpen:pauseGame,onClose:resumeGame,getCurrent:()=>vehicle,
   async onSelect(next){
     const replacement=await createKitCar(next);
-    const pose=collidesWithCity(cityIndex,player.x,player.z,player.yaw,next)?SPAWN:player;
+    const invalid=official?!canDriveOfficial(player,next):collidesWithCity(cityIndex,player.x,player.z,player.yaw,next);
+    const pose=invalid?SPAWN:player;
     const distance=player.distance;
     scene.remove(car);disposeCar(car);car=replacement;vehicle=next;
     scene.add(car);
@@ -154,6 +174,8 @@ bindGarage({
     yawOrbit=0;pitchOrbit=.15;updateScene(0);updateCamera(0,true);hud();
   }
 });
+
+bindMapPicker({selection,onOpen:pauseGame,onClose:resumeGame});
 
 function updateScene(dt) {
   groundPose = sampleVehicleGround(player, cityDrivingHeight);
@@ -179,7 +201,7 @@ function updateScene(dt) {
   const anchorX = Math.round(player.x / 20) * 20;
   const anchorZ = Math.round(player.z / 20) * 20;
   terrain.update(player.x, player.z, renderDistance);
-  city.update(player.x, player.z, renderDistance);
+  city?.update(player.x, player.z, renderDistance);
   const anchorY = terrainHeight(anchorX,anchorZ);
   sun.position.set(anchorX - 12, anchorY + 22, anchorZ + 12);
   sun.target.position.set(anchorX, anchorY, anchorZ);
@@ -386,7 +408,8 @@ function frame(now) {
     const grade=sampleVehicleGround(player,cityTerrainHeight).grade;
     const previous={x:player.x,z:player.z,yaw:player.yaw,distance:player.distance};
     stepVehicle(player,ctrl,step,grade);
-    stopAtBuilding(player,previous,cityIndex);
+    if(official)stopAtOfficialBoundary(player,previous);
+    else stopAtBuilding(player,previous,cityIndex);
   });
   const actualSpeed=travelMeter.sample(elapsed,player.distance-distanceBefore);
   if (actualSpeed!=null) measuredKph=worldKphToGameKph(actualSpeed);
@@ -394,7 +417,7 @@ function frame(now) {
     measuredKph=0;
     travelMeter.reset();
   }
-  trafficSignals.update(dt);
+  trafficSignals?.update(dt);
   monitorRendering(elapsed);
   updateScene(dt);
   updateCamera(dt);
