@@ -218,3 +218,6 @@ kbd { color: #fff; font-weight: 650; font-family: inherit; }
 .garage-footer p{margin:0;color:#c8d7cd;font-size:12px;min-height:1.4em}
 @media(max-width:650px){.garage-list{grid-template-columns:repeat(3,minmax(0,1fr))}}
 @media(max-width:460px){.garage-list{grid-template-columns:repeat(2,minmax(0,1fr));gap:8px;padding:4px 12px 12px}.garage-filter{padding:0 12px 10px}.topbar .actions{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:3px}.topbar .actions button{min-height:31px;padding:8px 10px}}
+
+.vehicle-specs{display:grid;gap:3px;padding:3px 3px 5px;border-top:1px solid #ffffff16;font-size:10px;line-height:1.3;color:#b3c9be}
+.vehicle-card .vehicle-max{font-size:13px;color:#e8f1e1;padding:0;line-height:1.2}

@@ -1,23 +1,23 @@
 import * as THREE from 'https://cdn.jsdelivr.net/npm/three@0.180.0/build/three.module.js';
-import { createKitCar, disposeCar } from './kit-car.js?v=0.0.18';
-import { DEFAULT_VEHICLE, PROTOTYPE_VEHICLE } from './vehicle-catalog.js?v=0.0.18';
-import { bindGarage } from './garage.js?v=0.0.18';
-import { createCar } from './car.js?v=0.0.18';
-import { createInput } from './input.js?v=0.0.18';
-import { createTerrain } from './terrain.js?v=0.0.18';
-import { createTrafficLayout } from './traffic.js?v=0.0.18';
-import { createTrafficSignals } from './traffic-signals.js?v=0.0.18';
-import { createCityLayout, indexCity, stopAtBuilding, cityGroundHeight, collidesWithCity } from './city-layout.js?v=0.0.18';
-import { createCity } from './city.js?v=0.0.18';
-import { createRoads } from './roads.js?v=0.0.18';
-import { SPAWN, elevation, terrainHeight, drivingHeight } from './world.js?v=0.0.18';
-import { sampleVehicleGround } from './vehicle-ground.js?v=0.0.18';
-import { CHUNK_SIZE } from './chunks.js?v=0.0.18';
-import { bindSettings, getRenderDistance, getControls } from './settings.js?v=0.0.18';
-import { createVehicleState, stepVehicle, MAX_FORWARD_SPEED, FIXED_STEP, worldKphToGameKph, gameKphToWorldKph, selectGear, GEARS } from './driving.js?v=0.0.18';
-import { getBindings,bindingLabel } from './bindings.js?v=0.0.18';
-import { bindGearSelector } from './gear-controls.js?v=0.0.18';
-import { createFixedClock, createFrameMeter, chaseFraming, createTravelMeter } from './frame-timing.js?v=0.0.18';
+import { createKitCar, disposeCar } from './kit-car.js?v=0.0.19';
+import { DEFAULT_VEHICLE, PROTOTYPE_VEHICLE } from './vehicle-catalog.js?v=0.0.19';
+import { bindGarage } from './garage.js?v=0.0.19';
+import { createCar } from './car.js?v=0.0.19';
+import { createInput } from './input.js?v=0.0.19';
+import { createTerrain } from './terrain.js?v=0.0.19';
+import { createTrafficLayout } from './traffic.js?v=0.0.19';
+import { createTrafficSignals } from './traffic-signals.js?v=0.0.19';
+import { createCityLayout, indexCity, stopAtBuilding, cityGroundHeight, collidesWithCity } from './city-layout.js?v=0.0.19';
+import { createCity } from './city.js?v=0.0.19';
+import { createRoads } from './roads.js?v=0.0.19';
+import { SPAWN, elevation, terrainHeight, drivingHeight } from './world.js?v=0.0.19';
+import { sampleVehicleGround } from './vehicle-ground.js?v=0.0.19';
+import { CHUNK_SIZE } from './chunks.js?v=0.0.19';
+import { bindSettings, getRenderDistance, getControls } from './settings.js?v=0.0.19';
+import { createVehicleState, stepVehicle, MAX_FORWARD_SPEED, forwardSpeedLimit, reverseSpeedLimit, FIXED_STEP, worldKphToGameKph, gameKphToWorldKph, selectGear, GEARS } from './driving.js?v=0.0.19';
+import { getBindings,bindingLabel } from './bindings.js?v=0.0.19';
+import { bindGearSelector } from './gear-controls.js?v=0.0.19';
+import { createFixedClock, createFrameMeter, chaseFraming, createTravelMeter } from './frame-timing.js?v=0.0.19';
 
 const $ = id => document.getElementById(id);
 const canvas = $('game');
@@ -189,7 +189,7 @@ function updateCamera(dt, instant = false) {
   const angle = player.yaw + yawOrbit;
   const fx = Math.sin(angle), fz = -Math.cos(angle);
   if (cameraMode === 0) {
-    const framing = chaseFraming(camera.aspect,player.speed,MAX_FORWARD_SPEED);
+    const framing = chaseFraming(camera.aspect,player.speed,Math.max(MAX_FORWARD_SPEED,forwardSpeedLimit(vehicle)));
     if (Math.abs(camera.fov-framing.fov)>.12 || instant) {
       camera.fov=framing.fov;
       applyRenderDistance();
@@ -224,7 +224,9 @@ function hud() {
   if ($('odometer').textContent!==distanceText) $('odometer').textContent=distanceText;
   const fpsText=fps==null?'— FPS':Math.round(fps)+' FPS';
   if ($('fps').textContent!==fpsText) $('fps').textContent=fpsText;
-  $('speed-bar').style.width = Math.min(100, kph / (MAX_FORWARD_SPEED * 3.6) * 100) + '%';
+  const speedLimit=(player.speed<0?reverseSpeedLimit(vehicle):forwardSpeedLimit(vehicle))*3.6;
+  $('speed-bar').style.width=Math.min(100,kph/speedLimit*100)+'%';
+  $('speed-bar').parentElement.title='Máxima: '+Math.round(speedLimit)+' km/h';
 }
 function requestGear(gear) {
   if(paused)return false;

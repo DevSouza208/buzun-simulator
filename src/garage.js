@@ -1,4 +1,5 @@
-import { VEHICLE_CATALOG } from './vehicle-catalog.js?v=0.0.18';
+import { vehiclePerformance } from './driving.js?v=0.0.19';
+import { VEHICLE_CATALOG } from './vehicle-catalog.js?v=0.0.19';
 
 export function bindGarage({button,dialog,list,notice,filter,close,onOpen,onClose,onSelect,getCurrent}){
   let busy=false;
@@ -17,7 +18,13 @@ export function bindGarage({button,dialog,list,notice,filter,close,onOpen,onClos
     image.style.backgroundPosition=`${vehicle.preview%5*25}% ${Math.floor(vehicle.preview/5)*25}%`;
     const name=document.createElement('strong');name.textContent=vehicle.name;
     const meta=document.createElement('small');meta.textContent=vehicle.category;
-    card.append(image,name,meta);list.append(card);cards.set(vehicle.id,card);
+    const stats=vehiclePerformance(vehicle),spec=document.createElement('span');
+    spec.className='vehicle-specs';
+    const speed=document.createElement('strong');speed.className='vehicle-max';speed.textContent=stats.maxKph+' km/h';
+    const acceleration=document.createElement('span');acceleration.textContent='Acel. '+stats.acceleration.toLocaleString('pt-BR')+' m/s²';
+    const braking=document.createElement('span');braking.textContent='Freio '+stats.braking.toLocaleString('pt-BR')+' m/s²';
+    spec.append(speed,acceleration,braking);
+    card.append(image,name,spec,meta);list.append(card);cards.set(vehicle.id,card);
     card.addEventListener('click',async()=>{
       if(busy)return;
       if(getCurrent().id===vehicle.id){dialog.close();return;}

@@ -23,6 +23,19 @@ export function gameKphToWorldKph(gameKph) {
 }
 export const FORWARD_ACCELERATION = 2.8;
 export const REVERSE_ACCELERATION = 2.2;
+export const DEFAULT_PERFORMANCE=Object.freeze({
+  maxKph:MAX_FORWARD_SPEED*3.6, reverseKph:MAX_REVERSE_SPEED*3.6,
+  acceleration:FORWARD_ACCELERATION, reverseAcceleration:REVERSE_ACCELERATION, braking:12,
+});
+export function vehiclePerformance(vehicle){
+  return vehicle?.performance??DEFAULT_PERFORMANCE;
+}
+export function forwardSpeedLimit(vehicle){
+  return vehicle?.performance?vehicle.performance.maxKph/3.6:MAX_FORWARD_SPEED;
+}
+export function reverseSpeedLimit(vehicle){
+  return vehicle?.performance?vehicle.performance.reverseKph/3.6:MAX_REVERSE_SPEED;
+}
 // Conversão inversa da mesma curva para o velocímetro medido.
 export function worldKphToGameKph(worldKph) {
   const v = Math.abs(worldKph);
@@ -35,7 +48,7 @@ export const WHEELBASE = 2 * 1.44 * .78;
 export const TRACK_WIDTH = 2 * 1.02 * .78;
 // Ajuste arcade: capacidade de completar as curvas do circuito inclusive
 // com velocidade, sem usar o mesmo ângulo de estacionamento na reta rápida.
-const STEERING_CURVE = [[0,33],[4,31],[8,24],[14,17],[20,13],[26,11]];
+const STEERING_CURVE = [[0,33],[4,31],[8,24],[14,17],[20,13],[26,11],[36,8],[46,6],[56,5]];
 const DEG = Math.PI / 180;
 const clamp = (x, min, max) => Math.max(min, Math.min(max, x));
 
@@ -81,6 +94,8 @@ export function modelYawFromHeading(heading) {
 // Não depende de Three.js, terreno, ruas, câmera ou de um dispositivo de entrada.
 export function stepVehicle(state, input, dt, grade = 0) {
   if (!Number.isFinite(dt) || dt <= 0) return state;
+  const performance=vehiclePerformance(state.vehicle);
+  const maxForward=forwardSpeedLimit(state.vehicle),maxReverse=reverseSpeedLimit(state.vehicle);
   const throttle = clamp(input.throttle || 0, 0, 1);
   const brake = clamp(input.brake || 0, 0, 1);
   const steer = clamp(input.steer || 0, -1, 1);
@@ -94,8 +109,8 @@ export function stepVehicle(state, input, dt, grade = 0) {
   const motorDirection=state.gear==='R'?-1:state.gear==='D'?1:0;
   const motorThrottle=throttle*Math.abs(motorDirection);
   // O pedal de freio sempre resiste ao movimento; nunca engata ré.
-  const targetAcceleration=brake ? -Math.sign(previousSpeed)*12*brake :
-    motorDirection* (motorDirection<0 ? REVERSE_ACCELERATION : FORWARD_ACCELERATION)*motorThrottle;
+  const targetAcceleration=brake ? -Math.sign(previousSpeed)*performance.braking*brake :
+    motorDirection* (motorDirection<0 ? performance.reverseAcceleration : performance.acceleration)*motorThrottle;
 
   // Mantém a resposta progressiva do motor e o freio mais rápido.
   const coasting = !motorThrottle && !brake;
@@ -128,7 +143,7 @@ export function stepVehicle(state, input, dt, grade = 0) {
   // Sem marcha motriz, um aclive pode parar o carro; a descida em N
   // permite retomada pelo peso no passo seguinte.
   if (coasting && previousSpeed*state.speed<0)state.speed=0;
-  state.speed = clamp(state.speed, -MAX_REVERSE_SPEED, MAX_FORWARD_SPEED);
+  state.speed = clamp(state.speed, -maxReverse, maxForward);
   state.longitudinalAcceleration = (state.speed-previousSpeed)/dt;
 
   const angleLimit = steeringLimit(state.speed);
@@ -136,7 +151,7 @@ export function stepVehicle(state, input, dt, grade = 0) {
   const currentAngle = state.steerAngle || 0;
   // Resposta rápida ao segurar, porém progressiva. Ao soltar a seta ou
   // inverter a direção, o volante retorna sem a antiga virada instantânea.
-  const tau = steer === 0 ? .075 : .105 + .035 * Math.abs(state.speed)/MAX_FORWARD_SPEED;
+  const tau = steer === 0 ? .075 : .105 + .035 * Math.min(1,Math.abs(state.speed)/maxForward);
   state.steerAngle = clamp(currentAngle + (targetAngle-currentAngle) * (1-Math.exp(-dt/tau)),
     -angleLimit, angleLimit);
 

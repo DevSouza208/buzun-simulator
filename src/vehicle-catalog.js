@@ -1,4 +1,5 @@
 // Veículos completos do Kenney Car Kit 3.1 (CC0); dimensões em metros.
+// Desempenho fictício e ajustável em km/h e m/s² indicados no jogo.
 export const VEHICLE_CATALOG = [
   {
     "id": "sedan",
@@ -13,7 +14,14 @@ export const VEHICLE_CATALOG = [
     "wheelbase": 1.716,
     "trackWidth": 1.105,
     "centerForward": -0.0325,
-    "preview": 0
+    "preview": 0,
+    "performance": {
+      "maxKph": 94,
+      "acceleration": 2.8,
+      "braking": 12,
+      "reverseKph": 36,
+      "reverseAcceleration": 2.2
+    }
   },
   {
     "id": "sedan-sports",
@@ -28,7 +36,14 @@ export const VEHICLE_CATALOG = [
     "wheelbase": 1.98,
     "trackWidth": 1.275,
     "centerForward": -0.0375,
-    "preview": 1
+    "preview": 1,
+    "performance": {
+      "maxKph": 145,
+      "acceleration": 4.4,
+      "braking": 13.2,
+      "reverseKph": 32,
+      "reverseAcceleration": 2.5
+    }
   },
   {
     "id": "hatchback-sports",
@@ -43,7 +58,14 @@ export const VEHICLE_CATALOG = [
     "wheelbase": 2.43,
     "trackWidth": 1.275,
     "centerForward": -0.0375,
-    "preview": 2
+    "preview": 2,
+    "performance": {
+      "maxKph": 135,
+      "acceleration": 4.0,
+      "braking": 12.8,
+      "reverseKph": 30,
+      "reverseAcceleration": 2.4
+    }
   },
   {
     "id": "suv",
@@ -58,7 +80,14 @@ export const VEHICLE_CATALOG = [
     "wheelbase": 1.716,
     "trackWidth": 1.105,
     "centerForward": -0.13,
-    "preview": 3
+    "preview": 3,
+    "performance": {
+      "maxKph": 100,
+      "acceleration": 2.45,
+      "braking": 10.2,
+      "reverseKph": 25,
+      "reverseAcceleration": 1.9
+    }
   },
   {
     "id": "suv-luxury",
@@ -73,7 +102,14 @@ export const VEHICLE_CATALOG = [
     "wheelbase": 1.976,
     "trackWidth": 1.105,
     "centerForward": -0.0325,
-    "preview": 4
+    "preview": 4,
+    "performance": {
+      "maxKph": 125,
+      "acceleration": 3.25,
+      "braking": 11.3,
+      "reverseKph": 28,
+      "reverseAcceleration": 2.15
+    }
   },
   {
     "id": "taxi",
@@ -88,7 +124,14 @@ export const VEHICLE_CATALOG = [
     "wheelbase": 1.976,
     "trackWidth": 1.17,
     "centerForward": -0.0325,
-    "preview": 5
+    "preview": 5,
+    "performance": {
+      "maxKph": 105,
+      "acceleration": 2.65,
+      "braking": 11.8,
+      "reverseKph": 28,
+      "reverseAcceleration": 2.0
+    }
   },
   {
     "id": "truck",
@@ -103,7 +146,14 @@ export const VEHICLE_CATALOG = [
     "wheelbase": 2.106,
     "trackWidth": 1.105,
     "centerForward": -0.0975,
-    "preview": 6
+    "preview": 6,
+    "performance": {
+      "maxKph": 100,
+      "acceleration": 2.35,
+      "braking": 9.8,
+      "reverseKph": 25,
+      "reverseAcceleration": 1.85
+    }
   },
   {
     "id": "truck-flat",
@@ -118,7 +168,14 @@ export const VEHICLE_CATALOG = [
     "wheelbase": 1.846,
     "trackWidth": 1.17,
     "centerForward": -0.09432,
-    "preview": 7
+    "preview": 7,
+    "performance": {
+      "maxKph": 90,
+      "acceleration": 2.05,
+      "braking": 9.0,
+      "reverseKph": 22,
+      "reverseAcceleration": 1.75
+    }
   },
   {
     "id": "van",
@@ -133,7 +190,14 @@ export const VEHICLE_CATALOG = [
     "wheelbase": 1.976,
     "trackWidth": 1.105,
     "centerForward": -0.0325,
-    "preview": 8
+    "preview": 8,
+    "performance": {
+      "maxKph": 90,
+      "acceleration": 2.1,
+      "braking": 9.3,
+      "reverseKph": 22,
+      "reverseAcceleration": 1.8
+    }
   },
   {
     "id": "delivery",
@@ -148,7 +212,14 @@ export const VEHICLE_CATALOG = [
     "wheelbase": 2.592,
     "trackWidth": 1.44,
     "centerForward": -0.36,
-    "preview": 9
+    "preview": 9,
+    "performance": {
+      "maxKph": 75,
+      "acceleration": 1.9,
+      "braking": 7.4,
+      "reverseKph": 17,
+      "reverseAcceleration": 1.65
+    }
   },
   {
     "id": "delivery-flat",
@@ -163,7 +234,14 @@ export const VEHICLE_CATALOG = [
     "wheelbase": 2.592,
     "trackWidth": 1.56,
     "centerForward": -0.36,
-    "preview": 10
+    "preview": 10,
+    "performance": {
+      "maxKph": 82,
+      "acceleration": 2.0,
+      "braking": 7.9,
+      "reverseKph": 19,
+      "reverseAcceleration": 1.75
+    }
   },
   {
     "id": "garbage-truck",
@@ -178,7 +256,14 @@ export const VEHICLE_CATALOG = [
     "wheelbase": 2.43,
     "trackWidth": 1.35,
     "centerForward": -0.4125,
-    "preview": 11
+    "preview": 11,
+    "performance": {
+      "maxKph": 65,
+      "acceleration": 1.7,
+      "braking": 6.5,
+      "reverseKph": 14,
+      "reverseAcceleration": 1.55
+    }
   },
   {
     "id": "ambulance",
@@ -193,7 +278,14 @@ export const VEHICLE_CATALOG = [
     "wheelbase": 2.496,
     "trackWidth": 1.17,
     "centerForward": -0.0975,
-    "preview": 12
+    "preview": 12,
+    "performance": {
+      "maxKph": 115,
+      "acceleration": 3.05,
+      "braking": 10.8,
+      "reverseKph": 25,
+      "reverseAcceleration": 2.1
+    }
   },
   {
     "id": "police",
@@ -208,7 +300,14 @@ export const VEHICLE_CATALOG = [
     "wheelbase": 2.106,
     "trackWidth": 1.17,
     "centerForward": -0.0,
-    "preview": 13
+    "preview": 13,
+    "performance": {
+      "maxKph": 150,
+      "acceleration": 4.6,
+      "braking": 13.0,
+      "reverseKph": 30,
+      "reverseAcceleration": 2.6
+    }
   },
   {
     "id": "firetruck",
@@ -223,7 +322,14 @@ export const VEHICLE_CATALOG = [
     "wheelbase": 2.592,
     "trackWidth": 1.76,
     "centerForward": -0.24,
-    "preview": 14
+    "preview": 14,
+    "performance": {
+      "maxKph": 80,
+      "acceleration": 1.85,
+      "braking": 7.6,
+      "reverseKph": 16,
+      "reverseAcceleration": 1.6
+    }
   },
   {
     "id": "tractor",
@@ -238,7 +344,14 @@ export const VEHICLE_CATALOG = [
     "wheelbase": 2.09187,
     "trackWidth": 1.40988,
     "centerForward": -0.12436,
-    "preview": 15
+    "preview": 15,
+    "performance": {
+      "maxKph": 35,
+      "acceleration": 1.85,
+      "braking": 6.0,
+      "reverseKph": 12,
+      "reverseAcceleration": 1.7
+    }
   },
   {
     "id": "tractor-shovel",
@@ -253,7 +366,14 @@ export const VEHICLE_CATALOG = [
     "wheelbase": 1.58777,
     "trackWidth": 1.73037,
     "centerForward": 0.19795,
-    "preview": 16
+    "preview": 16,
+    "performance": {
+      "maxKph": 28,
+      "acceleration": 1.65,
+      "braking": 5.5,
+      "reverseKph": 10,
+      "reverseAcceleration": 1.5
+    }
   },
   {
     "id": "tractor-police",
@@ -268,7 +388,14 @@ export const VEHICLE_CATALOG = [
     "wheelbase": 2.09187,
     "trackWidth": 1.40988,
     "centerForward": -0.04426,
-    "preview": 17
+    "preview": 17,
+    "performance": {
+      "maxKph": 45,
+      "acceleration": 2.15,
+      "braking": 6.7,
+      "reverseKph": 14,
+      "reverseAcceleration": 1.8
+    }
   },
   {
     "id": "race",
@@ -283,7 +410,14 @@ export const VEHICLE_CATALOG = [
     "wheelbase": 2.51385,
     "trackWidth": 1.65385,
     "centerForward": 0.19865,
-    "preview": 18
+    "preview": 18,
+    "performance": {
+      "maxKph": 175,
+      "acceleration": 5.8,
+      "braking": 14.2,
+      "reverseKph": 28,
+      "reverseAcceleration": 2.8
+    }
   },
   {
     "id": "race-future",
@@ -298,7 +432,14 @@ export const VEHICLE_CATALOG = [
     "wheelbase": 2.72333,
     "trackWidth": 1.6125,
     "centerForward": 0.30479,
-    "preview": 19
+    "preview": 19,
+    "performance": {
+      "maxKph": 185,
+      "acceleration": 6.1,
+      "braking": 14.5,
+      "reverseKph": 30,
+      "reverseAcceleration": 3.0
+    }
   },
   {
     "id": "kart-oobi",
@@ -313,7 +454,14 @@ export const VEHICLE_CATALOG = [
     "wheelbase": 0.80775,
     "trackWidth": 0.90239,
     "centerForward": 0.15396,
-    "preview": 20
+    "preview": 20,
+    "performance": {
+      "maxKph": 48,
+      "acceleration": 3.0,
+      "braking": 9.0,
+      "reverseKph": 12,
+      "reverseAcceleration": 1.75
+    }
   },
   {
     "id": "kart-oodi",
@@ -328,7 +476,14 @@ export const VEHICLE_CATALOG = [
     "wheelbase": 0.80775,
     "trackWidth": 0.90239,
     "centerForward": 0.15396,
-    "preview": 21
+    "preview": 21,
+    "performance": {
+      "maxKph": 52,
+      "acceleration": 3.25,
+      "braking": 9.4,
+      "reverseKph": 13,
+      "reverseAcceleration": 1.85
+    }
   },
   {
     "id": "kart-ooli",
@@ -343,7 +498,14 @@ export const VEHICLE_CATALOG = [
     "wheelbase": 0.80775,
     "trackWidth": 0.90239,
     "centerForward": 0.15396,
-    "preview": 22
+    "preview": 22,
+    "performance": {
+      "maxKph": 55,
+      "acceleration": 3.5,
+      "braking": 9.7,
+      "reverseKph": 14,
+      "reverseAcceleration": 2.0
+    }
   },
   {
     "id": "kart-oopi",
@@ -358,7 +520,14 @@ export const VEHICLE_CATALOG = [
     "wheelbase": 0.80775,
     "trackWidth": 0.90239,
     "centerForward": 0.15396,
-    "preview": 23
+    "preview": 23,
+    "performance": {
+      "maxKph": 50,
+      "acceleration": 3.15,
+      "braking": 9.2,
+      "reverseKph": 12,
+      "reverseAcceleration": 1.8
+    }
   },
   {
     "id": "kart-oozi",
@@ -373,7 +542,14 @@ export const VEHICLE_CATALOG = [
     "wheelbase": 0.80775,
     "trackWidth": 0.90239,
     "centerForward": 0.15396,
-    "preview": 24
+    "preview": 24,
+    "performance": {
+      "maxKph": 58,
+      "acceleration": 3.75,
+      "braking": 10.0,
+      "reverseKph": 15,
+      "reverseAcceleration": 2.1
+    }
   }
 ];
 export const DEFAULT_VEHICLE = VEHICLE_CATALOG[0];

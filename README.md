@@ -1,4 +1,4 @@
-# Buzun Simulator — 0.0.18
+# Buzun Simulator — 0.0.19
 
 Reinício do projeto. A versão anterior está preservada na branch `legacy`.
 
@@ -29,7 +29,7 @@ Acesse http://localhost:5173. É necessário um navegador com WebGL 2 e acesso �
 
 ## Arquitetura
 
-- `src/driving.js`: física independente da renderização, em metros e segundos. A aceleração máxima em avanço é de 2,8 m/s² indicados, com avanço mais gradual; o freio mantém os coeficientes anteriores. A força de cada pedal cresce progressivamente. Ao soltar o acelerador, resistência de rolamento e arrasto permitem que o veículo mantenha sua inércia por mais tempo. Direção com ângulo dianteiro progressivo, retorno rápido, entre-eixos real do modelo e limite de esterçamento em função da velocidade. O acerto é arcade, para permitir curvas fechadas no circuito; a inclinação longitudinal aplica gravidade em movimento.
+- `src/driving.js`: física independente da renderização, em metros e segundos. O sedã padrão conserva a aceleração de 2,8 m/s² indicados e frenagem de 12 m/s². Todos os 25 veículos possuem limites de avanço/ré, aceleração em avanço/ré e potência de frenagem próprios, em calibração arcade. A força de cada pedal cresce progressivamente. Ao soltar o acelerador, resistência de rolamento e arrasto permitem que o veículo mantenha sua inércia por mais tempo. Direção com ângulo dianteiro progressivo, retorno rápido, entre-eixos real do modelo e limite de esterçamento em função da velocidade. O acerto é arcade, para permitir curvas fechadas no circuito; a inclinação longitudinal aplica gravidade em movimento.
 - `src/car.js`: modelo low-poly anterior, usado como fallback se o GLB padrão falhar.
 - `src/vehicle-catalog.js`, `src/kit-car.js` e `src/garage.js`: catálogo, carregamento e substituição do veículo, geometria física medida a partir dos modelos e garagem com filtros e miniaturas. A troca preserva a posição e o odômetro quando possível, para o veículo e retorna ao spawn se houver conflito de colisão.
 - `src/input.js`: teclado, toque, volante e gamepad.
@@ -72,4 +72,4 @@ Próxima etapa: testar direção e continuidade visual no PC/celular e transform
 
 ## Modelos da cidade
 
-Seleção dos pacotes City Kit Suburban 2.0, Commercial 2.1 e Industrial 2.0 de [Kenney](https://www.kenney.nl), CC0. Os arquivos GLB, paletas PNG e licenças correspondentes estão em `assets/kenney/`. O Car Kit 3.1 (CC0) contém 25 veículos completos jogáveis; peças e acessórios avulsos não entram no catálogo. O sedã é padrão e o menu Garagem permite trocar sem recarregar. Cada veículo é carregado somente ao escolhê-lo; a prévia utiliza um único atlas WebP. Medidas, rodas, entre-eixos, colisão e enquadramento são individuais; a calibração de aceleração continua compartilhada nesta etapa. O cenário atual mantém as ruas de teste; a cidade poderá crescer com novos setores e quarteirões. As calçadas têm 2 m de largura e acompanham a altura do terreno; ainda não têm meio-fio elevado.
+Seleção dos pacotes City Kit Suburban 2.0, Commercial 2.1 e Industrial 2.0 de [Kenney](https://www.kenney.nl), CC0. Os arquivos GLB, paletas PNG e licenças correspondentes estão em `assets/kenney/`. O Car Kit 3.1 (CC0) contém 25 veículos completos jogáveis; peças e acessórios avulsos não entram no catálogo. O sedã é padrão e o menu Garagem permite trocar sem recarregar. Cada veículo é carregado somente ao escolhê-lo; a prévia utiliza um único atlas WebP. Medidas, rodas, entre-eixos, colisão e enquadramento são individuais; a velocidade máxima, aceleração e frenagem também são individuais e aparecem no catálogo. Os valores são fictícios, não especificações automotivas reais. O mapa e a conversão entre velocidade indicada e deslocamento físico continuam iguais. O cenário atual mantém as ruas de teste; a cidade poderá crescer com novos setores e quarteirões. As calçadas têm 2 m de largura e acompanham a altura do terreno; ainda não têm meio-fio elevado.
