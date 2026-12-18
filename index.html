@@ -4,13 +4,13 @@
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
   <meta name="theme-color" content="#182624">
-  <title>Buzun Simulator — v0.0.35</title>
-  <link rel="stylesheet" href="./src/styles.css?v=0.0.35">
+  <title>Buzun Simulator — v0.0.36</title>
+  <link rel="stylesheet" href="./src/styles.css?v=0.0.36">
 </head>
 <body>
   <canvas id="game" aria-label="Área 3D de direção livre"></canvas>
   <header class="topbar">
-    <div class="brand"><strong>BUZUN<span>.</span></strong><small>SIMULATOR / 0.0.35</small><small id="map-current">Zona de teste</small></div>
+    <div class="brand"><strong>BUZUN<span>.</span></strong><small>SIMULATOR / 0.0.36</small><small id="map-current">Zona de teste</small></div>
     <div class="actions">
       <button type="button" id="camera" title="Alternar câmera (C)" aria-label="Alternar câmera">Câmera</button>
       <button type="button" id="reset" title="Reposicionar (R)">Reiniciar</button>
@@ -34,6 +34,7 @@
       <button type="button" data-gear="P" aria-label="Estacionamento (P ou 4)" title="Estacionamento (P / 4)" aria-pressed="false">P</button>
     </div>
     <div id="gear-feedback" class="gear-feedback" role="status" hidden></div>
+<div id="radio-mini" aria-label="Mini-player Sua Rádio"><button id="radio-mini-title" type="button" title="Abrir Sua Rádio">Sua Rádio · desligada</button><div class="radio-mini-controls"><button id="radio-mini-prev" type="button" aria-label="Faixa anterior">◀◀</button><button id="radio-mini-power" type="button" aria-label="Ligar rádio" aria-pressed="false">▶</button><button id="radio-mini-next" type="button" aria-label="Próxima faixa">▶▶</button></div></div>
   </section>
   <div class="map-hud">
   <button id="clock-button" class="clock-button" type="button" aria-haspopup="dialog" aria-label="Horário do jogo e terminal" title="Horário do jogo · terminal (')">
@@ -217,7 +218,7 @@
     {"imports":{"three":"https://cdn.jsdelivr.net/npm/three@0.180.0/build/three.module.js"}}
   </script>
   <script type="module">
-    import('./src/main.js?v=0.0.35').catch(error => {
+    import('./src/main.js?v=0.0.36').catch(error => {
       const status = document.getElementById('status');
       status.textContent = 'Não foi possível iniciar a cena 3D. Recarregue a página; se persistir, informe o erro abaixo.';
       const detail = document.createElement('small');
@@ -228,6 +229,11 @@
     });
   </script>
 <style>
+#radio-mini{pointer-events:auto;border-top:1px solid #ffffff20;margin-top:10px;padding-top:9px;display:grid;gap:6px;min-width:0}
+#radio-mini-title{width:100%;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;text-align:left;font-size:11px;background:transparent;padding:3px 0;color:#c9ed85;border:0}
+.radio-mini-controls{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:5px}
+.radio-mini-controls button{min-width:0;padding:6px 3px;font-size:12px}
+#radio-mini-power[aria-pressed=true]{background:#c9ed85;color:#17251d}
 #radio-dialog{width:min(460px,calc(100vw - 28px));box-sizing:border-box;padding:0;max-height:90vh;overflow:auto}
 #radio-dialog .radio-body{padding:20px;display:grid;gap:16px}
 #radio-dialog .radio-display{background:#101c19;border:1px solid #344a40;border-radius:12px;padding:18px;min-width:0}
@@ -259,7 +265,7 @@ const el=id=>document.getElementById(id);
 const dialog=el('radio-dialog'), audio=new Audio();
 audio.preload='none';
 let tracks=[], index=0, url=null, enabled=false, shuffle=false;
-function power(on){enabled=on;el('radio-power').textContent=on?'Desligar':'Ligar';el('radio-power').setAttribute('aria-pressed',String(on));if(!on)audio.pause();}
+function power(on){enabled=on;el('radio-mini-power').textContent=on?'Ⅱ':'▶';el('radio-mini-power').setAttribute('aria-pressed',String(on));el('radio-mini-power').setAttribute('aria-label',on?'Desligar rádio':'Ligar rádio');el('radio-mini-title').textContent=on&&tracks.length?tracks[index].name.replace(/\.[^.]+$/,''):'Sua Rádio · desligada';el('radio-power').textContent=on?'Desligar':'Ligar';el('radio-power').setAttribute('aria-pressed',String(on));if(!on)audio.pause();}
 function volume(){audio.volume=Number(el('radio-volume').value)/100;el('radio-volume-value').textContent=el('radio-volume').value+'%';try{localStorage.setItem('buzun-radio-volume',el('radio-volume').value)}catch{}}
 try{const saved=localStorage.getItem('buzun-radio-volume');if(saved!==null)el('radio-volume').value=saved}catch{}
 volume();el('radio-volume').addEventListener('input',volume);
@@ -267,6 +273,10 @@ function play(){if(!tracks.length){power(false);el('radio-track').textContent='S
 function load(i){if(!tracks.length)return;audio.pause();audio.removeAttribute('src');audio.load();if(url)URL.revokeObjectURL(url);index=(i+tracks.length)%tracks.length;url=URL.createObjectURL(tracks[index]);audio.src=url;el('radio-track').textContent=tracks[index].name.replace(/\.[^.]+$/,'');if(enabled)play();}
 function next(){load(shuffle&&tracks.length>1?index+1+Math.floor(Math.random()*(tracks.length-1)):index+1);}
 el('radio-button').onclick=()=>{if(!dialog.open)dialog.showModal();};
+el('radio-mini-title').onclick=el('radio-button').onclick;
+el('radio-mini-power').onclick=()=>{if(!tracks.length){el('radio-button').click();return;}el('radio-power').click();};
+el('radio-mini-prev').onclick=()=>el('radio-prev').click();
+el('radio-mini-next').onclick=()=>el('radio-next').click();
 el('radio-close').onclick=()=>dialog.close();
 const supported=name=>/\.(mp3|ogg|opus|wav|m4a|aac|flac|webm)$/i.test(name);
 function setTracks(items,name){tracks=items.sort((a,b)=>(a.webkitRelativePath||a.name).localeCompare(b.webkitRelativePath||b.name,undefined,{numeric:true}));el('radio-folder-name').textContent=name;el('radio-count').textContent=tracks.length+' faixa(s)';if(tracks.length){power(true);load(0);}else{power(false);audio.removeAttribute('src');audio.load();if(url)URL.revokeObjectURL(url);url=null;el('radio-track').textContent='Nenhuma música compatível encontrada';}}
