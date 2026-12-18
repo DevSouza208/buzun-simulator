@@ -28,7 +28,7 @@ test('teleport chooses a safe nearby lane aligned to movement, not a building or
   assert.deepEqual(chooseTeleport({x:30,z:4,yaw:.5,roads:[road],valid:()=>true}),{x:30,z:4,yaw:.5});
   const valid=p=>canDriveRoadMap(p,vehicle,n);
   assert.equal(chooseTeleport({x:-3900,z:0,roads:n.roads,valid}),null);
-  for(const id of ['south','center','west','north','northeast','island']){
+  for(const id of ['south','canal','center','west','north','northeast','island']){
     const s=getRoadMapSpawn(id,n),dest=chooseTeleport({...s,roads:n.roads,valid});
     assert.ok(dest&&valid(dest),id);assert.ok(Math.hypot(dest.x-s.x,dest.z-s.z)<10,id);
   }

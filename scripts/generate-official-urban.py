@@ -8,6 +8,9 @@ from PIL import Image
 import numpy as np
 from scipy.ndimage import gaussian_filter,distance_transform_edt,map_coordinates, label,binary_dilation,median_filter
 N=257
+MAP_SIZE=6000
+HALF=MAP_SIZE/2
+STEP=MAP_SIZE/(N-1)
 palette=np.array([[0,162,232],[127,127,127],[0,0,0],[62,62,76],[187,122,86],[255,255,255],[34,177,76],[180,230,29],[180,238,149],[150,150,180],[113,146,190],[245,106,250],[255,201,14],[63,72,204],[237,28,36]],dtype=np.float32)
 im=np.array(Image.open(sys.argv[1]).convert('RGB'),dtype=np.float32)
 h,w=im.shape[:2];flat=im.reshape(-1,3)
@@ -27,15 +30,15 @@ classes=classes[tuple(nearest)]
 from scipy.ndimage import uniform_filter
 scores=np.stack([uniform_filter((classes==k).astype(float),size=5) for k in range(13)])
 classes=np.argmax(scores,axis=0)
-x=np.linspace(0,w-1,N);z=np.linspace(-4000,4000,N)/(8000/(w-1))+(h-1)/2
+x=np.linspace(0,w-1,N);z=np.linspace(-HALF,HALF,N)/(MAP_SIZE/(w-1))+(h-1)/2
 X,Z=np.meshgrid(x,z)
 zone=map_coordinates(classes.astype(float),[Z,X],order=0,mode='nearest').astype(np.uint8)
 # The road grades are the authoritative elevations, not re-derived from the image.
 script="""
 import {getOfficialNetwork} from './src/official-roads.js';
-import {officialElevation,officialBiome} from './src/official-map.js';
+import {officialElevation,officialBiome,MAP_SIZE,HALF_MAP,HEIGHT_SAMPLE_SPACING} from './src/official-map.js';
 const n=getOfficialNetwork(),height=[],biome=[];
-for(let z=0;z<257;z++)for(let x=0;x<257;x++){height.push(officialElevation(x*31.25-4000,z*31.25-4000));biome.push(officialBiome(x*31.25-4000,z*31.25-4000));}
+for(let z=0;z<257;z++)for(let x=0;x<257;x++){height.push(officialElevation(x*HEIGHT_SAMPLE_SPACING-HALF_MAP,z*HEIGHT_SAMPLE_SPACING-HALF_MAP));biome.push(officialBiome(x*HEIGHT_SAMPLE_SPACING-HALF_MAP,z*HEIGHT_SAMPLE_SPACING-HALF_MAP));}
 console.log(JSON.stringify({height,biome,points:n.roads.flatMap(r=>r.samples.map(p=>[p.x,p.z,p.y]))}));
 """
 data=json.loads(subprocess.check_output(['node','--input-type=module','-e',script]))
@@ -46,7 +49,7 @@ zone[biome==2]=12;zone[biome==3]=2
 land=raw>0;components,num=label(land)
 sum_y=np.zeros((N,N));count=np.zeros((N,N))
 for x,z,y in data['points']:
-    i=int(round((x+4000)/31.25));j=int(round((z+4000)/31.25))
+    i=int(round((x+HALF)/STEP));j=int(round((z+HALF)/STEP))
     if 0<=i<N and 0<=j<N and land[j,i] and biome[j,i]!=4:
         sum_y[j,i]+=y;count[j,i]+=1
 # Reduce small-scale natural residuals by 30%, then let the streets
@@ -58,7 +61,7 @@ for component in range(1,num+1):
     mask=components==component
     if not np.any(count[mask]):continue
     c=count*mask;s=sum_y*mask
-    dist=distance_transform_edt(c==0)*31.25
+    dist=distance_transform_edt(c==0)*STEP
     def field(sigma):
         weight=gaussian_filter(c,sigma)
         return gaussian_filter(s,sigma)/np.maximum(1e-9,weight)

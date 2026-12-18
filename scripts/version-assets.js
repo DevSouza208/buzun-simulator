@@ -6,7 +6,8 @@ const asset = /(['"])(\.\/(?:src\/)?[\w-]+\.(?:js|css))(?:\?v=[\w.-]+)?\1/g;
 const check = process.argv.includes('--check');
 for (const path of paths) {
   const original = readFileSync(path, 'utf8');
-  const updated = original.replace(asset, (_, quote, url) => quote + url + '?v=' + version + quote);
+  let updated = original.replace(asset, (_, quote, url) => quote + url + '?v=' + version + quote);
+  if(path==='index.html')updated=updated.replace(/(Buzun Simulator — v|SIMULATOR \/ )\d+\.\d+\.\d+/g,(_,prefix)=>prefix+version);
   if (original === updated) continue;
   if (check) {
     console.error('Versão de asset desatualizada:', path);

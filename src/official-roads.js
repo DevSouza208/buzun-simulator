@@ -1,11 +1,11 @@
 // Metric road network digitized from the original hand-drawn zoning map.
 // Independent of WebGL. The index contains only vector geometry, never
 // millions of world cells; fine triangulation is generated per active chunk.
-import { ROAD_SOURCE_SIZE, ROAD_NODES, ROAD_EDGES } from './official-road-data.js?v=0.0.23';
-import { CHUNK_SIZE, chunkAt,chunkKey } from './chunks.js?v=0.0.23';
-import { MAP_SIZE, HALF_MAP, SEA_LEVEL, OFFICIAL_SPAWNS, officialElevation, officialTerrainHeight, isOfficialLand, canDriveOfficial, stopAtOfficialBoundary } from './official-map.js?v=0.0.23';
-import { urbanBaseElevation,officialDistrictAt } from './official-urban.js?v=0.0.23';
-import { ribbonPolygons,pointInConvex,indexFootprints,surfaceTiles,meshFromTiles } from './road-surface.js?v=0.0.23';
+import { ROAD_SOURCE_SIZE, ROAD_NODES, ROAD_EDGES } from './official-road-data.js?v=0.0.24';
+import { CHUNK_SIZE, chunkAt,chunkKey } from './chunks.js?v=0.0.24';
+import { MAP_SIZE, HALF_MAP, SEA_LEVEL, OFFICIAL_SPAWNS, officialElevation, officialTerrainHeight, constrainCoast, coastDistance, isOfficialLand, canDriveOfficial, stopAtOfficialBoundary } from './official-map.js?v=0.0.24';
+import { urbanBaseElevation,officialDistrictAt } from './official-urban.js?v=0.0.24';
+import { ribbonPolygons,pointInConvex,indexFootprints,surfaceTiles,meshFromTiles } from './road-surface.js?v=0.0.24';
 
 export const ROAD_TYPES=Object.freeze({
   avenue:{width:20.4,lanes:3,sidewalk:2.5},
@@ -116,27 +116,39 @@ function groupApproaches(approaches){
 // every branch meet at the same altitude. Two shortest-path envelopes bound
 // each sample from above/below; their midpoint retains the terrain shape
 // without reproducing abrupt raster-height jumps.
+const QUAY_ROADS=new Set([26,35,66,72,93,106,147,212,234,42,64,81,97,116,135,149,188,202,213,215,243].map(i=>'road-'+i));
+const BEACH_ROADS=new Set([230,248,258,259,261,262,263].map(i=>'road-'+i));
+function gradeCap(roads){
+  let cap=Infinity;
+  // Waterfront decks stay close to water level. Limit the whole reach,
+  // including its shared intersection nodes, before grade envelopes.
+  if(roads.some(r=>QUAY_ROADS.has(r.id)))cap=4.2;
+  if(roads.some(r=>BEACH_ROADS.has(r.id)))cap=Math.min(cap,5.2);
+  return cap;
+}
+function gradeTarget(p,roads){return Math.max(BRIDGE_LEVEL,Math.min(officialElevation(p.x,p.z),gradeCap(roads)));
+}
 function gradeProfiles(roads,nodes){
-  const vertices=nodes.map(n=>({y:Math.max(BRIDGE_LEVEL,officialElevation(n.x,n.z)),links:[]}));
+  const vertices=nodes.map(n=>({y:gradeTarget(n,n.roads),cap:gradeCap(n.roads),links:[]}));
   for(const r of roads){
     let prev=r.a;
     r.samples.forEach((p,i)=>{
-      const id=i===0?r.a:i===r.samples.length-1?r.b:vertices.push({y:Math.max(BRIDGE_LEVEL,officialElevation(p.x,p.z)),links:[]})-1;
+      const id=i===0?r.a:i===r.samples.length-1?r.b:vertices.push({y:gradeTarget(p,[r]),cap:gradeCap([r]),links:[]})-1;
       p.profileId=id;
       if(i){const cost=(p.s-r.samples[i-1].s)*(r.kind==='avenue'?.10:.13);vertices[prev].links.push([id,cost]);vertices[id].links.push([prev,cost]);}
       prev=id;
     });
   }
-  function envelope(sign){
-    const values=vertices.map(v=>v.y*sign),heap=[];
+  function envelope(sign,hardCaps=false){
+    const values=vertices.map(v=>hardCaps?v.cap:v.y*sign),heap=[];
     function push(id,value){let i=heap.length;heap.push([id,value]);while(i>0){const p=(i-1)>>1;if(heap[p][1]<=value)break;heap[i]=heap[p];i=p;heap[i]=[id,value];}}
     function pop(){const first=heap[0],last=heap.pop();if(heap.length){let i=0;while(i*2+1<heap.length){let c=i*2+1;if(c+1<heap.length&&heap[c+1][1]<heap[c][1])c++;if(heap[c][1]>=last[1])break;heap[i]=heap[c];i=c;}heap[i]=last;}return first;}
-    values.forEach((v,i)=>push(i,v));
+    values.forEach((v,i)=>{if(Number.isFinite(v))push(i,v);});
     while(heap.length){const [id,value]=pop();if(value!==values[id])continue;for(const [other,cost] of vertices[id].links){const next=value+cost;if(next<values[other]){values[other]=next;push(other,next);}}}
     return values;
   }
-  const lower=envelope(1),upper=envelope(-1);
-  for(const r of roads)for(const p of r.samples)p.y=(lower[p.profileId]-upper[p.profileId])/2;
+  const lower=envelope(1),upper=envelope(-1),waterfrontCeiling=envelope(1,true);
+  for(const r of roads)for(const p of r.samples)p.y=Math.min((lower[p.profileId]-upper[p.profileId])/2,waterfrontCeiling[p.profileId]);
 }
 const PROFILE_STEP=4,PROFILE_CACHE_LIMIT=40000;
 function profileGrid(network,x,z){
@@ -200,7 +212,11 @@ export function officialRoadBase(x,z,network=getOfficialNetwork()){
 export function roadTerrainElevation(x,z,network=getOfficialNetwork()){
   // Between roads, use the continuous urban control surface.
   if(!entriesAt(network.profileIndex,x,z).length)return urbanBaseElevation(x,z);
-  return profileVertex(network,x,z,'terrain');
+  const d=coastDistance(x,z);
+  // Wet bridge spans remain open beneath the deck. Dry waterfront
+  // sidewalks have solid ground beneath them, not floating slabs.
+  if(d>0&&d<31&&covered(network.sidewalk,x,z))return profileVertex(network,x,z,'deck');
+  return constrainCoast(x,z,profileVertex(network,x,z,'terrain'));
 }
 export function roadTerrainHeight(x,z,network=getOfficialNetwork()){
   return triangleHeight(x,z,(a,b)=>roadTerrainElevation(a,b,network));

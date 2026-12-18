@@ -12,7 +12,7 @@ import {chunkAt} from '../src/chunks.js';
 const n=getOfficialNetwork(),lots=decodeOfficialLots(LOT_PARTS.join(''),n),index=createOfficialCityIndex(lots,n);
 
 test('official lots are zoned, dry, non-overlapping and clear of pavement',()=>{
-  assert.ok(lots.length>10000);
+  assert.ok(lots.length>7800);
   const categories=new Set();
   for(const l of lots){
     categories.add(l.model.category);
@@ -45,7 +45,7 @@ test('building pads agree with terrain mesh and front access geometry is generat
   }
 });
 test('humps are spaced on residential local roads and geometry follows the physical surface',()=>{
-  const last=new Map();assert.ok(n.humps.length>350);
+  const last=new Map();assert.ok(n.humps.length>220);
   for(const h of n.humps){
     const r=n.roads.find(r=>r.id===h.roadId);
     assert.equal(r.kind,'local');assert.ok(h.s-(last.get(r.id)??-Infinity)>=HUMP_SPACING);last.set(r.id,h.s);

@@ -1,4 +1,4 @@
-# Buzun Simulator — 0.0.23
+# Buzun Simulator — 0.0.24
 
 Reinício do projeto. A versão anterior está preservada na branch `legacy`.
 
@@ -6,18 +6,25 @@ Reinício do projeto. A versão anterior está preservada na branch `legacy`.
 
 Use **Mapas** no HUD para selecionar:
 - **Zona de teste** (padrão): circuito, 75 imóveis, 140 acessos, calçadas, faixas, 13 aproximações com postes/semáforos e toda a física da v0.0.19, sem mudança nos sistemas de direção.
-- **Mapa oficial**: terreno de 8.000 × 8.000 m (64 km²) com **malha viária inicial navegável** extraída do desenho de zoneamento: aproximadamente 114,5 km, 265 trechos, 172 nós ligados, travessias, semáforos, postes, calçadas e pontes. Seis entradas na faixa de rodagem (orla, centro, oeste, norte, nordeste e ilha); a ilha também é conectada por estrada. 12.077 construções distribuídas pelo zoneamento e 437 lombadas residenciais.
+- **Mapa oficial**: terreno de 6.000 × 6.000 m (36 km²) com **malha viária inicial navegável** extraída do desenho de zoneamento: aproximadamente 85,9 km, 265 trechos, 172 nós ligados, travessias, semáforos, postes, calçadas e pontes. Sete entradas na faixa de rodagem (orla, margem do canal, centro, oeste, norte, nordeste e ilha); a ilha também é conectada por estrada. 8.731 construções distribuídas pelo zoneamento e 313 lombadas residenciais.
 
-O mapa oficial preserva as proporções do desenho retangular dentro do mundo quadrado, com margens externas; utiliza uma grade de controle 257 × 257 (31,25 m entre amostras), interpolada continuamente nos vértices de 1 m dos chunks de 32 m. Altitudes iniciais aproximadas de -18 a 225 m; são parâmetros provisórios, não alturas aprovadas. A água é uma única malha no nível 0 e chunks totalmente submersos não geram malha. Não é necessário manter 62.500 chunks em memória. Há bloqueio da água, do limite de mapa e da área montanhosa externa, exceto nas vias que os atravessam dentro do mapa. A física e as preferências são compartilhadas; a seleção de mapa/locais é feita via URL e recarrega a cena, evitando misturar objetos dos dois cenários.
+O mapa oficial preserva as proporções do desenho retangular dentro do mundo quadrado, com margens externas; utiliza uma grade de controle 257 × 257 (23,4375 m entre amostras), interpolada continuamente nos vértices de 1 m dos chunks de 32 m. Altitudes iniciais aproximadas de -18 a 225 m; são parâmetros provisórios, não alturas aprovadas. A água é uma única malha no nível 0 e chunks totalmente submersos não geram malha. Não é necessário manter todos os chunks em memória. Há bloqueio da água, do limite de mapa e da área montanhosa externa, exceto nas vias que os atravessam dentro do mapa. A física e as preferências são compartilhadas; a seleção de mapa/locais é feita via URL e recarrega a cena, evitando misturar objetos dos dois cenários.
 
 A documentação do desenho original está em [MAPA_OFICIAL.md](MAPA_OFICIAL.md). O script offline `scripts/generate-official-terrain.py` recebe as imagens originais de zoneamento e relevo (Pillow, NumPy e SciPy apenas para geração dos dados). O jogo usa os dados numéricos pré-gerados em `src/official-terrain-data.js`, sem Python ou dependências adicionais no navegador. A malha atual é uma primeira aproximação do território, sujeita a ajuste visual e de altitude.
 
-## Urbanização do mapa oficial (v0.0.23)
+## Escala e litoral (v0.0.24)
 
-- A superfície entre as ruas é agora calculada a partir dos perfis de altura das vias, com transição suave pelas quadras. As variações naturais residuais foram amortecidas em 30%; o asfalto e as calçadas mantêm os perfis da v0.0.22, exceto pelas novas lombadas. Água, montanhas externas e limites são preservados.
-- O zoneamento original determina lotes: 10.535 residenciais, 1.402 comerciais e 140 industriais. Os modelos existentes da Kenney são instanciados apenas nas chunks ativas. Lotes têm bases niveladas, margens interpoladas, fachadas voltadas para as vias, acessos de porta calculados quando há espaço/nível e colisão física.
+- Área total de 36 km², com escala horizontal de 75% da versão anterior. A geometria viária mantém 265 trechos e 172 nós e as larguras, comprimento dos veículos, células de 1 m e chunks de 32 m não mudam.
+- Canal, litoral e orla seguem o desenho original com uma grade costeira de 2,93 m, independente da grade de relevo de 23,4375 m. Nas margens longitudinais do canal a água começa aproximadamente 5–10 m após as calçadas; na orla sul a areia começa junto à calçada e se estende cerca de 30 m até o mar. Os atravessamentos do canal continuam sendo pontes.
+- Os perfis longitudinais das marginais e da orla são calibrados junto ao nível do mar, com limites de inclinação e junções compartilhadas. As áreas molhadas não são elevadas pelo nivelamento urbano. Lotes e lombadas foram recalculados em metros reais; zonas especiais continuam reservadas.
+- O mapa 2D usa a nova costa; há um local de exploração específico na margem do canal e a opção Orla sul passa a nascer na avenida costeira.
+
+## Urbanização do mapa oficial (v0.0.23–0.0.24)
+
+- A superfície entre as ruas é agora calculada a partir dos perfis de altura das vias, com transição suave pelas quadras. As variações naturais residuais foram amortecidas em 30%; o asfalto e as calçadas mantêm a coerência dos perfis, recalculados para 6 km na v0.0.24. A água e seus limites são definidos pela malha costeira fina.
+- O zoneamento original determina lotes: 7.617 residenciais, 1.009 comerciais e 105 industriais. Os modelos existentes da Kenney são instanciados apenas nas chunks ativas. Lotes têm bases niveladas, margens interpoladas, fachadas voltadas para as vias, acessos de porta calculados quando há espaço/nível e colisão física.
 - Parques, pista de skate, cemitério, parque de diversões, praia, campos e setores especiais permanecem livres de edificações genéricas para futura instalação de assets específicos. Trata-se de uma distribuição inicial nas vias existentes, não uma malha de bairros completa.
-- 437 lombadas físicas de 4 m de comprimento e 9 cm de altura máxima, com pintura amarela, espaçadas pelo menos 110 m no mesmo trecho local residencial. Evitam pontes, cruzamentos, curvas fortes e rampas com inclinação superior a 8%. A física lê os mesmos triângulos da superfície renderizada.
+- 313 lombadas físicas de 4 m de comprimento e 9 cm de altura máxima, com pintura amarela, espaçadas pelo menos 110 m no mesmo trecho local residencial. Evitam pontes, cruzamentos, curvas fortes e rampas com inclinação superior a 8%. A física lê os mesmos triângulos da superfície renderizada.
 - Os dados de urbanização e lotes são gerados offline por `scripts/generate-official-urban.py` e `scripts/generate-official-lots.js`; o navegador usa tabelas compactas e índices espaciais, com descarte de instâncias distantes.
 
 ## Streaming e navegação (v0.0.22)
@@ -30,7 +37,7 @@ A documentação do desenho original está em [MAPA_OFICIAL.md](MAPA_OFICIAL.md)
 ## Rede viária oficial (v0.0.21)
 
 - 66 trechos de avenidas de 20,4 m (3 faixas por sentido) e 199 de ruas locais de 7,2 m (1 faixa por sentido); calçadas de 2,5 m e 2 m, respectivamente. Larguras provisórias, independentes da espessura gráfica dos traços. As curvas são arredondadas, as interseções têm união das superfícies e as pinturas convencionais são interrompidas antes das travessias.
-- 520 aproximações com faixas de pedestres, linhas de retenção e semáforos sincronizados por junção; 2.731 postes de iluminação (ainda decorativos, sem sistema noturno). As fases reaproveitam o sistema da zona de teste. Não há IA de trânsito, pedestres, fiscalização ou regras de conversão ainda.
+- 519 aproximações com faixas de pedestres, linhas de retenção e semáforos sincronizados por junção; 2.036 postes de iluminação (ainda decorativos, sem sistema noturno). As fases reaproveitam o sistema da zona de teste. Não há IA de trânsito, pedestres, fiscalização ou regras de conversão ainda.
 - Pontes preliminares nos trechos sobre água, com deck acima do nível 3,4 m, guardas e pilares. Altura de direção calculada sobre os mesmos triângulos do asfalto. Perfis longitudinais dos eixos com limite de 10% nas avenidas e 13% nas ruas, compartilhando alturas em cada cruzamento; a interpolação lateral e nas junções pode ter inclinações locais maiores. O terreno próximo às vias se ajusta aos perfis.
 - A malha vetorial em `src/official-road-data.js` é gerada offline por `scripts/generate-official-roads.py` a partir do mapa de zoneamento original (Pillow, NumPy, SciPy). `src/official-roads.js` contém índice espacial, geometria de asfalto, calçada, pintura, passabilidade e alturas. `src/official-road-render.js` gera e descarta os objetos dos chunks visíveis, com materiais compartilhados e postes/guardas instanciados.
 - Ainda são necessários refinamentos manuais de relevos, largura e raio de curva de cada via, entradas da rodovia, desníveis de viadutos/túneis e detalhamento de bairros. As pontes e cruzamentos estão na fase de infraestrutura, sem geometria arquitetônica definitiva.

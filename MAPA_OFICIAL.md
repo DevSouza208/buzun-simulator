@@ -1,12 +1,12 @@
 # Mapa oficial — especificação de referência
 
-Descrição e legendas fornecidas pelo idealizador em 18/12/2026. A v0.0.20 implementou a geografia inicial; a v0.0.21 adiciona a **rede viária inicial**, com 265 trechos conectados, avenidas, ruas locais, calçadas, travessias, semáforos, postes e pontes provisórias. A v0.0.23 introduz a urbanização inicial orientada pelas ruas, com 12.077 lotes por zoneamento, terreno suavizado, rampas e 437 lombadas residenciais. Túneis, equipamentos especiais e refinamento da densidade interna das quadras permanecem planejamento. A zona de teste da v0.0.19 permanece íntegra. As altitudes absolutas ainda serão ajustadas. As imagens de referência são os três arquivos WebP entregues pelo idealizador: zoneamento, plano e relevo. A zona de teste continua sendo a referência de escala e dos sistemas de ruas, semáforos, faixas, postes de semáforo e calçadas.
+Descrição e legendas fornecidas pelo idealizador em 18/12/2026. A v0.0.20 implementou a geografia inicial; a v0.0.21 adiciona a **rede viária inicial**, com 265 trechos conectados, avenidas, ruas locais, calçadas, travessias, semáforos, postes e pontes provisórias. A v0.0.23 introduz a urbanização inicial orientada pelas ruas, com 12.077 lotes por zoneamento, terreno suavizado, rampas e 437 lombadas residenciais. A v0.0.24 adapta o mapa para 6 × 6 km, aproxima a água e a areia das vias e recalcula os lotes, lombadas e perfis. Túneis, equipamentos especiais e refinamento da densidade interna das quadras permanecem planejamento. A zona de teste da v0.0.19 permanece íntegra. As altitudes absolutas ainda serão ajustadas. As imagens de referência são os três arquivos WebP entregues pelo idealizador: zoneamento, plano e relevo. A zona de teste continua sendo a referência de escala e dos sistemas de ruas, semáforos, faixas, postes de semáforo e calçadas.
 
 ---
 
 Agora sim, kkkkkkk. Temos três mapas complementares da mesma cidade, cada um responsável por representar uma informação diferente. O primeiro determina a ocupação do território, o segundo determina a geografia e as elevações, e o terceiro estabelece o desenho geral da cidade e de sua malha viária.
 
-Os três deverão ser utilizados em conjunto durante a construção do novo mapa do Buzun Simulator, que terá 8 × 8 km, totalizando 64 km².
+Os três deverão ser utilizados em conjunto durante a construção do novo mapa do Buzun Simulator, que terá 6 × 6 km, totalizando 36 km².
 
 # **1. Mapa de zoneamento**
 
@@ -354,14 +354,14 @@ Em caso de divergência entre as versões, o desenho original de zoneamento deve
 
 Existem pequenas diferenças introduzidas durante a transformação do desenho original, especialmente no contorno da ilha, nas montanhas e nas tonalidades das zonas. Elas não deverão ser interpretadas automaticamente como alterações no projeto.
 
-Também é importante considerar que as imagens possuem proporções retangulares, enquanto o terreno definitivo terá dimensões quadradas de 8 × 8 km. O desenho deverá ser adaptado preservando suas proporções naturais, sem simplesmente deformar toda a cidade para preencher o terreno.
+Também é importante considerar que as imagens possuem proporções retangulares, enquanto o terreno definitivo terá dimensões quadradas de 6 × 6 km. O desenho deverá ser adaptado preservando suas proporções naturais, sem simplesmente deformar toda a cidade para preencher o terreno.
 
 # **5. Definições gerais do mapa**
 
 | Parâmetro                       | Definição                           |
 | ------------------------------- | ----------------------------------- |
-| Dimensão do terreno             | 8.000 × 8.000 m                     |
-| Área total                      | 64 km²                              |
+| Dimensão do terreno             | 6.000 × 6.000 m                     |
+| Área total                      | 36 km²                              |
 | Densidade urbana                | Alta                                |
 | Estilo                          | Low poly                            |
 | Relevo                          | Contínuo e variado                  |

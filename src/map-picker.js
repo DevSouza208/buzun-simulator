@@ -1,7 +1,7 @@
-import { MAP_SIZE, HALF_MAP, OFFICIAL_SPAWNS, officialElevation, officialColorAt, readMapSelection } from './official-map.js?v=0.0.23';
+import { MAP_SIZE, HALF_MAP, OFFICIAL_SPAWNS, officialElevation, officialColorAt, readMapSelection } from './official-map.js?v=0.0.24';
 
-import {ROAD_SOURCE_SIZE,ROAD_EDGES} from './official-road-data.js?v=0.0.23';
-import {getRoadMapSpawn,getOfficialNetwork} from './official-roads.js?v=0.0.23';
+import {ROAD_SOURCE_SIZE,ROAD_EDGES} from './official-road-data.js?v=0.0.24';
+import {getRoadMapSpawn,getOfficialNetwork} from './official-roads.js?v=0.0.24';
 
 function drawOverview(canvas,spawnId) {
   const ctx=canvas.getContext('2d'),size=canvas.width;

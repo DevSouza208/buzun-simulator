@@ -1,7 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import {getOfficialNetwork,ROAD_TYPES,BRIDGE_LEVEL,pointAtRoad,isOfficialPaved,isRoadMapPassable,officialRoadBase,officialRoadSurfaceHeight,officialDrivingHeight,roadTerrainHeight,officialRoadChunk,getRoadMapSpawn,canDriveRoadMap,stopAtRoadMapBoundary} from '../src/official-roads.js';
-import {OFFICIAL_SPAWNS,officialTerrainHeight} from '../src/official-map.js';
+import {OFFICIAL_SPAWNS,officialTerrainHeight,coastDistance,isOfficialSand} from '../src/official-map.js';
 import {VEHICLE_CATALOG} from '../src/vehicle-catalog.js';
 import {CHUNK_SIZE,chunkAt} from '../src/chunks.js';
 
@@ -12,7 +12,7 @@ test('digitized official network is connected, metric, with correctly joined cen
   while(pending.length){const id=pending.pop();if(seen.has(id))continue;seen.add(id);for(const r of n.nodes[id].roads)pending.push(r.a===id?r.b:r.a);}
   assert.equal(seen.size,n.nodes.length);
   const length=n.roads.reduce((total,r)=>total+r.length,0);
-  assert.ok(length>110000&&length<120000);
+  assert.ok(length>82000&&length<90000);
   assert.equal(ROAD_TYPES.avenue.width,20.4);assert.equal(ROAD_TYPES.local.width,7.2);
   for(const r of n.roads){assert.equal(r.width,ROAD_TYPES[r.kind].width);for(const [node,p] of [[n.nodes[r.a],pointAtRoad(r,0)],[n.nodes[r.b],pointAtRoad(r,r.length)]]){assert.ok(Math.hypot(node.x-p.x,node.z-p.z)<1e-8);}}
 });
@@ -22,7 +22,7 @@ test('all centerline samples have pavement and bridge corridors stay dry above w
     assert.ok(isOfficialPaved(p.x,p.z,n),r.id);
     if(officialTerrainHeight(p.x,p.z)<0){wet++;assert.ok(isRoadMapPassable(p.x,p.z,n));assert.ok(officialDrivingHeight(p.x,p.z,n)>=BRIDGE_LEVEL);}
   }
-  assert.ok(wet>200);assert.ok(n.bridgeIndex.size>0);
+  assert.ok(wet>120);assert.ok(n.bridgeIndex.size>0);
   assert.equal(isRoadMapPassable(-3900,0,n),false);
   const prev={x:300,z:1820,yaw:0,distance:10};
   const state={x:-3900,z:0,yaw:0,distance:12,speed:4};
@@ -36,7 +36,7 @@ test('road profiles share elevations at junctions and restrain steep raster heig
     assert.ok(Math.abs(officialRoadBase(b.x,b.z,n)-officialRoadBase(a.x,a.z,n))/(b.s-a.s)<=.21);
   }
 });
-test('all 150 vehicle/spawn combinations fit and remain on land or road',()=>{
+test('all vehicle/spawn combinations fit and remain on land or road',()=>{
   for(const s of OFFICIAL_SPAWNS){const p=getRoadMapSpawn(s.id,n);assert.ok(isOfficialPaved(p.x,p.z,n),s.id);for(const v of VEHICLE_CATALOG)assert.ok(canDriveRoadMap(p,v,n),s.id+':'+v.id);}
 });
 test('visible road meshes are bounded to their chunk and preserve surface elevations',()=>{
@@ -55,9 +55,37 @@ test('visible road meshes are bounded to their chunk and preserve surface elevat
 });
 test('junction signal groups and lamp placement are indexed only once',()=>{
   const signals=[...n.signalIndex.values()].flat(),lamps=[...n.lampIndex.values()].flat();
-  assert.equal(signals.length,520);assert.ok(lamps.length>2500);
+  assert.ok(signals.length>390);assert.ok(lamps.length>1600);
   const plans=new Map(n.plans.map(p=>[p.id,p]));
   for(const s of signals)assert.ok(plans.get(s.nodeId).groups.includes(s.groupId));
   assert.equal(new Set(signals.map(s=>s.x+':'+s.z)).size,signals.length);
   assert.equal(new Set(lamps.map(s=>s.x+':'+s.z)).size,lamps.length);
+});
+
+test('canal banks and south beach are physically adjacent to sidewalks',()=>{
+  const groups=[{ids:[35,72,93,106,147,212],direction:[1,0],max:12},
+    {ids:[42,97,116,135,149,188,215],direction:[-1,0],max:14},
+    {ids:[230,248,258,259,261,262,263],direction:[0,1],max:38,beach:true}];
+  for(const {ids,direction,max,beach} of groups){
+    const gaps=[];let sand=0,total=0;
+    for(const id of ids){
+      const r=n.roads[id];
+      assert.ok(r.samples.every(p=>p.y<=(beach?5.2:4.2)+1e-8),'waterfront grade '+id);
+      for(let s=25;s<r.length-25;s+=25){
+        const p=pointAtRoad(r,s),side=Math.sign(-p.tz*direction[0]+p.tx*direction[1]);if(!side)continue;
+        const outer=r.width/2+r.sidewalk;
+        const pos=d=>({x:p.x-p.tz*side*d,z:p.z+p.tx*side*d});
+        let d;for(d=outer;d<outer+120;d++){const q=pos(d);if(roadTerrainHeight(q.x,q.z,n)<0)break;}
+        gaps.push(d-outer);
+        const q=pos(outer+6);if(beach&&isOfficialSand(q.x,q.z))sand++;total++;
+        const curb=pos(outer-1);
+        assert.ok(officialRoadBase(curb.x,curb.z,n)-roadTerrainHeight(curb.x,curb.z,n)<.8,'floating sidewalk '+id);
+      }
+    }
+    gaps.sort((a,b)=>a-b);
+    assert.ok(gaps[Math.floor(gaps.length*.9)]<=max,JSON.stringify(gaps));
+    if(beach){assert.ok(sand/total>.85);assert.ok(gaps[Math.floor(gaps.length*.5)]>=25);}
+  }
+  // Canal still has a continuous wet midline even below each crossing.
+  for(let z=-650;z<1300;z+=25)assert.ok(coastDistance(-1240,z)<0,'canal continuity '+z);
 });

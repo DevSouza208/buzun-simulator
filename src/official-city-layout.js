@@ -1,11 +1,12 @@
+import {coastDistance,constrainCoast} from './official-map.js?v=0.0.24';
 // Fixed metric lots for the authored road network. Low-cost CPU descriptors;
 // buildings, pads and entrances are rendered only in the active chunks.
-import {CITY_MODELS} from './city-models.js?v=0.0.23';
-import {rectangle,indexCity} from './city-layout.js?v=0.0.23';
-import {facadeSize,buildAccesses} from './city-access.js?v=0.0.23';
-import {pointAtRoad,roadTerrainElevation,roadTerrainHeight,isOfficialPaved,officialDrivingHeight} from './official-roads.js?v=0.0.23';
-import {chunkAt,chunkKey,CHUNK_SIZE} from './chunks.js?v=0.0.23';
-import {intersectConvex} from './road-surface.js?v=0.0.23';
+import {CITY_MODELS} from './city-models.js?v=0.0.24';
+import {rectangle,indexCity} from './city-layout.js?v=0.0.24';
+import {facadeSize,buildAccesses} from './city-access.js?v=0.0.24';
+import {pointAtRoad,roadTerrainElevation,roadTerrainHeight,isOfficialPaved,officialDrivingHeight} from './official-roads.js?v=0.0.24';
+import {chunkAt,chunkKey,CHUNK_SIZE} from './chunks.js?v=0.0.24';
+import {intersectConvex} from './road-surface.js?v=0.0.24';
 
 export const LOT_RECORD_BYTES=9;
 const PAD_MARGIN=.75,PAD_BLEND=4.5;
@@ -55,7 +56,7 @@ export function decodeOfficialLots(encoded,network){
 function insideBounds(p,b){return p.x>=b.minX&&p.x<=b.maxX&&p.z>=b.minZ&&p.z<=b.maxZ;}
 export function officialCityElevation(x,z,index,network){
   const base=roadTerrainElevation(x,z,network),c=chunkAt(x,z),lots=index.padChunks.get(chunkKey(c.x,c.z));
-  if(!lots?.length)return base;
+  if(!lots?.length||coastDistance(x,z)<=0)return base;
   let best=0,target=base;
   for(const l of lots){
     const dx=x-l.x,dz=z-l.z,a=Math.cos(l.yaw),b=Math.sin(l.yaw);
@@ -65,7 +66,7 @@ export function officialCityElevation(x,z,index,network){
     if(w>best){best=w;target=l.pad;if(best===1)break;}
   }
   if(!best||isOfficialPaved(x,z,network))return base;
-  return base+(target-base)*best;
+  return constrainCoast(x,z,base+(target-base)*best);
 }
 export function officialCityTerrainHeight(x,z,index,network){
   const ix=Math.floor(x),iz=Math.floor(z),u=x-ix,v=z-iz;

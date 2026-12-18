@@ -1,8 +1,8 @@
-import {mapView,zoomMap,chooseTeleport} from './map-navigation.js?v=0.0.23';
-import {MAP_SIZE,HALF_MAP,officialColorAt} from './official-map.js?v=0.0.23';
-import {urbanBaseElevation,urbanZoneAt,ZONES} from './official-urban.js?v=0.0.23';
-import {CHUNK_SIZE,chunkAt,chunkKey} from './chunks.js?v=0.0.23';
-import {ROADS,roadLength,sampleRoadRange} from './world.js?v=0.0.23';
+import {mapView,zoomMap,chooseTeleport} from './map-navigation.js?v=0.0.24';
+import {MAP_SIZE,HALF_MAP,officialColorAt} from './official-map.js?v=0.0.24';
+import {urbanBaseElevation,urbanZoneAt,ZONES} from './official-urban.js?v=0.0.24';
+import {CHUNK_SIZE,chunkAt,chunkKey} from './chunks.js?v=0.0.24';
+import {ROADS,roadLength,sampleRoadRange} from './world.js?v=0.0.24';
 
 const clamp=(v,a,b)=>Math.max(a,Math.min(b,v));
 const cssSize=canvas=>{
@@ -14,15 +14,15 @@ const cssSize=canvas=>{
   return {width,height,dpr};
 };
 function renderTerrain(){
-  const c=document.createElement('canvas');c.width=c.height=257;
-  const ctx=c.getContext('2d'),image=ctx.createImageData(257,257);
+  const c=document.createElement('canvas');c.width=c.height=769;
+  const ctx=c.getContext('2d'),image=ctx.createImageData(769,769);
   const reserved={[ZONES.skate]:[.43,.68,.43],[ZONES.amusement]:[.64,.46,.58],[ZONES.cemetery]:[.49,.57,.62],[ZONES.special]:[.48,.49,.60],[ZONES.industrial]:[.56,.55,.53]};
-  for(let row=0;row<257;row++)for(let col=0;col<257;col++){
-    const x=col/256*MAP_SIZE-HALF_MAP,z=row/256*MAP_SIZE-HALF_MAP,y=urbanBaseElevation(x,z);
+  for(let row=0;row<769;row++)for(let col=0;col<769;col++){
+    const x=col/768*MAP_SIZE-HALF_MAP,z=row/768*MAP_SIZE-HALF_MAP,y=urbanBaseElevation(x,z);
     const zone=urbanZoneAt(x,z);
     const rgb=y<=0?[.25,.46,.57]:reserved[zone]??officialColorAt(x,z,y);
     const shade=y<=0?1:clamp(.88+(urbanBaseElevation(x-32,z-32)-y)*.008,.68,1.1);
-    const i=(row*257+col)*4;
+    const i=(row*769+col)*4;
     for(let k=0;k<3;k++)image.data[i+k]=Math.round(clamp(rgb[k]*shade*255,0,255));
     image.data[i+3]=255;
   }
