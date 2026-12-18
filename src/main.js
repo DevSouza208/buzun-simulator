@@ -1,14 +1,14 @@
 import * as THREE from 'https://cdn.jsdelivr.net/npm/three@0.180.0/build/three.module.js';
-import { createCar } from './car.js?v=0.0.9';
-import { createInput } from './input.js?v=0.0.9';
-import { createTerrain } from './terrain.js?v=0.0.9';
-import { createRoads } from './roads.js?v=0.0.9';
-import { SPAWN, elevation, terrainHeight, drivingHeight } from './world.js?v=0.0.9';
-import { sampleVehicleGround } from './vehicle-ground.js?v=0.0.9';
-import { CHUNK_SIZE } from './chunks.js?v=0.0.9';
-import { bindSettings, getRenderDistance, getControls } from './settings.js?v=0.0.9';
-import { createVehicleState, stepVehicle, MAX_FORWARD_SPEED, FIXED_STEP, worldKphToGameKph } from './driving.js?v=0.0.9';
-import { createFixedClock, createFrameMeter, chaseFraming, createTravelMeter } from './frame-timing.js?v=0.0.9';
+import { createCar } from './car.js?v=0.0.10';
+import { createInput } from './input.js?v=0.0.10';
+import { createTerrain } from './terrain.js?v=0.0.10';
+import { createRoads } from './roads.js?v=0.0.10';
+import { SPAWN, elevation, terrainHeight, drivingHeight } from './world.js?v=0.0.10';
+import { sampleVehicleGround } from './vehicle-ground.js?v=0.0.10';
+import { CHUNK_SIZE } from './chunks.js?v=0.0.10';
+import { bindSettings, getRenderDistance, getControls } from './settings.js?v=0.0.10';
+import { createVehicleState, stepVehicle, MAX_FORWARD_SPEED, FIXED_STEP, worldKphToGameKph } from './driving.js?v=0.0.10';
+import { createFixedClock, createFrameMeter, chaseFraming, createTravelMeter } from './frame-timing.js?v=0.0.10';
 
 const $ = id => document.getElementById(id);
 const canvas = $('game');

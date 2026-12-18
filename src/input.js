@@ -1,4 +1,4 @@
-import { createWheelState, normalizeControls, pointerAngle } from './wheel.js?v=0.0.9';
+import { createWheelState, normalizeControls, pointerAngle } from './wheel.js?v=0.0.10';
 const clamp = value => Math.max(-1, Math.min(1, value));
 
 export function createInput(root, canDrive = () => true, initialControls) {
