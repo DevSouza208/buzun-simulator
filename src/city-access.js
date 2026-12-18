@@ -1,7 +1,7 @@
 // A entrada está em coordenadas métricas já corrigidas para a fachada +Z.
 // Caminho: soleira -> patamar (fora dos beirais) -> rampa -> calçada.
-import { ROAD_LIFT, pointOnRoad, terrainHeight } from './world.js?v=0.0.24';
-import { polygonArea, pointInConvex } from './road-surface.js?v=0.0.24';
+import { ROAD_LIFT, pointOnRoad, terrainHeight } from './world.js?v=0.0.25';
+import { polygonArea, pointInConvex } from './road-surface.js?v=0.0.25';
 
 export function facadeSize(model){
   return Math.abs(Math.sin(model.frontYaw))>.5

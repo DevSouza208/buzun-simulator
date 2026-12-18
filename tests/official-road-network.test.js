@@ -1,18 +1,20 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import {getOfficialNetwork,ROAD_TYPES,BRIDGE_LEVEL,pointAtRoad,isOfficialPaved,isRoadMapPassable,officialRoadBase,officialRoadSurfaceHeight,officialDrivingHeight,roadTerrainHeight,officialRoadChunk,getRoadMapSpawn,canDriveRoadMap,stopAtRoadMapBoundary} from '../src/official-roads.js';
+import {getOfficialNetwork,createOfficialBasePaths,ROAD_TYPES,BRIDGE_LEVEL,pointAtRoad,isOfficialPaved,isRoadMapPassable,officialRoadBase,officialRoadSurfaceHeight,officialDrivingHeight,roadTerrainHeight,officialRoadChunk,getRoadMapSpawn,canDriveRoadMap,stopAtRoadMapBoundary} from '../src/official-roads.js';
 import {OFFICIAL_SPAWNS,officialTerrainHeight,coastDistance,isOfficialSand} from '../src/official-map.js';
+import {urbanZoneAt,isBuildingZone} from '../src/official-urban.js';
 import {VEHICLE_CATALOG} from '../src/vehicle-catalog.js';
 import {CHUNK_SIZE,chunkAt} from '../src/chunks.js';
 
 const n=getOfficialNetwork();
 test('digitized official network is connected, metric, with correctly joined centerlines',()=>{
-  assert.equal(n.nodes.length,172);assert.equal(n.roads.length,265);
+  assert.equal(n.parents.filter(r=>!r.infill).length,265);assert.ok(n.nodes.length>1000);assert.ok(n.roads.length>2000);
   const seen=new Set(),pending=[0];
   while(pending.length){const id=pending.pop();if(seen.has(id))continue;seen.add(id);for(const r of n.nodes[id].roads)pending.push(r.a===id?r.b:r.a);}
   assert.equal(seen.size,n.nodes.length);
   const length=n.roads.reduce((total,r)=>total+r.length,0);
-  assert.ok(length>82000&&length<90000);
+  assert.ok(length>175000&&length<205000);
+  assert.equal(ROAD_TYPES.neighborhood.width,6);
   assert.equal(ROAD_TYPES.avenue.width,20.4);assert.equal(ROAD_TYPES.local.width,7.2);
   for(const r of n.roads){assert.equal(r.width,ROAD_TYPES[r.kind].width);for(const [node,p] of [[n.nodes[r.a],pointAtRoad(r,0)],[n.nodes[r.b],pointAtRoad(r,r.length)]]){assert.ok(Math.hypot(node.x-p.x,node.z-p.z)<1e-8);}}
 });
@@ -69,7 +71,7 @@ test('canal banks and south beach are physically adjacent to sidewalks',()=>{
   for(const {ids,direction,max,beach} of groups){
     const gaps=[];let sand=0,total=0;
     for(const id of ids){
-      const r=n.roads[id];
+      const r=n.parents[id];
       assert.ok(r.samples.every(p=>p.y<=(beach?5.2:4.2)+1e-8),'waterfront grade '+id);
       for(let s=25;s<r.length-25;s+=25){
         const p=pointAtRoad(r,s),side=Math.sign(-p.tz*direction[0]+p.tx*direction[1]);if(!side)continue;
@@ -88,4 +90,23 @@ test('canal banks and south beach are physically adjacent to sidewalks',()=>{
   }
   // Canal still has a continuous wet midline even below each crossing.
   for(let z=-650;z<1300;z+=25)assert.ok(coastDistance(-1240,z)<0,'canal continuity '+z);
+});
+
+test('new streets preserve the original road profiles and occupy buildable blocks',()=>{
+  const base=createOfficialBasePaths();
+  for(let i=0;i<base.roads.length;i++){
+    const old=base.roads[i],parent=n.parents[i];assert.equal(parent.length,old.length);
+    assert.deepEqual(parent.samples,old.samples);
+  }
+  const fresh=n.parents.filter(r=>r.infill);
+  assert.ok(fresh.length>=650);
+  for(const road of fresh){
+    assert.equal(road.width,6);assert.equal(road.sidewalk,1.6);
+    assert.ok(Math.abs(road.samples.at(-1).y-road.samples[0].y)/road.length<=.113);
+    for(const p of road.samples.filter(p=>p.s>15&&p.s<road.length-15)){
+      assert.ok(isBuildingZone(urbanZoneAt(p.x,p.z)),road.id);
+      assert.ok(coastDistance(p.x,p.z)>10,road.id);
+    }
+  }
+  for(const node of n.nodes.filter(n=>n.infill))assert.ok(node.roads.length>=3);
 });

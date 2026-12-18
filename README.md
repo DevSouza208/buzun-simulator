@@ -1,4 +1,4 @@
-# Buzun Simulator — 0.0.24
+# Buzun Simulator — 0.0.25
 
 Reinício do projeto. A versão anterior está preservada na branch `legacy`.
 
@@ -6,11 +6,18 @@ Reinício do projeto. A versão anterior está preservada na branch `legacy`.
 
 Use **Mapas** no HUD para selecionar:
 - **Zona de teste** (padrão): circuito, 75 imóveis, 140 acessos, calçadas, faixas, 13 aproximações com postes/semáforos e toda a física da v0.0.19, sem mudança nos sistemas de direção.
-- **Mapa oficial**: terreno de 6.000 × 6.000 m (36 km²) com **malha viária inicial navegável** extraída do desenho de zoneamento: aproximadamente 85,9 km, 265 trechos, 172 nós ligados, travessias, semáforos, postes, calçadas e pontes. Sete entradas na faixa de rodagem (orla, margem do canal, centro, oeste, norte, nordeste e ilha); a ilha também é conectada por estrada. 8.731 construções distribuídas pelo zoneamento e 313 lombadas residenciais.
+- **Mapa oficial**: terreno de 6.000 × 6.000 m (36 km²) com **malha viária navegável** baseada no desenho de zoneamento e adensada dentro das quadras: aproximadamente 192 km, 2.716 trechos entre 1.806 nós ligados, travessias, semáforos, postes, calçadas e pontes. Sete entradas na faixa de rodagem (orla, margem do canal, centro, oeste, norte, nordeste e ilha); a ilha também é conectada por estrada. 15.577 construções distribuídas pelo zoneamento e 404 lombadas residenciais.
 
 O mapa oficial preserva as proporções do desenho retangular dentro do mundo quadrado, com margens externas; utiliza uma grade de controle 257 × 257 (23,4375 m entre amostras), interpolada continuamente nos vértices de 1 m dos chunks de 32 m. Altitudes iniciais aproximadas de -18 a 225 m; são parâmetros provisórios, não alturas aprovadas. A água é uma única malha no nível 0 e chunks totalmente submersos não geram malha. Não é necessário manter todos os chunks em memória. Há bloqueio da água, do limite de mapa e da área montanhosa externa, exceto nas vias que os atravessam dentro do mapa. A física e as preferências são compartilhadas; a seleção de mapa/locais é feita via URL e recarrega a cena, evitando misturar objetos dos dois cenários.
 
 A documentação do desenho original está em [MAPA_OFICIAL.md](MAPA_OFICIAL.md). O script offline `scripts/generate-official-terrain.py` recebe as imagens originais de zoneamento e relevo (Pillow, NumPy e SciPy apenas para geração dos dados). O jogo usa os dados numéricos pré-gerados em `src/official-terrain-data.js`, sem Python ou dependências adicionais no navegador. A malha atual é uma primeira aproximação do território, sujeita a ajuste visual e de altitude.
+
+## Adensamento urbano (v0.0.25)
+
+- 817 novas ligações de bairro, somando 106,1 km de vias menores de 6 m (uma faixa por sentido), com calçadas de 1,6 m, iluminação e travessias. Interseções locais recebem retenção; encontros com avenidas conservam sinalização semafórica. Cada nova via liga dois pontos da malha, sem ruas soltas.
+- Os eixos e perfis das 265 vias originais permanecem intactos, subdivididos apenas nos novos cruzamentos. O gerador offline `scripts/generate-official-infill.js` respeita o zoneamento, inclui limites de inclinação e não cria vias nas áreas especiais reservadas.
+- A ocupação passa de 8.731 para 15.577 imóveis (+78,4%): 13.913 residenciais, 1.555 comerciais e 109 industriais. Lotes e terreno urbano foram recalculados para acompanhar as novas ruas; a orla e o canal continuam iguais.
+- O mapa completo e o minimapa exibem a rede atualizada. O raio de streaming e a zona de teste permanecem inalterados; instâncias e malhas são criadas apenas nos chunks ativos. A densidade local aumentou, portanto o custo de renderização real requer validação em dispositivos.
 
 ## Escala e litoral (v0.0.24)
 
@@ -23,7 +30,7 @@ A documentação do desenho original está em [MAPA_OFICIAL.md](MAPA_OFICIAL.md)
 
 - A superfície entre as ruas é agora calculada a partir dos perfis de altura das vias, com transição suave pelas quadras. As variações naturais residuais foram amortecidas em 30%; o asfalto e as calçadas mantêm a coerência dos perfis, recalculados para 6 km na v0.0.24. A água e seus limites são definidos pela malha costeira fina.
 - O zoneamento original determina lotes: 7.617 residenciais, 1.009 comerciais e 105 industriais. Os modelos existentes da Kenney são instanciados apenas nas chunks ativas. Lotes têm bases niveladas, margens interpoladas, fachadas voltadas para as vias, acessos de porta calculados quando há espaço/nível e colisão física.
-- Parques, pista de skate, cemitério, parque de diversões, praia, campos e setores especiais permanecem livres de edificações genéricas para futura instalação de assets específicos. Trata-se de uma distribuição inicial nas vias existentes, não uma malha de bairros completa.
+- Parques, pista de skate, cemitério, parque de diversões, praia, campos e setores especiais permanecem livres de edificações genéricas para futura instalação de assets específicos. Na v0.0.24 tratava-se de uma distribuição inicial nas vias existentes; a v0.0.25 subdivide as quadras urbanizáveis.
 - 313 lombadas físicas de 4 m de comprimento e 9 cm de altura máxima, com pintura amarela, espaçadas pelo menos 110 m no mesmo trecho local residencial. Evitam pontes, cruzamentos, curvas fortes e rampas com inclinação superior a 8%. A física lê os mesmos triângulos da superfície renderizada.
 - Os dados de urbanização e lotes são gerados offline por `scripts/generate-official-urban.py` e `scripts/generate-official-lots.js`; o navegador usa tabelas compactas e índices espaciais, com descarte de instâncias distantes.
 
@@ -111,7 +118,7 @@ Validação com `npm run verify`. Ao atualizar a versão em package.json, execut
 
 Siga reto por aproximadamente 29 m desde o spawn para o cruzamento na ladeira. Vire à direita para acessar a diagonal ascendente; cerca de 40 m depois está a bifurcação em Y. O braço superior continua subindo até a lateral leste do circuito; o inferior desce até outro encontro em T.
 
-Próxima etapa: validar os percursos do mapa oficial no PC/celular, ajustar pontes e curvas e povoar os setores com construções, sem alterar a zona de testes.
+Próxima etapa: validar os percursos do mapa oficial no PC/celular, ajustar pontes, curvas e a densidade dos novos bairros, sem alterar a zona de testes.
 
 ## Modelos da cidade
 

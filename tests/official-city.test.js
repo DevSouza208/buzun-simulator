@@ -12,7 +12,7 @@ import {chunkAt} from '../src/chunks.js';
 const n=getOfficialNetwork(),lots=decodeOfficialLots(LOT_PARTS.join(''),n),index=createOfficialCityIndex(lots,n);
 
 test('official lots are zoned, dry, non-overlapping and clear of pavement',()=>{
-  assert.ok(lots.length>7800);
+  assert.ok(lots.length>15000);
   const categories=new Set();
   for(const l of lots){
     categories.add(l.model.category);
@@ -48,7 +48,7 @@ test('humps are spaced on residential local roads and geometry follows the physi
   const last=new Map();assert.ok(n.humps.length>220);
   for(const h of n.humps){
     const r=n.roads.find(r=>r.id===h.roadId);
-    assert.equal(r.kind,'local');assert.ok(h.s-(last.get(r.id)??-Infinity)>=HUMP_SPACING);last.set(r.id,h.s);
+    assert.ok(['local','neighborhood'].includes(r.kind));assert.ok(h.s-(last.get(r.id)??-Infinity)>=HUMP_SPACING);last.set(r.id,h.s);
     assert.ok([-1,1].some(side=>{const reach=r.width/2+r.sidewalk+6;return officialDistrictAt(h.x-h.tz*side*reach,h.z+h.tx*side*reach,'local')==='residential';}));
     const delta=officialRoadSurfaceHeight(h.x,h.z,n)-officialRoadBase(h.x,h.z,n);
     assert.ok(delta>.025&&delta<=HUMP_HEIGHT+1e-8);

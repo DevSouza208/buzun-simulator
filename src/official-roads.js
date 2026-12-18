@@ -1,16 +1,18 @@
 // Metric road network digitized from the original hand-drawn zoning map.
 // Independent of WebGL. The index contains only vector geometry, never
 // millions of world cells; fine triangulation is generated per active chunk.
-import { ROAD_SOURCE_SIZE, ROAD_NODES, ROAD_EDGES } from './official-road-data.js?v=0.0.24';
-import { CHUNK_SIZE, chunkAt,chunkKey } from './chunks.js?v=0.0.24';
-import { MAP_SIZE, HALF_MAP, SEA_LEVEL, OFFICIAL_SPAWNS, officialElevation, officialTerrainHeight, constrainCoast, coastDistance, isOfficialLand, canDriveOfficial, stopAtOfficialBoundary } from './official-map.js?v=0.0.24';
-import { urbanBaseElevation,officialDistrictAt } from './official-urban.js?v=0.0.24';
-import { ribbonPolygons,pointInConvex,indexFootprints,surfaceTiles,meshFromTiles } from './road-surface.js?v=0.0.24';
+import { ROAD_SOURCE_SIZE, ROAD_NODES, ROAD_EDGES } from './official-road-data.js?v=0.0.25';
+import { CHUNK_SIZE, chunkAt,chunkKey } from './chunks.js?v=0.0.25';
+import { MAP_SIZE, HALF_MAP, SEA_LEVEL, OFFICIAL_SPAWNS, officialElevation, officialTerrainHeight, constrainCoast, coastDistance, isOfficialLand, canDriveOfficial, stopAtOfficialBoundary } from './official-map.js?v=0.0.25';
+import { buildInfillGraph } from './official-infill.js?v=0.0.25';
+import { urbanBaseElevation,officialDistrictAt } from './official-urban.js?v=0.0.25';
+import { ribbonPolygons,pointInConvex,indexFootprints,surfaceTiles,meshFromTiles } from './road-surface.js?v=0.0.25';
 
 export const ROAD_TYPES=Object.freeze({
   avenue:{width:20.4,lanes:3,sidewalk:2.5},
   collector:{width:13.6,lanes:2,sidewalk:2},
   local:{width:7.2,lanes:1,sidewalk:2},
+  neighborhood:{width:6,lanes:1,sidewalk:1.6},
 });
 export const BRIDGE_LEVEL=3.4;
 export const PAVEMENT_LIFT=.055;
@@ -164,13 +166,13 @@ function profileGrid(network,x,z){
     if(d>outer+52)continue;
     const y=a.y+(b.y-a.y)*t;
     edgeDistance=Math.min(edgeDistance,d-outer);
-    const shoulder=shoulders.get(road.id);
-    if(!shoulder||d<shoulder.d)shoulders.set(road.id,{d,y});
+    const source=road.sourceId??road.id,shoulder=shoulders.get(source);
+    if(!shoulder||d<shoulder.d)shoulders.set(source,{d,y});
     shoulderNearest=Math.min(shoulderNearest,d);
     // Keep the original deck algorithm and candidate range unchanged.
     if(d>outer+28)continue;
-    const prior=closest.get(road.id);if(prior&&prior.d<=d)continue;
-    closest.set(road.id,{d,y});nearest=Math.min(nearest,d);
+    const prior=closest.get(source);if(prior&&prior.d<=d)continue;
+    closest.set(source,{d,y});nearest=Math.min(nearest,d);
   }
   let sum=0,total=0;
   for(const {d,y} of closest.values()){const w=Math.max(0,1-(d-nearest)/8)**2/(1+d*.1);sum+=y*w;total+=w;}
@@ -227,7 +229,7 @@ function installResidentialHumps(network){
   const {roads,asphalt}=network;
   const humps=[],humpIndex=new Map(),humpPaint=new Map();
   for(const road of roads){
-    if(road.kind!=='local')continue;
+    if(road.kind!=='local'&&road.kind!=='neighborhood')continue;
     let last=-Infinity;
     const start=Math.max(26,road.markStart+20),end=Math.min(road.length-26,road.markEnd-20);
     for(let s=start+12;s<end;s+=10){
@@ -271,7 +273,7 @@ function humpVertex(x,z,network){
 export function officialRoadSurfaceHeight(x,z,network=getOfficialNetwork()){
   return officialRoadBase(x,z,network)+triangleHeight(x,z,(a,b)=>humpVertex(a,b,network));
 }
-export function createOfficialNetwork(){
+export function createOfficialBasePaths(){
   const nodes=ROAD_NODES.map((p,id)=>({...toWorld(p),id,roads:[],radius:0}));
   const roads=ROAD_EDGES.map((e,i)=>{
     const kind=e.kind==='avenue'?'avenue':'local',type=ROAD_TYPES[kind];
@@ -281,6 +283,11 @@ export function createOfficialNetwork(){
     return road;
   });
   gradeProfiles(roads,nodes);
+  return {nodes,roads};
+}
+export function createOfficialNetwork({infill=true}={}){
+  const base=createOfficialBasePaths();
+  const {nodes,roads,parents}=infill?buildInfillGraph(base.nodes,base.roads):{...base,parents:base.roads};
   const profileIndex=new Map(),profileCache=new Map();
   const asphalt=new Map(),sidewalk=new Map(),segments=new Map(),paint=new Map(),signalIndex=new Map(),lampIndex=new Map(),bridgeIndex=new Map();
   for(const road of roads){
@@ -312,6 +319,7 @@ export function createOfficialNetwork(){
   const approaches=[],plans=[];
   for(const node of nodes){
     if(node.roads.length<3)continue;
+    const signalized=!node.infill||node.roads.some(r=>r.kind==='avenue');
     const atNode=[];
     for(const road of node.roads){
       const dir=road.a===node.id?1:-1;
@@ -334,18 +342,18 @@ export function createOfficialNetwork(){
       else road.markEnd=Math.min(road.markEnd,road.length-d-3.4);
       const p=pointAtRoad(road,sAt(d+2.4)),ox=p.tx*dir,oz=p.tz*dir;
       let signal=null;
-      for(let m=.8;m<=road.sidewalk+1;m+=.4){
+      for(let m=.8;signalized&&m<=road.sidewalk+1;m+=.4){
         const x=p.x+oz*(half+m),z=p.z-ox*(half+m);
         if(!covered(asphalt,x,z)){signal={x,z,ox,oz};break;}
       }
       const approach={id:node.id+':'+road.id,nodeId:node.id,road,ox,oz,signal};
       atNode.push(approach);approaches.push(approach);
     }
-    const groups=groupApproaches(atNode).map((items,i)=>{
+    const groups=signalized?groupApproaches(atNode).map((items,i)=>{
       const id=node.id+':phase-'+i;
       for(const item of items){item.groupId=id;if(item.signal)putPoint(signalIndex,{...item.signal,nodeId:node.id,groupId:id});}
       return id;
-    });
+    }):[];
     if(groups.length)plans.push({id:node.id,groups,offset:node.id*6});
   }
   // Do not let ordinary lane markings enter junction caps even when there
@@ -364,7 +372,7 @@ export function createOfficialNetwork(){
       }
     }
   }
-  const network={nodes,roads,profileIndex,profileCache,asphalt,sidewalk,segments,paint,approaches,plans,signalIndex,lampIndex,bridgeIndex};
+  const network={nodes,roads,parents,profileIndex,profileCache,asphalt,sidewalk,segments,paint,approaches,plans,signalIndex,lampIndex,bridgeIndex};
   installResidentialHumps(network);return network;
 }
 
@@ -391,6 +399,7 @@ export function getRoadMapSpawn(id,network=getOfficialNetwork()){
   const target=OFFICIAL_SPAWNS.find(p=>p.id===id)??OFFICIAL_SPAWNS[0];
   let best=null,bestD=Infinity;
   for(const road of network.roads){
+    if(road.infill)continue;
     const start=Math.min(road.length*.35,Math.max(8,road.markStart+7));
     const end=Math.max(road.length*.65,Math.min(road.length-8,road.markEnd-7));
     for(const p of road.samples){

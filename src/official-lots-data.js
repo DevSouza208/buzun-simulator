@@ -1,4 +1,6 @@
-import part0 from './official-lots-data-0.js?v=0.0.24';
-import part1 from './official-lots-data-1.js?v=0.0.24';
-import part2 from './official-lots-data-2.js?v=0.0.24';
-export const LOT_PARTS=[part0,part1,part2];
+import part0 from './official-lots-data-0.js?v=0.0.25';
+import part1 from './official-lots-data-1.js?v=0.0.25';
+import part2 from './official-lots-data-2.js?v=0.0.25';
+import part3 from './official-lots-data-3.js?v=0.0.25';
+import part4 from './official-lots-data-4.js?v=0.0.25';
+export const LOT_PARTS=[part0,part1,part2,part3,part4];

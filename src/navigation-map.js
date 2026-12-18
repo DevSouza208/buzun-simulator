@@ -1,8 +1,8 @@
-import {mapView,zoomMap,chooseTeleport} from './map-navigation.js?v=0.0.24';
-import {MAP_SIZE,HALF_MAP,officialColorAt} from './official-map.js?v=0.0.24';
-import {urbanBaseElevation,urbanZoneAt,ZONES} from './official-urban.js?v=0.0.24';
-import {CHUNK_SIZE,chunkAt,chunkKey} from './chunks.js?v=0.0.24';
-import {ROADS,roadLength,sampleRoadRange} from './world.js?v=0.0.24';
+import {mapView,zoomMap,chooseTeleport} from './map-navigation.js?v=0.0.25';
+import {MAP_SIZE,HALF_MAP,officialColorAt} from './official-map.js?v=0.0.25';
+import {urbanBaseElevation,urbanZoneAt,ZONES} from './official-urban.js?v=0.0.25';
+import {CHUNK_SIZE,chunkAt,chunkKey} from './chunks.js?v=0.0.25';
+import {ROADS,roadLength,sampleRoadRange} from './world.js?v=0.0.25';
 
 const clamp=(v,a,b)=>Math.max(a,Math.min(b,v));
 const cssSize=canvas=>{
@@ -55,6 +55,7 @@ export function bindNavigationMap({official,network,cityIndex,getPlayer,validTel
   const title=$('navigation-title');title.textContent=official?'Mapa oficial':'Zona de teste';
   const roads=official?network.roads:ROADS.map(r=>({...r,lanes:1,samples:sampleRoadRange(r,0,roadLength(r),1.5)}));
   const layers=[
+    {kind:'neighborhood',width:6,fill:'#d6dac8'},
     {kind:'local',width:7.2,fill:'#e4e6d6'},
     {kind:'avenue',width:20.4,fill:'#a7c0c8'}
   ].map(l=>({...l,path:roadPath(roads.filter(r=>(r.kind??'local')===l.kind))}));
@@ -68,7 +69,7 @@ export function bindNavigationMap({official,network,cityIndex,getPlayer,validTel
     for(let cz=start.z;cz<=end.z;cz++)for(let cx=start.x;cx<=end.x;cx++){
       for(const s of network.segments.get(chunkKey(cx,cz))??[]){
         if(seen.has(s))continue;seen.add(s);
-        const p=paths[s.road.kind==='avenue'?1:0].path;
+        const p=paths[s.road.kind==='avenue'?2:s.road.kind==='neighborhood'?0:1].path;
         p.moveTo(s.a.x,s.a.z);p.lineTo(s.b.x,s.b.z);
       }
     }

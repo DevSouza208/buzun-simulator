@@ -21,14 +21,14 @@ function legal(p,category){
 for(let i=0;i<n.roads.length;i++){
   const r=n.roads[i];
   for(const side of [-1,1]){
-    let s=quant(Math.max(9,r.markStart+8));
-    while(s<Math.min(r.length-9,r.markEnd-8)){
+    let s=quant(Math.max(8,r.markStart+(r.infill?4:6)));
+    while(s<Math.min(r.length-8,r.markEnd-(r.infill?4:6))){
       const p=pointAtRoad(r,s),nx=-p.tz*side,nz=p.tx*side;
       const reach=r.width/2+r.sidewalk+7;
       const cat=officialDistrictAt(p.x+nx*reach,p.z+nz*reach,r.kind);
       if(!cat){s=quant(s+8);continue;}
       const island=p.x<-2100&&p.z>825,exclusive=p.x>1950&&p.z<-337.5;
-      const spacing=cat==='industrial'?19:cat==='commercial'?13.5:(island||exclusive?16:10.8);
+      const spacing=cat==='industrial'?18:cat==='commercial'?12.2:(island||exclusive?14:9.4);
       const options=models[cat],offset=(Math.floor(s/spacing)+i*7+(side>0?2:0))%options.length;
       let placed=false;
       // Tall towers are less frequent than shops in central blocks.
@@ -37,7 +37,7 @@ for(let i=0;i<n.roads.length;i++){
       attempt:for(const modelIndex of order){
         const model=CITY_MODELS[modelIndex],{width,depth}=facadeSize(model);
         for(const extra of [0,1.5,3.5]){
-          const setback=quant(r.width/2+r.sidewalk+(cat==='industrial'?5.2:cat==='commercial'?3.3:3.8)+depth/2+extra);
+          const setback=quant(r.width/2+r.sidewalk+(cat==='industrial'?4.2:cat==='commercial'?2.8:3.0)+depth/2+extra);
           const x=p.x+nx*setback,z=p.z+nz*setback,yaw=Math.atan2(-nx,-nz);
           const footprint=rectangle(x,z,yaw,width+1.5,depth+1.5);
           const core=rectangle(x,z,yaw,width+1.1,depth+1.1);
@@ -61,7 +61,7 @@ for(let i=0;i<n.roads.length;i++){
           const record={roadIndex:i,s,side,modelIndex,setback,pad};
           const lot=makeOfficialLot(n,record,lots.length);
           records.push(record);lots.push(lot);indexBounds(occupied,b,footprint);byType[cat]++;placed=true;
-          s=quant(s+Math.max(spacing,width+1.65));break attempt;
+          s=quant(s+Math.max(spacing,width+1.55));break attempt;
         }
       }
       if(!placed)s=quant(s+Math.min(6,spacing*.55));
