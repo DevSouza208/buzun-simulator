@@ -1,4 +1,4 @@
-import { GRID_SIZE, HEIGHT_RLE, BIOME_RLE } from './official-terrain-data.js?v=0.0.20';
+import { GRID_SIZE, HEIGHT_RLE, BIOME_RLE } from './official-terrain-data.js?v=0.0.21';
 
 // Logical world: 8,000 x 8,000 m, centered on the origin. The artwork is
 // fitted at its native aspect ratio; the north/south margins are extended.
@@ -49,18 +49,18 @@ export function isOfficialLand(x,z) {
   return Math.abs(x)<HALF_MAP && Math.abs(z)<HALF_MAP &&
     officialTerrainHeight(x,z)>.65 && officialBiome(x,z)!==BIOMES.mountain;
 }
-export function canDriveOfficial(state,vehicle=state.vehicle) {
+export function canDriveOfficial(state,vehicle=state.vehicle,landAt=isOfficialLand) {
   const w=(vehicle?.width??1.82)/2,l=(vehicle?.length??3.66)/2;
   const fx=Math.sin(state.yaw),fz=-Math.cos(state.yaw),rx=Math.cos(state.yaw),rz=Math.sin(state.yaw);
-  if(!isOfficialLand(state.x,state.z))return false;
+  if(!landAt(state.x,state.z))return false;
   for(const a of [-l,l]) for(const b of [-w,w]){
     const front=a+(vehicle?.centerForward??0);
-    if(!isOfficialLand(state.x+fx*front+rx*b,state.z+fz*front+rz*b))return false;
+    if(!landAt(state.x+fx*front+rx*b,state.z+fz*front+rz*b))return false;
   }
   return true;
 }
-export function stopAtOfficialBoundary(state,previous) {
-  if(canDriveOfficial(state))return false;
+export function stopAtOfficialBoundary(state,previous,landAt=isOfficialLand) {
+  if(canDriveOfficial(state,state.vehicle,landAt))return false;
   Object.assign(state,{x:previous.x,z:previous.z,yaw:previous.yaw,distance:previous.distance,
     speed:0,yawRate:0,driveAcceleration:0,longitudinalAcceleration:0});
   return true;

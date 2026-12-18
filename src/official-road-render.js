@@ -1,0 +1,105 @@
+import * as THREE from 'https://cdn.jsdelivr.net/npm/three@0.180.0/build/three.module.js';
+import { createChunkStream } from './chunks.js?v=0.0.21';
+import { officialRoadChunk,officialDrivingHeight,officialRoadBase,PAVEMENT_LIFT } from './official-roads.js?v=0.0.21';
+import { createTrafficSignals } from './traffic-signals.js?v=0.0.21';
+import { officialTerrainHeight } from './official-map.js?v=0.0.21';
+
+// The same material/geometry resources are reused by every active chunk.
+// Only the tiny visible section of the 115 km network is triangulated.
+export function createOfficialRoadRender(scene,network){
+  const group=new THREE.Group();group.name='official-road-chunks';scene.add(group);
+  const palette={asphalt:'#42494a',sidewalk:'#b9b9ab',white:'#f1f0df',yellow:'#e0b953'};
+  const materials=Object.fromEntries(Object.entries(palette).map(([k,color])=>[k,new THREE.MeshLambertMaterial({color,polygonOffset:true,polygonOffsetFactor:-1,polygonOffsetUnits:-1})]));
+  const metal=new THREE.MeshLambertMaterial({color:'#5a6864'});
+  const concrete=new THREE.MeshLambertMaterial({color:'#9a9b92'});
+  const lampMaterial=new THREE.MeshLambertMaterial({color:'#e0e0c8'});
+  const box=new THREE.BoxGeometry(1,1,1),cylinder=new THREE.CylinderGeometry(.5,.5,1,8);
+  const sharedMaterials=new Set([...Object.values(materials),metal,concrete,lampMaterial]),sharedGeometries=new Set([box,cylinder]);
+  const helper=new THREE.Object3D();
+  const activeSignals=new Set();
+  let time=0;
+  function mesh(parent,name,data){
+    if(!data.indices.length)return;
+    const geometry=new THREE.BufferGeometry();
+    geometry.setAttribute('position',new THREE.Float32BufferAttribute(data.positions,3));
+    geometry.setIndex(data.indices);geometry.computeVertexNormals();
+    const m=new THREE.Mesh(geometry,materials[name]);m.name=name;m.receiveShadow=true;parent.add(m);
+  }
+  function instances(parent,name,geometry,material,items){
+    if(!items.length)return;
+    const m=new THREE.InstancedMesh(geometry,material,items.length);m.name=name;
+    items.forEach((v,i)=>{
+      helper.position.set(...v.pos);helper.rotation.set(v.pitch??0,v.yaw??0,0,'YXZ');
+      helper.scale.set(...v.scale);helper.updateMatrix();m.setMatrixAt(i,helper.matrix);
+    });
+    m.instanceMatrix.needsUpdate=true;m.computeBoundingSphere();m.receiveShadow=true;parent.add(m);
+  }
+  function addProps(parent,data){
+    const poles=[],arms=[],heads=[],rails=[],fascias=[],piers=[];
+    for(const p of data.lamps){
+      const ground=officialDrivingHeight(p.x,p.z,network),height=6.1;
+      poles.push({pos:[p.x,ground+height/2,p.z],scale:[.18,height,.18]});
+      const inwardX=p.tz*p.side,inwardZ=-p.tx*p.side;
+      const yaw=Math.atan2(inwardX,inwardZ);
+      arms.push({pos:[p.x+inwardX*.75,ground+height,p.z+inwardZ*.75],scale:[.12,.12,1.5],yaw});
+      heads.push({pos:[p.x+inwardX*1.55,ground+height-.06,p.z+inwardZ*1.55],scale:[.43,.14,.72],yaw});
+    }
+    for(const {road,a,b} of data.bridges){
+      const width=road.width/2+road.sidewalk-.18;
+      for(const side of [-1,1]){
+        const x1=a.x-a.tz*side*width,z1=a.z+a.tx*side*width;
+        const x2=b.x-b.tz*side*width,z2=b.z+b.tx*side*width;
+        const x=(x1+x2)/2,z=(z1+z2)/2;
+        const y1=officialRoadBase(x1,z1,network)+PAVEMENT_LIFT,y2=officialRoadBase(x2,z2,network)+PAVEMENT_LIFT,y=(y1+y2)/2;
+        const horizontal=Math.hypot(x2-x1,z2-z1),len=Math.hypot(horizontal,y2-y1),yaw=Math.atan2(x2-x1,z2-z1),pitch=-Math.atan2(y2-y1,horizontal);
+        if(len<.08)continue;
+        fascias.push({pos:[x,y-.27,z],scale:[.22,.58,len+.025],yaw,pitch});
+        rails.push({pos:[x,y+.83,z],scale:[.14,.14,len+.025],yaw,pitch});
+        if(Math.floor(b.s/8)!==Math.floor(a.s/8))rails.push({pos:[x,y+.4,z],scale:[.16,.9,.16]});
+      }
+      if(Math.floor(b.s/45)!==Math.floor(a.s/45)){
+        const x=(a.x+b.x)/2,z=(a.z+b.z)/2,deck=officialRoadBase(x,z,network),bottom=officialTerrainHeight(x,z);
+        if(deck-bottom>1)piers.push({pos:[x,(deck+bottom)/2,z],scale:[2.2,deck-bottom,2.2]});
+      }
+    }
+    instances(parent,'streetlight-poles',cylinder,metal,poles);
+    instances(parent,'streetlight-arms',box,metal,arms);
+    instances(parent,'streetlight-heads',box,lampMaterial,heads);
+    instances(parent,'bridge-railings',box,metal,rails);
+    instances(parent,'bridge-fascia',box,concrete,fascias);
+    instances(parent,'bridge-piers',cylinder,concrete,piers);
+  }
+  const stream=createChunkStream({
+    create(cx,cz){
+      const data=officialRoadChunk(cx,cz,network);if(!data)return null;
+      const root=new THREE.Group();root.name='roads:'+cx+','+cz;group.add(root);
+      for(const name of Object.keys(materials))mesh(root,name,data[name]);
+      addProps(root,data);
+      let signals=null;
+      if(data.signals.length){
+        const ids=new Set(data.signals.map(s=>s.nodeId));
+        const layout={approaches:data.signals.map(s=>({nodeId:s.nodeId,roadId:s.groupId,signal:s})),
+          junctionPlans:network.plans.filter(p=>ids.has(p.id))};
+        signals=createTrafficSignals(root,layout,{heightAt:(x,z)=>officialDrivingHeight(x,z,network),initialTime:time});
+        activeSignals.add(signals);
+      }
+      return {root,signals};
+    },
+    dispose(chunk){
+      if(!chunk)return;
+      if(chunk.signals)activeSignals.delete(chunk.signals);
+      group.remove(chunk.root);
+      chunk.root.traverse(obj=>{
+        if(!obj.isMesh)return;
+        if(!sharedGeometries.has(obj.geometry))obj.geometry.dispose();
+        if(!sharedMaterials.has(obj.material))obj.material.dispose();
+        if(obj.isInstancedMesh)obj.dispose();
+      });
+    },
+  });
+  return {
+    update(x,z,radius){return stream.update(x,z,radius);},
+    tick(dt){if(dt>0){time+=dt;for(const s of activeSignals)s.update(dt);}},
+    dispose(){stream.clear();scene.remove(group);for(const g of sharedGeometries)g.dispose();for(const m of sharedMaterials)m.dispose();},
+  };
+}

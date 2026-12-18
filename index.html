@@ -4,13 +4,13 @@
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
   <meta name="theme-color" content="#182624">
-  <title>Buzun Simulator — v0.0.20</title>
-  <link rel="stylesheet" href="./src/styles.css?v=0.0.20">
+  <title>Buzun Simulator — v0.0.21</title>
+  <link rel="stylesheet" href="./src/styles.css?v=0.0.21">
 </head>
 <body>
   <canvas id="game" aria-label="Área 3D de direção livre"></canvas>
   <header class="topbar">
-    <div class="brand"><strong>BUZUN<span>.</span></strong><small>SIMULATOR / 0.0.20</small><small id="map-current">Zona de teste</small></div>
+    <div class="brand"><strong>BUZUN<span>.</span></strong><small>SIMULATOR / 0.0.21</small><small id="map-current">Zona de teste</small></div>
     <div class="actions">
       <button type="button" id="camera" title="Alternar câmera (C)" aria-label="Alternar câmera">Câmera</button>
       <button type="button" id="reset" title="Reposicionar (R)">Reiniciar</button>
@@ -149,7 +149,7 @@
       </div>
       <div class="map-option official-option">
         <div class="map-option-header"><h2>Mapa oficial</h2><span>8 × 8 km</span></div>
-        <p>Terreno em construção · sem ruas ou edifícios nesta etapa.</p>
+        <p>Avenidas, ruas, pontes e sinalização · ainda sem edifícios.</p>
         <canvas id="official-overview" width="257" height="257" aria-label="Visão aérea do relevo e dos pontos de teste"></canvas>
         <label for="map-spawn">Local de exploração</label>
         <select id="map-spawn"></select>
@@ -161,7 +161,7 @@
     {"imports":{"three":"https://cdn.jsdelivr.net/npm/three@0.180.0/build/three.module.js"}}
   </script>
   <script type="module">
-    import('./src/main.js?v=0.0.20').catch(error => {
+    import('./src/main.js?v=0.0.21').catch(error => {
       const status = document.getElementById('status');
       status.textContent = 'Não foi possível iniciar a cena 3D. Recarregue a página; se persistir, informe o erro abaixo.';
       const detail = document.createElement('small');

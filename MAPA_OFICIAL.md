@@ -1,6 +1,6 @@
 # Mapa oficial — especificação de referência
 
-Descrição e legendas fornecidas pelo idealizador em 18/12/2026. A v0.0.20 implementa **apenas a geografia inicial**; vias, pontes, túneis, construções especiais, equipamentos, zoneamento funcional e densidade descritos abaixo são planejamento. A zona de teste da v0.0.19 permanece íntegra. As altitudes absolutas ainda serão ajustadas. As imagens de referência são os três arquivos WebP entregues pelo idealizador: zoneamento, plano e relevo. A zona de teste continua sendo a referência de escala e dos sistemas de ruas, semáforos, faixas, postes de semáforo e calçadas.
+Descrição e legendas fornecidas pelo idealizador em 18/12/2026. A v0.0.20 implementou a geografia inicial; a v0.0.21 adiciona a **rede viária inicial**, com 265 trechos conectados, avenidas, ruas locais, calçadas, travessias, semáforos, postes e pontes provisórias. Túneis, construções especiais, zoneamento funcional e densidade descritos abaixo permanecem planejamento. A zona de teste da v0.0.19 permanece íntegra. As altitudes absolutas ainda serão ajustadas. As imagens de referência são os três arquivos WebP entregues pelo idealizador: zoneamento, plano e relevo. A zona de teste continua sendo a referência de escala e dos sistemas de ruas, semáforos, faixas, postes de semáforo e calçadas.
 
 ---
 

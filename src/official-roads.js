@@ -1,0 +1,374 @@
+// Metric road network digitized from the original hand-drawn zoning map.
+// Independent of WebGL. The index contains only vector geometry, never
+// millions of world cells; fine triangulation is generated per active chunk.
+import { ROAD_SOURCE_SIZE, ROAD_NODES, ROAD_EDGES } from './official-road-data.js?v=0.0.21';
+import { CHUNK_SIZE, chunkAt,chunkKey } from './chunks.js?v=0.0.21';
+import { MAP_SIZE, HALF_MAP, SEA_LEVEL, OFFICIAL_SPAWNS, officialElevation, officialTerrainHeight, isOfficialLand, canDriveOfficial, stopAtOfficialBoundary } from './official-map.js?v=0.0.21';
+import { ribbonPolygons,pointInConvex,indexFootprints,surfaceTiles,meshFromTiles } from './road-surface.js?v=0.0.21';
+
+export const ROAD_TYPES=Object.freeze({
+  avenue:{width:20.4,lanes:3,sidewalk:2.5},
+  collector:{width:13.6,lanes:2,sidewalk:2},
+  local:{width:7.2,lanes:1,sidewalk:2},
+});
+export const BRIDGE_LEVEL=3.4;
+export const PAVEMENT_LIFT=.055;
+const [SOURCE_WIDTH,SOURCE_HEIGHT]=ROAD_SOURCE_SIZE;
+const scale=MAP_SIZE/(SOURCE_WIDTH-1);
+const toWorld=([x,z])=>({x:x*scale-HALF_MAP,z:(z-(SOURCE_HEIGHT-1)/2)*scale});
+const lerp=(a,b,t)=>({x:a.x+(b.x-a.x)*t,z:a.z+(b.z-a.z)*t});
+const distance=(a,b)=>Math.hypot(b.x-a.x,b.z-a.z);
+const clamp=(x,a,b)=>Math.max(a,Math.min(b,x));
+const norm=(x,z)=>{const len=Math.hypot(x,z)||1;return {tx:x/len,tz:z/len}};
+const across=(p,d)=>({x:p.x-p.tz*d,z:p.z+p.tx*d});
+
+// Round traced corners without moving an intersection endpoint.
+function smoothSamples(points){
+  const raw=[points[0]];
+  for(let i=1;i<points.length-1;i++){
+    const a=points[i-1],b=points[i],c=points[i+1];
+    const l=distance(a,b),r=distance(b,c);if(l<.1||r<.1)continue;
+    const trim=Math.min(30,l*.35,r*.35);
+    const enter=lerp(b,a,trim/l),exit=lerp(b,c,trim/r);
+    raw.push(enter);
+    const count=Math.max(2,Math.ceil(trim/2));
+    for(let j=1;j<=count;j++){
+      const t=j/count;raw.push(lerp(lerp(enter,b,t),lerp(b,exit,t),t));
+    }
+  }
+  raw.push(points.at(-1));
+  const dense=[raw[0]];
+  for(let i=1;i<raw.length;i++){
+    const a=raw[i-1],b=raw[i],len=distance(a,b);if(len<.01)continue;
+    const steps=Math.ceil(len/5);
+    for(let j=1;j<=steps;j++)dense.push(lerp(a,b,j/steps));
+  }
+  let s=0;
+  return dense.map((p,i)=>{
+    if(i)s+=distance(dense[i-1],p);
+    const a=dense[Math.max(0,i-1)],b=dense[Math.min(dense.length-1,i+1)];
+    return {...p,...norm(b.x-a.x,b.z-a.z),s};
+  });
+}
+function disk(node,r,roadId){
+  return {roadId,polygon:Array.from({length:24},(_,i)=>{
+    const a=i*Math.PI*2/24;return {x:node.x+Math.cos(a)*r,z:node.z+Math.sin(a)*r};
+  })};
+}
+function put(index,entry,polygon=entry.polygon){
+  const minX=Math.min(...polygon.map(p=>p.x)),maxX=Math.max(...polygon.map(p=>p.x));
+  const minZ=Math.min(...polygon.map(p=>p.z)),maxZ=Math.max(...polygon.map(p=>p.z));
+  for(let z=Math.floor(minZ/CHUNK_SIZE);z<=Math.floor(maxZ/CHUNK_SIZE);z++)
+    for(let x=Math.floor(minX/CHUNK_SIZE);x<=Math.floor(maxX/CHUNK_SIZE);x++){
+      const key=chunkKey(x,z);let list=index.get(key);
+      if(!list)index.set(key,list=[]);list.push(entry);
+    }
+}
+function putPoint(index,p){
+  const c=chunkAt(p.x,p.z),key=chunkKey(c.x,c.z);
+  if(!index.has(key))index.set(key,[]);index.get(key).push(p);
+}
+function entriesAt(index,x,z){const c=chunkAt(x,z);return index.get(chunkKey(c.x,c.z))??[];}
+function covered(index,x,z,ignore=null){
+  return entriesAt(index,x,z).some(e=>(ignore===null||e.roadId!==ignore)&&pointInConvex(e.polygon,x,z));
+}
+function section(a,b,left,right,id){
+  return ribbonPolygons([a,b],left,right,id)[0]??null;
+}
+
+export function pointAtRoad(road,s){
+  const points=road.samples,target=clamp(s,0,road.length);
+  let lo=0,hi=points.length-1;
+  while(lo+1<hi){const mid=(lo+hi)>>1;if(points[mid].s<=target)lo=mid;else hi=mid;}
+  const a=points[lo],b=points[hi],t=clamp((target-a.s)/(b.s-a.s||1),0,1);
+  return {...lerp(a,b,t),...norm(a.tx+(b.tx-a.tx)*t,a.tz+(b.tz-a.tz)*t),s:target};
+}
+function sampleRange(road,start,end){
+  if(end<=start)return [];
+  const points=[pointAtRoad(road,start)];
+  // Only approach markings (short ranges) use this; binary lookup in pointAtRoad.
+  const n=Math.ceil((end-start)/2.5);
+  for(let i=1;i<=n;i++)points.push(pointAtRoad(road,start+(end-start)*i/n));
+  return points;
+}
+function band(road,start,end,left,right,id=road.id){
+  const samples=sampleRange(road,clamp(start,0,road.length),clamp(end,0,road.length));
+  return samples.length>1?ribbonPolygons(samples,left,right,id):[];
+}
+function checkClear(index,road,s){
+  const p=pointAtRoad(road,s),half=road.width/2;
+  return [-half+.1,0,half-.1].every(d=>{
+    const q=across(p,d);return !covered(index,q.x,q.z,road.id);
+  });
+}
+function groupApproaches(approaches){
+  const groups=[];
+  for(const a of approaches){
+    const compatible=groups.find(g=>g.length===1&&g[0].road.kind===a.road.kind&&g[0].ox*a.ox+g[0].oz*a.oz<-.88);
+    if(compatible)compatible.push(a);else groups.push([a]);
+  }
+  return groups;
+}
+
+// Grade-limited centerline profiles. The shared intersection vertices make
+// every branch meet at the same altitude. Two shortest-path envelopes bound
+// each sample from above/below; their midpoint retains the terrain shape
+// without reproducing abrupt raster-height jumps.
+function gradeProfiles(roads,nodes){
+  const vertices=nodes.map(n=>({y:Math.max(BRIDGE_LEVEL,officialElevation(n.x,n.z)),links:[]}));
+  for(const r of roads){
+    let prev=r.a;
+    r.samples.forEach((p,i)=>{
+      const id=i===0?r.a:i===r.samples.length-1?r.b:vertices.push({y:Math.max(BRIDGE_LEVEL,officialElevation(p.x,p.z)),links:[]})-1;
+      p.profileId=id;
+      if(i){const cost=(p.s-r.samples[i-1].s)*(r.kind==='avenue'?.10:.13);vertices[prev].links.push([id,cost]);vertices[id].links.push([prev,cost]);}
+      prev=id;
+    });
+  }
+  function envelope(sign){
+    const values=vertices.map(v=>v.y*sign),heap=[];
+    function push(id,value){let i=heap.length;heap.push([id,value]);while(i>0){const p=(i-1)>>1;if(heap[p][1]<=value)break;heap[i]=heap[p];i=p;heap[i]=[id,value];}}
+    function pop(){const first=heap[0],last=heap.pop();if(heap.length){let i=0;while(i*2+1<heap.length){let c=i*2+1;if(c+1<heap.length&&heap[c+1][1]<heap[c][1])c++;if(heap[c][1]>=last[1])break;heap[i]=heap[c];i=c;}heap[i]=last;}return first;}
+    values.forEach((v,i)=>push(i,v));
+    while(heap.length){const [id,value]=pop();if(value!==values[id])continue;for(const [other,cost] of vertices[id].links){const next=value+cost;if(next<values[other]){values[other]=next;push(other,next);}}}
+    return values;
+  }
+  const lower=envelope(1),upper=envelope(-1);
+  for(const r of roads)for(const p of r.samples)p.y=(lower[p.profileId]-upper[p.profileId])/2;
+}
+const PROFILE_STEP=4,PROFILE_CACHE_LIMIT=40000;
+function profileGrid(network,x,z){
+  const key=x+','+z,cache=network.profileCache;
+  if(cache.has(key))return cache.get(key);
+  const original=officialElevation(x,z);
+  const candidates=entriesAt(network.profileIndex,x,z);
+  let nearest=Infinity,weight=0;
+  const closest=new Map();
+  for(const {road,a,b} of candidates){
+    const dx=b.x-a.x,dz=b.z-a.z,t=clamp(((x-a.x)*dx+(z-a.z)*dz)/(dx*dx+dz*dz||1),0,1);
+    const d=Math.hypot(x-a.x-dx*t,z-a.z-dz*t),outer=road.width/2+road.sidewalk;
+    if(d>outer+28)continue;
+    weight=Math.max(weight,1-clamp((d-outer-5)/23,0,1));
+    const prior=closest.get(road.id);if(prior&&prior.d<=d)continue;
+    closest.set(road.id,{d,y:a.y+(b.y-a.y)*t});nearest=Math.min(nearest,d);
+  }
+  let sum=0,total=0;
+  for(const {d,y} of closest.values()){const w=Math.max(0,1-(d-nearest)/8)**2/(1+d*.1);sum+=y*w;total+=w;}
+  const deck=total?Math.max(BRIDGE_LEVEL,sum/total):Math.max(BRIDGE_LEVEL,original);
+  // Ramp shoulders merge into the landscape; the ocean and canal stay open.
+  const terrain=original+(deck-original)*weight*clamp(original/2,0,1);
+  const result={deck,terrain};
+  if(cache.size>=PROFILE_CACHE_LIMIT)cache.delete(cache.keys().next().value);
+  cache.set(key,result);return result;
+}
+function profileVertex(network,x,z,field){
+  const ix=Math.floor(x/PROFILE_STEP)*PROFILE_STEP,iz=Math.floor(z/PROFILE_STEP)*PROFILE_STEP;
+  const u=(x-ix)/PROFILE_STEP,v=(z-iz)/PROFILE_STEP;
+  const a=profileGrid(network,ix,iz)[field],b=profileGrid(network,ix+PROFILE_STEP,iz)[field],
+    c=profileGrid(network,ix,iz+PROFILE_STEP)[field],d=profileGrid(network,ix+PROFILE_STEP,iz+PROFILE_STEP)[field];
+  return (a+(b-a)*u)*(1-v)+(c+(d-c)*u)*v;
+}
+function triangleHeight(x,z,vertex){
+  const ix=Math.floor(x),iz=Math.floor(z),u=x-ix,v=z-iz;
+  const a=vertex(ix,iz),b=vertex(ix+1,iz),c=vertex(ix,iz+1);
+  if(u+v<=1)return a+u*(b-a)+v*(c-a);
+  const d=vertex(ix+1,iz+1);return d+(1-u)*(c-d)+(1-v)*(b-d);
+}
+export function officialRoadBase(x,z,network=getOfficialNetwork()){
+  return triangleHeight(x,z,(a,b)=>profileVertex(network,a,b,'deck'));
+}
+export function roadTerrainElevation(x,z,network=getOfficialNetwork()){
+  // Far from a road, use the original terrain exactly.
+  if(!entriesAt(network.profileIndex,x,z).length)return officialElevation(x,z);
+  return profileVertex(network,x,z,'terrain');
+}
+export function roadTerrainHeight(x,z,network=getOfficialNetwork()){
+  return triangleHeight(x,z,(a,b)=>roadTerrainElevation(a,b,network));
+}
+export function createOfficialNetwork(){
+  const nodes=ROAD_NODES.map((p,id)=>({...toWorld(p),id,roads:[],radius:0}));
+  const roads=ROAD_EDGES.map((e,i)=>{
+    const kind=e.kind==='avenue'?'avenue':'local',type=ROAD_TYPES[kind];
+    const samples=smoothSamples(e.points.map(toWorld));
+    const road={id:'road-'+i,a:e.a,b:e.b,kind,...type,samples,length:samples.at(-1).s,markStart:0,markEnd:samples.at(-1).s};
+    for(const ni of [e.a,e.b]){nodes[ni].roads.push(road);nodes[ni].radius=Math.max(nodes[ni].radius,road.width/2+1.0);}
+    return road;
+  });
+  gradeProfiles(roads,nodes);
+  const profileIndex=new Map(),profileCache=new Map();
+  const asphalt=new Map(),sidewalk=new Map(),segments=new Map(),paint=new Map(),signalIndex=new Map(),lampIndex=new Map(),bridgeIndex=new Map();
+  for(const road of roads){
+    const half=road.width/2,outer=half+road.sidewalk;
+    for(let i=1;i<road.samples.length;i++){
+      const a=road.samples[i-1],b=road.samples[i];
+      const margin=outer+34;
+      const bounds=[{x:Math.min(a.x,b.x)-margin,z:Math.min(a.z,b.z)-margin},{x:Math.max(a.x,b.x)+margin,z:Math.max(a.z,b.z)+margin}];
+      put(profileIndex,{road,a,b},bounds);
+      const piece=section(a,b,-half,half,road.id),walk=section(a,b,-outer,outer,'sidewalk');
+      if(piece)put(asphalt,piece);
+      if(walk){
+        put(sidewalk,walk);
+        put(segments,{road,a,b,polygon:walk.polygon},walk.polygon);
+        const m=lerp(a,b,.5);
+        if(officialTerrainHeight(m.x,m.z)<SEA_LEVEL+.5){
+          const span={road,a,b,polygon:walk.polygon};
+          // A single owner chunk for props avoids duplicates at chunk edges.
+          putPoint(bridgeIndex,{...span,x:m.x,z:m.z});
+        }
+      }
+    }
+  }
+  for(const node of nodes){
+    if(!node.roads.length)continue;
+    put(asphalt,disk(node,node.radius,'node-'+node.id));
+    put(sidewalk,disk(node,node.radius+Math.max(...node.roads.map(r=>r.sidewalk)),'sidewalk'));
+  }
+  const approaches=[],plans=[];
+  for(const node of nodes){
+    if(node.roads.length<3)continue;
+    const atNode=[];
+    for(const road of node.roads){
+      const dir=road.a===node.id?1:-1;
+      const sAt=d=>dir>0?d:road.length-d;
+      const max=Math.min(65,road.length*.44);
+      let d=node.radius+3.3;
+      // A crosswalk belongs beyond the junction and on its own road only.
+      while(d+3.5<max&&![-1.5,0,1.5,3.5].every(off=>checkClear(asphalt,road,sAt(d+off))))d+=2;
+      if(d+3.5>=max)continue;
+      const from=sAt(d-1.5),to=sAt(d+1.5),start=Math.min(from,to),end=Math.max(from,to);
+      const half=road.width/2,span=road.width-.5,n=Math.max(3,Math.floor(span/.68)),pitch=span/n;
+      for(let i=0;i<n;i++){
+        const left=-span/2+i*pitch+.18;
+        for(const e of band(road,start,end,left,left+pitch*.55))put(paint,e);
+      }
+      const a=sAt(d+2.7),b=sAt(d+2.92);
+      // Stop line across incoming half only.
+      for(const e of band(road,Math.min(a,b),Math.max(a,b),dir>0?-half+.22:.18,dir>0?-.18:half-.22))put(paint,e);
+      if(dir>0)road.markStart=Math.max(road.markStart,d+3.4);
+      else road.markEnd=Math.min(road.markEnd,road.length-d-3.4);
+      const p=pointAtRoad(road,sAt(d+2.4)),ox=p.tx*dir,oz=p.tz*dir;
+      let signal=null;
+      for(let m=.8;m<=road.sidewalk+1;m+=.4){
+        const x=p.x+oz*(half+m),z=p.z-ox*(half+m);
+        if(!covered(asphalt,x,z)){signal={x,z,ox,oz};break;}
+      }
+      const approach={id:node.id+':'+road.id,nodeId:node.id,road,ox,oz,signal};
+      atNode.push(approach);approaches.push(approach);
+    }
+    const groups=groupApproaches(atNode).map((items,i)=>{
+      const id=node.id+':phase-'+i;
+      for(const item of items){item.groupId=id;if(item.signal)putPoint(signalIndex,{...item.signal,nodeId:node.id,groupId:id});}
+      return id;
+    });
+    if(groups.length)plans.push({id:node.id,groups,offset:node.id*6});
+  }
+  // Do not let ordinary lane markings enter junction caps even when there
+  // is too little room for a zebra crossing.
+  for(const road of roads){
+    if(nodes[road.a].roads.length>1)road.markStart=Math.max(road.markStart,nodes[road.a].radius+1);
+    if(nodes[road.b].roads.length>1)road.markEnd=Math.min(road.markEnd,road.length-nodes[road.b].radius-1);
+    const interval=road.kind==='avenue'?45:65;
+    for(let s=Math.max(12,road.markStart+8);s<Math.min(road.length-10,road.markEnd-7);s+=interval){
+      const p=pointAtRoad(road,s);
+      for(const side of [-1,1]){
+        if(road.lanes===1&&side<0)continue;
+        const q=across(p,side*(road.width/2+road.sidewalk*.65));
+        if(!covered(asphalt,q.x,q.z)&&officialTerrainHeight(q.x,q.z)>SEA_LEVEL+.7)
+          putPoint(lampIndex,{...q,tx:p.tx,tz:p.tz,side});
+      }
+    }
+  }
+  return {nodes,roads,profileIndex,profileCache,asphalt,sidewalk,segments,paint,approaches,plans,signalIndex,lampIndex,bridgeIndex};
+}
+
+let cached=null;
+export function getOfficialNetwork(){return cached??=createOfficialNetwork();}
+export function isOfficialPaved(x,z,network=getOfficialNetwork()){
+  return covered(network.asphalt,x,z)||covered(network.sidewalk,x,z);
+}
+export function officialDrivingHeight(x,z,network=getOfficialNetwork()){
+  if(covered(network.asphalt,x,z))return officialRoadBase(x,z,network)+PAVEMENT_LIFT;
+  if(covered(network.sidewalk,x,z))return officialRoadBase(x,z,network)+PAVEMENT_LIFT+.016;
+  return roadTerrainHeight(x,z,network);
+}
+export function isRoadMapPassable(x,z,network=getOfficialNetwork()){
+  return Math.abs(x)<HALF_MAP&&Math.abs(z)<HALF_MAP&&(isOfficialLand(x,z)||isOfficialPaved(x,z,network));
+}
+export function canDriveRoadMap(state,vehicle=state.vehicle,network=getOfficialNetwork()){
+  return canDriveOfficial(state,vehicle,(x,z)=>isRoadMapPassable(x,z,network));
+}
+export function stopAtRoadMapBoundary(state,previous,network=getOfficialNetwork()){
+  return stopAtOfficialBoundary(state,previous,(x,z)=>isRoadMapPassable(x,z,network));
+}
+export function getRoadMapSpawn(id,network=getOfficialNetwork()){
+  const target=OFFICIAL_SPAWNS.find(p=>p.id===id)??OFFICIAL_SPAWNS[0];
+  let best=null,bestD=Infinity;
+  for(const road of network.roads){
+    const start=Math.min(road.length*.35,Math.max(8,road.markStart+7));
+    const end=Math.max(road.length*.65,Math.min(road.length-8,road.markEnd-7));
+    for(const p of road.samples){
+      if(p.s<start||p.s>end)continue;
+      if(!isOfficialLand(p.x,p.z))continue;
+      const q=across(p,road.width/2-road.width/(road.lanes*4));
+      const d=Math.hypot(q.x-target.x,q.z-target.z);
+      if(d<bestD){bestD=d;best={x:q.x,z:q.z,yaw:Math.atan2(p.tx,-p.tz),speed:0};}
+    }
+  }
+  return best??{...target,speed:0};
+}
+
+function restrictCells(index,cx,cz){
+  const x=cx*CHUNK_SIZE,z=cz*CHUNK_SIZE;
+  for(const [key,cell] of index)
+    if(cell.x<x||cell.x>=x+CHUNK_SIZE||cell.z<z||cell.z>=z+CHUNK_SIZE)index.delete(key);
+  return index;
+}
+function tilesFor(entries,cx,cz,exclusions=null,lift=PAVEMENT_LIFT,network=getOfficialNetwork()){
+  const index=restrictCells(indexFootprints(entries),cx,cz);
+  return meshFromTiles(surfaceTiles(index,exclusions),(x,z)=>officialRoadBase(x,z,network),lift);
+}
+function subSegment(a,b,s){
+  const t=clamp((s-a.s)/(b.s-a.s||1),0,1);
+  return {...lerp(a,b,t),...norm(a.tx+(b.tx-a.tx)*t,a.tz+(b.tz-a.tz)*t),s};
+}
+function dashPieces(seg,left,right,period,on,tag){
+  const {road,a,b}=seg,s0=Math.max(a.s,road.markStart),s1=Math.min(b.s,road.markEnd);
+  if(s1<=s0)return [];
+  const out=[];
+  for(let s=Math.floor(s0/period)*period;s<s1;s+=period){
+    const from=Math.max(s0,s),to=Math.min(s1,s+on);
+    if(to<=from)continue;
+    const e=section(subSegment(a,b,from),subSegment(a,b,to),left,right,tag);
+    if(e)out.push(e);
+  }
+  return out;
+}
+export function officialRoadChunk(cx,cz,network=getOfficialNetwork()){
+  const key=chunkKey(cx,cz),all=network.asphalt.get(key)??[],sidewalk=network.sidewalk.get(key)??[];
+  const segs=network.segments.get(key)??[],white=[...(network.paint.get(key)??[])],yellow=[];
+  for(const seg of segs){
+    const {road}=seg,half=road.width/2,solid=1e6;
+    for(const side of [-1,1]){
+      const edge=side*(half-.18);
+      white.push(...dashPieces(seg,edge-.06,edge+.06,solid,solid,road.id));
+      for(let i=1;i<road.lanes;i++){
+        const line=side*i*half/road.lanes;
+        white.push(...dashPieces(seg,line-.065,line+.065,7,3.1,road.id));
+      }
+    }
+    if(road.lanes===1)yellow.push(...dashPieces(seg,-.065,.065,7,3.1,road.id));
+    else for(const side of [-1,1]){
+      yellow.push(...dashPieces(seg,side*.14-.065,side*.14+.065,solid,solid,road.id));
+    }
+  }
+  const signals=network.signalIndex.get(key)??[],lamps=network.lampIndex.get(key)??[],bridges=network.bridgeIndex.get(key)??[];
+  if(!all.length&&!sidewalk.length&&!white.length&&!yellow.length&&!signals.length&&!lamps.length&&!bridges.length)return null;
+  const asphaltIndex=restrictCells(indexFootprints(all),cx,cz);
+  return {
+    asphalt:meshFromTiles(surfaceTiles(asphaltIndex),(x,z)=>officialRoadBase(x,z,network),PAVEMENT_LIFT),
+    sidewalk:tilesFor(sidewalk,cx,cz,asphaltIndex,PAVEMENT_LIFT+.016,network),
+    white:tilesFor(white,cx,cz,null,PAVEMENT_LIFT+.014,network),
+    yellow:tilesFor(yellow,cx,cz,null,PAVEMENT_LIFT+.014,network),
+    signals,lamps,bridges,
+  };
+}

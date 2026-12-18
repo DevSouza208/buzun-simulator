@@ -1,4 +1,4 @@
-# Buzun Simulator — 0.0.20
+# Buzun Simulator — 0.0.21
 
 Reinício do projeto. A versão anterior está preservada na branch `legacy`.
 
@@ -6,11 +6,19 @@ Reinício do projeto. A versão anterior está preservada na branch `legacy`.
 
 Use **Mapas** no HUD para selecionar:
 - **Zona de teste** (padrão): circuito, 75 imóveis, 140 acessos, calçadas, faixas, 13 aproximações com postes/semáforos e toda a física da v0.0.19, sem mudança nos sistemas de direção.
-- **Mapa oficial**: primeira versão do terreno de 8.000 × 8.000 m (64 km²), construído a partir do desenho de zoneamento e do relevo do idealizador. Oceano, canal, ilha, praia, costa rochosa e encostas; seis locais de inspeção (orla, centro, oeste, norte, nordeste e ilha). As ruas, pontes, prédios e equipamentos urbanos ainda não foram implantados neste mapa. A ilha é acessada pelo seletor de exploração por enquanto.
+- **Mapa oficial**: terreno de 8.000 × 8.000 m (64 km²) com **malha viária inicial navegável** extraída do desenho de zoneamento: aproximadamente 114,5 km, 265 trechos, 172 nós ligados, travessias, semáforos, postes, calçadas e pontes. Seis entradas na faixa de rodagem (orla, centro, oeste, norte, nordeste e ilha); a ilha também é conectada por estrada. Sem prédios nesta etapa.
 
-O mapa oficial preserva as proporções do desenho retangular dentro do mundo quadrado, com margens externas; utiliza uma grade de controle 257 × 257 (31,25 m entre amostras), interpolada continuamente nos vértices de 1 m dos chunks de 32 m. Altitudes iniciais aproximadas de -18 a 225 m; são parâmetros provisórios, não alturas aprovadas. A água é uma única malha no nível 0 e chunks totalmente submersos não geram malha. Não é necessário manter 62.500 chunks em memória. Há bloqueio da água, do limite de mapa e da área montanhosa externa. A física e as preferências são compartilhadas; a seleção de mapa/locais é feita via URL e recarrega a cena, evitando misturar objetos dos dois cenários.
+O mapa oficial preserva as proporções do desenho retangular dentro do mundo quadrado, com margens externas; utiliza uma grade de controle 257 × 257 (31,25 m entre amostras), interpolada continuamente nos vértices de 1 m dos chunks de 32 m. Altitudes iniciais aproximadas de -18 a 225 m; são parâmetros provisórios, não alturas aprovadas. A água é uma única malha no nível 0 e chunks totalmente submersos não geram malha. Não é necessário manter 62.500 chunks em memória. Há bloqueio da água, do limite de mapa e da área montanhosa externa, exceto nas vias que os atravessam dentro do mapa. A física e as preferências são compartilhadas; a seleção de mapa/locais é feita via URL e recarrega a cena, evitando misturar objetos dos dois cenários.
 
 A documentação do desenho original está em [MAPA_OFICIAL.md](MAPA_OFICIAL.md). O script offline `scripts/generate-official-terrain.py` recebe as imagens originais de zoneamento e relevo (Pillow, NumPy e SciPy apenas para geração dos dados). O jogo usa os dados numéricos pré-gerados em `src/official-terrain-data.js`, sem Python ou dependências adicionais no navegador. A malha atual é uma primeira aproximação do território, sujeita a ajuste visual e de altitude.
+
+## Rede viária oficial (v0.0.21)
+
+- 66 trechos de avenidas de 20,4 m (3 faixas por sentido) e 199 de ruas locais de 7,2 m (1 faixa por sentido); calçadas de 2,5 m e 2 m, respectivamente. Larguras provisórias, independentes da espessura gráfica dos traços. As curvas são arredondadas, as interseções têm união das superfícies e as pinturas convencionais são interrompidas antes das travessias.
+- 520 aproximações com faixas de pedestres, linhas de retenção e semáforos sincronizados por junção; 2.731 postes de iluminação (ainda decorativos, sem sistema noturno). As fases reaproveitam o sistema da zona de teste. Não há IA de trânsito, pedestres, fiscalização ou regras de conversão ainda.
+- Pontes preliminares nos trechos sobre água, com deck acima do nível 3,4 m, guardas e pilares. Altura de direção calculada sobre os mesmos triângulos do asfalto. Perfis longitudinais dos eixos com limite de 10% nas avenidas e 13% nas ruas, compartilhando alturas em cada cruzamento; a interpolação lateral e nas junções pode ter inclinações locais maiores. O terreno próximo às vias se ajusta aos perfis.
+- A malha vetorial em `src/official-road-data.js` é gerada offline por `scripts/generate-official-roads.py` a partir do mapa de zoneamento original (Pillow, NumPy, SciPy). `src/official-roads.js` contém índice espacial, geometria de asfalto, calçada, pintura, passabilidade e alturas. `src/official-road-render.js` gera e descarta os objetos dos chunks visíveis, com materiais compartilhados e postes/guardas instanciados.
+- Ainda são necessários refinamentos manuais de relevos, largura e raio de curva de cada via, entradas da rodovia, desníveis de viadutos/túneis e detalhamento de bairros. As pontes e cruzamentos estão na fase de infraestrutura, sem geometria arquitetônica definitiva.
 
 ## Zona de teste
 
@@ -80,7 +88,7 @@ Validação com `npm run verify`. Ao atualizar a versão em package.json, execut
 
 Siga reto por aproximadamente 29 m desde o spawn para o cruzamento na ladeira. Vire à direita para acessar a diagonal ascendente; cerca de 40 m depois está a bifurcação em Y. O braço superior continua subindo até a lateral leste do circuito; o inferior desce até outro encontro em T.
 
-Próxima etapa: validar a geografia do mapa oficial no PC/celular e, em seguida, implantar as avenidas da planta, com larguras variáveis, pontes e ruas por chunks. Reaproveitar os sistemas de junções, calçadas, faixas e semáforos desta zona de teste. As vias deste protótipo são finitas e agrupadas em cinco malhas estáticas; não devem ser copiadas como malhas globais para toda a cidade.
+Próxima etapa: validar os percursos do mapa oficial no PC/celular, ajustar pontes e curvas e povoar os setores com construções, sem alterar a zona de testes.
 
 ## Modelos da cidade
 

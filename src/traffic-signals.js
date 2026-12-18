@@ -1,6 +1,6 @@
 import * as THREE from 'https://cdn.jsdelivr.net/npm/three@0.180.0/build/three.module.js';
-import { terrainHeight } from './world.js?v=0.0.20';
-import { lightAt } from './traffic.js?v=0.0.20';
+import { terrainHeight } from './world.js?v=0.0.21';
+import { lightAt } from './traffic.js?v=0.0.21';
 
 const LAMPS=['red','yellow','green'];
 const COLORS={
@@ -8,7 +8,7 @@ const COLORS={
   yellow:['#4d4024','#ffdc38'],
   green:['#234033','#48ff78'],
 };
-export function createTrafficSignals(scene,layout){
+export function createTrafficSignals(scene,layout,{heightAt=terrainHeight,initialTime=0}={}){
   const signals=layout.approaches.filter(approach=>approach.signal);
   const group=new THREE.Group();group.name='traffic-signals';
   scene.add(group);
@@ -33,7 +33,7 @@ export function createTrafficSignals(scene,layout){
   }
   for(let i=0;i<signals.length;i++){
     const {x,z,ox,oz}=signals[i].signal;
-    const ground=terrainHeight(x,z),yaw=Math.atan2(ox,oz);
+    const ground=heightAt(x,z),yaw=Math.atan2(ox,oz);
     setMatrix(poles,i,x,ground+1.55,z,yaw);
     setMatrix(heads,i,x,ground+3.35,z,yaw);
     for(let j=0;j<3;j++){
@@ -45,7 +45,7 @@ export function createTrafficSignals(scene,layout){
     mesh.computeBoundingSphere();
     group.add(mesh);
   }
-  let time=0;
+  let time=initialTime;
   function update(elapsed){
     if(Number.isFinite(elapsed)&&elapsed>0)time+=elapsed;
     let changed=false;
