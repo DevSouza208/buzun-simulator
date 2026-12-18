@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import {getOfficialNetwork,createOfficialBasePaths,ROAD_TYPES,BRIDGE_LEVEL,pointAtRoad,isOfficialPaved,isRoadMapPassable,officialRoadBase,officialRoadSurfaceHeight,officialDrivingHeight,roadTerrainHeight,officialRoadChunk,getRoadMapSpawn,canDriveRoadMap,stopAtRoadMapBoundary} from '../src/official-roads.js';
+import {sidewalkBase,getOfficialNetwork,createOfficialBasePaths,ROAD_TYPES,BRIDGE_LEVEL,pointAtRoad,isOfficialPaved,isRoadMapPassable,officialRoadBase,officialRoadSurfaceHeight,officialDrivingHeight,roadTerrainHeight,officialRoadChunk,getRoadMapSpawn,canDriveRoadMap,stopAtRoadMapBoundary} from '../src/official-roads.js';
 import {OFFICIAL_SPAWNS,officialTerrainHeight,coastDistance,isOfficialSand} from '../src/official-map.js';
 import {urbanZoneAt,isBuildingZone} from '../src/official-urban.js';
 import {VEHICLE_CATALOG} from '../src/vehicle-catalog.js';
@@ -51,7 +51,10 @@ test('visible road meshes are bounded to their chunk and preserve surface elevat
       assert.ok(x>=c.x*CHUNK_SIZE-1e-6&&x<=(c.x+1)*CHUNK_SIZE+1e-6);
       assert.ok(z>=c.z*CHUNK_SIZE-1e-6&&z<=(c.z+1)*CHUNK_SIZE+1e-6);
       assert.ok(y>=roadTerrainHeight(x,z,n)-1e-6);
-      assert.ok(Math.abs(y-(k==='sidewalk'?officialRoadBase(x,z,n):officialRoadSurfaceHeight(x,z,n)))<.1);
+      if(k==='sidewalk'){
+        const lift=y-sidewalkBase(x,z,n)-.055;
+        assert.ok(Math.abs(y-officialRoadBase(x,z,n))<1e-6||lift>=.0059&&lift<=.1501);
+      }else assert.ok(Math.abs(y-officialRoadSurfaceHeight(x,z,n))<.1);
     }
   }
 });

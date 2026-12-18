@@ -1,35 +1,35 @@
 import * as THREE from 'https://cdn.jsdelivr.net/npm/three@0.180.0/build/three.module.js';
-import { createKitCar, disposeCar } from './kit-car.js?v=0.0.31';
-import { DEFAULT_VEHICLE, PROTOTYPE_VEHICLE } from './vehicle-catalog.js?v=0.0.31';
-import { bindGarage } from './garage.js?v=0.0.31';
-import { createCar } from './car.js?v=0.0.31';
-import { createInput } from './input.js?v=0.0.31';
-import { createTerrain } from './terrain.js?v=0.0.31';
-import { createTrafficLayout } from './traffic.js?v=0.0.31';
-import { createCityLayout, indexCity, stopAtBuilding, cityGroundHeight, collidesWithCity } from './city-layout.js?v=0.0.31';
-import { createCity } from './city.js?v=0.0.31';
-import { createRoads } from './roads.js?v=0.0.31';
-import { SPAWN as TEST_SPAWN, elevation as testElevation, terrainHeight as testTerrainHeight, drivingHeight as testDrivingHeight } from './world.js?v=0.0.31';
-import { sampleVehicleGround } from './vehicle-ground.js?v=0.0.31';
-import { CHUNK_SIZE,chunkAt,pumpChunkStreams } from './chunks.js?v=0.0.31';
-import { bindSettings, getRenderDistance, getControls } from './settings.js?v=0.0.31';
-import { createVehicleState, stepVehicle, MAX_FORWARD_SPEED, forwardSpeedLimit, reverseSpeedLimit, FIXED_STEP, worldKphToGameKph, gameKphToWorldKph, selectGear, GEARS } from './driving.js?v=0.0.31';
-import { getBindings,bindingLabel,findBinding,activeGamepad,actionValue,gamepadValue } from './bindings.js?v=0.0.31';
-import { bindGearSelector } from './gear-controls.js?v=0.0.31';
-import { createFixedClock, createFrameMeter, chaseFraming, createTravelMeter } from './frame-timing.js?v=0.0.31';
+import { createKitCar, disposeCar } from './kit-car.js?v=0.0.32';
+import { DEFAULT_VEHICLE, PROTOTYPE_VEHICLE } from './vehicle-catalog.js?v=0.0.32';
+import { bindGarage } from './garage.js?v=0.0.32';
+import { createCar } from './car.js?v=0.0.32';
+import { createInput } from './input.js?v=0.0.32';
+import { createTerrain } from './terrain.js?v=0.0.32';
+import { createTrafficLayout } from './traffic.js?v=0.0.32';
+import { createCityLayout, indexCity, stopAtBuilding, cityGroundHeight, collidesWithCity } from './city-layout.js?v=0.0.32';
+import { createCity } from './city.js?v=0.0.32';
+import { createRoads } from './roads.js?v=0.0.32';
+import { SPAWN as TEST_SPAWN, elevation as testElevation, terrainHeight as testTerrainHeight, drivingHeight as testDrivingHeight } from './world.js?v=0.0.32';
+import { sampleVehicleGround } from './vehicle-ground.js?v=0.0.32';
+import { CHUNK_SIZE,chunkAt,pumpChunkStreams } from './chunks.js?v=0.0.32';
+import { bindSettings, getRenderDistance, getControls } from './settings.js?v=0.0.32';
+import { createVehicleState, stepVehicle, MAX_FORWARD_SPEED, forwardSpeedLimit, reverseSpeedLimit, FIXED_STEP, worldKphToGameKph, gameKphToWorldKph, selectGear, GEARS } from './driving.js?v=0.0.32';
+import { getBindings,bindingLabel,findBinding,activeGamepad,actionValue,gamepadValue } from './bindings.js?v=0.0.32';
+import { bindGearSelector } from './gear-controls.js?v=0.0.32';
+import { createFixedClock, createFrameMeter, chaseFraming, createTravelMeter } from './frame-timing.js?v=0.0.32';
 
-import { SEA_LEVEL, officialColorAt, readMapSelection } from './official-map.js?v=0.0.31';
-import { getOfficialNetwork, getRoadMapSpawn, canDriveRoadMap, stopAtRoadMapBoundary, officialDrivingHeight, isOfficialPaved } from './official-roads.js?v=0.0.31';
-import {createEdits,readEdits,emptyEdits,storageKey} from './map-edits.js?v=0.0.31';
-import {bindEditor} from './editor.js?v=0.0.31';
-import {decodeOfficialLots,officialCityElevation,officialCityTerrainHeight} from './official-city-layout.js?v=0.0.31';
-import {LOT_PARTS} from './official-lots-data.js?v=0.0.31';
-import { createOfficialRoadRender } from './official-road-render.js?v=0.0.31';
-import { bindNavigationMap } from './navigation-map.js?v=0.0.31';
-import { bindMapPicker } from './map-picker.js?v=0.0.31';
-import { createDayClock } from './day-night.js?v=0.0.31';
-import { createSkyRenderer } from './sky-render.js?v=0.0.31';
-import { bindDebugTerminal } from './debug-terminal.js?v=0.0.31';
+import { SEA_LEVEL, officialColorAt, readMapSelection } from './official-map.js?v=0.0.32';
+import { getOfficialNetwork, getRoadMapSpawn, canDriveRoadMap, stopAtRoadMapBoundary, officialDrivingHeight, isOfficialPaved } from './official-roads.js?v=0.0.32';
+import {createEdits,readEdits,emptyEdits,storageKey} from './map-edits.js?v=0.0.32';
+import {bindEditor} from './editor.js?v=0.0.32';
+import {decodeOfficialLots,officialCityElevation,officialCityTerrainHeight} from './official-city-layout.js?v=0.0.32';
+import {LOT_PARTS} from './official-lots-data.js?v=0.0.32';
+import { createOfficialRoadRender } from './official-road-render.js?v=0.0.32';
+import { bindNavigationMap } from './navigation-map.js?v=0.0.32';
+import { bindMapPicker } from './map-picker.js?v=0.0.32';
+import { createDayClock } from './day-night.js?v=0.0.32';
+import { createSkyRenderer } from './sky-render.js?v=0.0.32';
+import { bindDebugTerminal } from './debug-terminal.js?v=0.0.32';
 
 const selection=readMapSelection(location.search);
 const official=selection.id==='official';
@@ -491,7 +491,7 @@ if(official)editor=bindEditor({canvas,scene,edits,player:()=>player,heightAt:ter
   canOpen:()=>!paused&&!loadingWorld,
   pause(){pauseGame();scene.fog.near=800;scene.fog.far=900;},
   focus(x,z){updateWorld({x,z});},
-  refresh(x,z){terrain.invalidate(x,z,36);city.invalidate(x,z,46);},
+  refresh(x,z){officialRoadRender.invalidate(x,z,32);terrain.invalidate(x,z,36);city.invalidate(x,z,46);},
   resume(){applyRenderDistance();updateWorld();updateScene(0);updateCamera(0,true);resumeGame();if(streams.some(s=>s.remaining))beginLoading();}
 });
 function renderScene(){

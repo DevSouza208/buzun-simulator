@@ -1,9 +1,9 @@
 // Lotes vetoriais em metros: geometria e colisão independentes de Three.js.
-import { ROADS, roadLength, pointOnRoad, roadFootprints, terrainHeight } from './world.js?v=0.0.31';
-import { indexFootprints, intersectConvex } from './road-surface.js?v=0.0.31';
-import { chunkAt, chunkKey, CHUNK_SIZE } from './chunks.js?v=0.0.31';
-import { facadeSize, buildAccesses, accessHeightAt } from './city-access.js?v=0.0.31';
-import { CITY_MODELS } from './city-models.js?v=0.0.31';
+import { ROADS, roadLength, pointOnRoad, roadFootprints, terrainHeight } from './world.js?v=0.0.32';
+import { indexFootprints, intersectConvex } from './road-surface.js?v=0.0.32';
+import { chunkAt, chunkKey, CHUNK_SIZE } from './chunks.js?v=0.0.32';
+import { facadeSize, buildAccesses, accessHeightAt } from './city-access.js?v=0.0.32';
+import { CITY_MODELS } from './city-models.js?v=0.0.32';
 
 export const SIDEWALK_WIDTH = 2;
 export function rectangle(x,z,yaw,width,depth){
@@ -100,7 +100,7 @@ export function indexCity(lots){
   return {byChunk,collisionChunks,accessChunks};
 }
 export function cityGroundHeight(index,x,z,ground=terrainHeight){
-  const c=chunkAt(x,z);let y=ground(x,z);
+  const c=chunkAt(x,z);let y=Math.max(ground(x,z),index.alleyAt?.(x,z)??-Infinity);
   for(const access of index.accessAt?index.accessAt(x,z):(index.accessChunks.get(chunkKey(c.x,c.z))??[]))
     y=Math.max(y,accessHeightAt(access,x,z));
   return y;

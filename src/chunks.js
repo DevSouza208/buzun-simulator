@@ -108,6 +108,8 @@ export function createChunkStream({create,dispose,deferred=false,prepare=null}) 
     active.clear();wanted.clear();signature=null;
   }
   function invalidate(x,z,radius){
+    if(inFlight)epoch++;
+    ready=null;
     for(const [key,p] of wanted){
       if(!active.has(key)||Math.abs((p.x+.5)*CHUNK_SIZE-x)>radius+CHUNK_SIZE/2||Math.abs((p.z+.5)*CHUNK_SIZE-z)>radius+CHUNK_SIZE/2)continue;
       dispose(active.get(key));active.delete(key);

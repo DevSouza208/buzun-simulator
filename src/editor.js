@@ -1,7 +1,7 @@
 import * as THREE from 'https://cdn.jsdelivr.net/npm/three@0.180.0/build/three.module.js';
-import {partsOf,projection} from './paving.js?v=0.0.31';
-import {CITY_MODELS} from './city-models.js?v=0.0.31';
-import {dimensions,keyOf,props,storageKey} from './map-edits.js?v=0.0.31';
+import {partsOf,projection} from './paving.js?v=0.0.32';
+import {CITY_MODELS} from './city-models.js?v=0.0.32';
+import {dimensions,keyOf,props,storageKey} from './map-edits.js?v=0.0.32';
 
 export function bindEditor({canvas,scene,edits,player,heightAt,pause,resume,refresh,focus,canOpen}){
   const button=document.getElementById('edit-map'),panel=document.createElement('aside');
@@ -10,7 +10,7 @@ export function bindEditor({canvas,scene,edits,player,heightAt,pause,resume,refr
   const names=['Casa térrea A','Casa térrea H','Sobrado K','Casa com garagem','Comércio A','Comércio C','Comércio E','Torre A','Torre E','Galpão G','Galpão H','Galpão P'];
   panel.innerHTML=`
     <div class="ed-row"><strong>Editar cidade</strong><button id="leave">Voltar ao jogo</button></div>
-    <select aria-label="Ferramenta" id="tool"><option value="pick">Selecionar e mover</option><option value="path">Desenhar calçada</option><option value="walk" hidden>Calçada antiga</option>
+    <select aria-label="Ferramenta" id="tool"><option value="pick">Selecionar e mover</option><option value="path">Desenhar viela / calçada</option><option value="walk" hidden>Calçada antiga</option>
     <optgroup label="Construções">${names.map((name,i)=>'<option value="house:'+i+'">'+name+'</option>').join('')}</optgroup>
     <optgroup label="Árvores e objetos">${['Árvore pequena','Árvore grande','Pinheiro','Pinheiro curvo','Banco'].map((name,i)=>'<option value="prop:'+i+'">'+name+'</option>').join('')}</optgroup></select>
     <div class="ed-row"><button id="minus" aria-label="Afastar">−</button><button id="plus" aria-label="Aproximar">+</button><button id="center">Ir ao carro</button></div>
@@ -62,7 +62,7 @@ export function bindEditor({canvas,scene,edits,player,heightAt,pause,resume,refr
     $('metres').textContent=length.toFixed(1)+' m · '+o.points.length+' pontos';
     $('backPoint').disabled=!o.points.length;
     if(!hover)$('apply').disabled=o.points.length<2||!!error;
-    hint(error||'Arraste para desenhar ou clique ponto a ponto. Aplicar termina a calçada.');
+    hint(error||'Arraste para desenhar ou clique ponto a ponto. Aplicar conecta as portas próximas.');
   }
   function ground(e){
     mouse.set(e.clientX/innerWidth*2-1,1-e.clientY/innerHeight*2);ray.setFromCamera(mouse,camera);

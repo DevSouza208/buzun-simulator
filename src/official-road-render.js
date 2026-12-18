@@ -1,9 +1,9 @@
 import * as THREE from 'https://cdn.jsdelivr.net/npm/three@0.180.0/build/three.module.js';
-import { createChunkStream } from './chunks.js?v=0.0.31';
-import { officialRoadChunk,officialDrivingHeight,officialRoadBase,PAVEMENT_LIFT } from './official-roads.js?v=0.0.31';
-import { createRoadWorker } from './road-worker-client.js?v=0.0.31';
-import { createTrafficSignals } from './traffic-signals.js?v=0.0.31';
-import { officialTerrainHeight } from './official-map.js?v=0.0.31';
+import { createChunkStream } from './chunks.js?v=0.0.32';
+import { officialRoadChunk,officialDrivingHeight,officialRoadBase,PAVEMENT_LIFT } from './official-roads.js?v=0.0.32';
+import { createRoadWorker } from './road-worker-client.js?v=0.0.32';
+import { createTrafficSignals } from './traffic-signals.js?v=0.0.32';
+import { officialTerrainHeight } from './official-map.js?v=0.0.32';
 
 // The same material/geometry resources are reused by every active chunk.
 // Only the tiny visible section of the 115 km network is triangulated.
@@ -11,6 +11,7 @@ export function createOfficialRoadRender(scene,network){
   const group=new THREE.Group();group.name='official-road-chunks';scene.add(group);
   const palette={asphalt:'#42494a',sidewalk:'#b9b9ab',white:'#f1f0df',yellow:'#e0b953'};
   const materials=Object.fromEntries(Object.entries(palette).map(([k,color])=>[k,new THREE.MeshLambertMaterial({color,polygonOffset:true,polygonOffsetFactor:-1,polygonOffsetUnits:-1})]));
+  materials.sidewalk.side=THREE.DoubleSide;
   const metal=new THREE.MeshLambertMaterial({color:'#5a6864'});
   const concrete=new THREE.MeshLambertMaterial({color:'#9a9b92'});
   const lampMaterial=new THREE.MeshLambertMaterial({color:'#e0e0c8'});
@@ -101,6 +102,7 @@ export function createOfficialRoadRender(scene,network){
     },
   });
   return {
+    invalidate:stream.invalidate,
     update(x,z,radius){return stream.update(x,z,radius);},pump:stream.pump,
     get remaining(){return stream.remaining;},get targetSize(){return stream.targetSize;},get size(){return stream.size;},
     setNight(amount){lampMaterial.emissive.set('#ffe8b0');lampMaterial.emissiveIntensity=2.2*amount;},

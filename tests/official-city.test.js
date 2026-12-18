@@ -60,3 +60,41 @@ test('humps are spaced on residential local roads and geometry follows the physi
     assert.ok(Math.abs(y-officialRoadSurfaceHeight(x,z,n)-.055)<.002);
   }
 });
+
+import {curbHeight} from '../src/curbs.js';
+import {alleyHeight,partsOf} from '../src/paving.js';
+import {localToWorld} from '../src/city-access.js';
+import {indexBounds,polyBounds} from '../src/official-city-layout.js';
+test('curbs rise 15 cm and drop at crossings and garage doors',()=>{
+  assert.equal(curbHeight(0,0,[]),.15);
+  for(const cuts of [n.crossings,n.garages]){
+    assert.ok(cuts.size>50);
+    const c=cuts.values().next().value[0];
+    assert.equal(curbHeight(c.x,c.z,[c]),.006);
+    assert.equal(curbHeight(c.x+6*c.tx,c.z+6*c.tz,[c]),.15);
+  }
+});
+test('alley retains the longitudinal grade but limits cross slope',()=>{
+  const parts=partsOf({id:'a',width:2,points:[{x:0,z:0},{x:10,z:0}]});
+  const h=(x,z)=>alleyHeight(parts,x,z,(a,b)=>a*.12+b*.28);
+  assert.ok(Math.abs(h(8,0)-h(2,0)-.72)<1e-6);
+  assert.ok(Math.abs(h(3,1)-h(3,-1))<=.04001);
+});
+test('rear doors discover nearby alleys and lose the link on deletion',()=>{
+  let found=false;
+  for(const l of lots.slice(0,300)){
+    const door=l.model.entrances.find(d=>d.rear);
+    if(!door)continue;
+    const points=[-3,3].map(dx=>localToWorld(l,door.x+dx,-l.depth/2-5));
+    index.paving=new Map();
+    for(const part of partsOf({id:'test',width:2,points}))indexBounds(index.paving,polyBounds(part.polygon),part);
+    index.clearAccess();
+    const a=index.accessFor(l).find(a=>a.door.rear&&a.destination==='alley');
+    if(!a)continue;
+    assert.ok(a.sections.every(([p,q])=>Math.abs(p.y-q.y)<.001));
+    index.paving.clear();index.clearAccess();
+    assert.ok(!index.accessFor(l).some(a=>a.destination==='alley'));
+    found=true;break;
+  }
+  assert.ok(found);
+});

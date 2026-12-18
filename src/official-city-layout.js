@@ -1,13 +1,15 @@
-import {drape} from './paving.js?v=0.0.31';
-import {coastDistance,constrainCoast} from './official-map.js?v=0.0.31';
+import {doorLink} from './door-links.js?v=0.0.32';
+import {alleyHeight} from './paving.js?v=0.0.32';
+import {drape} from './paving.js?v=0.0.32';
+import {coastDistance,constrainCoast} from './official-map.js?v=0.0.32';
 // Fixed metric lots for the authored road network. Low-cost CPU descriptors;
 // buildings, pads and entrances are rendered only in the active chunks.
-import {CITY_MODELS} from './city-models.js?v=0.0.31';
-import {rectangle,indexCity} from './city-layout.js?v=0.0.31';
-import {facadeSize,buildAccesses} from './city-access.js?v=0.0.31';
-import {pointAtRoad,roadTerrainElevation,roadTerrainHeight,isOfficialPaved,officialDrivingHeight} from './official-roads.js?v=0.0.31';
-import {chunkAt,chunkKey,CHUNK_SIZE} from './chunks.js?v=0.0.31';
-import {intersectConvex} from './road-surface.js?v=0.0.31';
+import {CITY_MODELS} from './city-models.js?v=0.0.32';
+import {rectangle,indexCity} from './city-layout.js?v=0.0.32';
+import {facadeSize,buildAccesses,localToWorld} from './city-access.js?v=0.0.32';
+import {addCurbCut,pointAtRoad,roadTerrainElevation,roadTerrainHeight,isOfficialPaved,officialDrivingHeight} from './official-roads.js?v=0.0.32';
+import {chunkAt,chunkKey,CHUNK_SIZE} from './chunks.js?v=0.0.32';
+import {intersectConvex,pointInConvex} from './road-surface.js?v=0.0.32';
 
 export const LOT_RECORD_BYTES=9;
 const PAD_MARGIN=.75,PAD_BLEND=4.5;
@@ -83,16 +85,33 @@ export function officialCityTerrainHeight(x,z,index,network){
 export function createOfficialCityIndex(lots,network,target={}){
   const index=Object.assign(target,indexCity(lots)),padChunks=new Map(),cache=new Map();
   index.padChunks=padChunks;
-  for(const l of lots){indexBounds(padChunks,l.padBounds,l);indexBounds(index.accessChunks,l.accessBounds,l);}
+  network.garages=new Map();
+  for(const l of lots)for(const door of l.model.entrances){
+    if(door.kind!=='garage')continue;
+    if(!l.manual){
+      const road=network.roads[l.roadIndex],p=pointAtRoad(road,l.s-l.side*door.x);
+      const reach=l.side*(road.width/2+road.sidewalk/2);
+      addCurbCut(network.garages,{x:p.x-p.tz*reach,z:p.z+p.tx*reach},p,door.width/2+.2,road.sidewalk/2+.6);
+    }else for(let d=0;d<12;d+=.25){
+      const p=localToWorld(l,door.x,l.depth/2+d);
+      if(!isOfficialPaved(p.x,p.z,network))continue;
+      addCurbCut(network.garages,p,{tx:Math.cos(l.yaw),tz:-Math.sin(l.yaw)},door.width/2+.2,3);break;
+    }
+  }
+  for(const l of lots){indexBounds(padChunks,l.padBounds,l);l.accessBounds=polyBounds(rectangle(l.x,l.z,l.yaw,l.width+4,l.depth+26));indexBounds(index.accessChunks,l.accessBounds,l);}
   const terrain=(x,z)=>officialCityTerrainHeight(x,z,index,network);
   index.clearAccess=()=>cache.clear();
   index.accessFor=lot=>{
-    if(lot.manual)return [];
+
     if(cache.has(lot.id)){const value=cache.get(lot.id);cache.delete(lot.id);cache.set(lot.id,value);return value;}
     const road=network.roads[lot.roadIndex];
-    const accesses=buildAccesses(lot,road,lot.s,lot.side,road.sidewalk,terrain,{
+    const fallback=lot.manual?[]:buildAccesses(lot,road,lot.s,lot.side,road.sidewalk,terrain,{
       pointAt:pointAtRoad,sidewalkHeightAt:(x,z)=>officialDrivingHeight(x,z,network)
-    }).filter(a=>{
+    });
+    const accesses=lot.model.entrances.map(door=>{
+      const link=doorLink(lot,door,index,network,terrain);
+      return link&&link.slope<=.5?link:fallback.find(a=>a.door===door);
+    }).filter(Boolean).filter(a=>{
       if(a.slope>.5)return false;
       // A ramp must not cross a neighbor's footprint or the asphalt.
       const seen=new Set();
@@ -108,12 +127,17 @@ export function createOfficialCityIndex(lots,network,target={}){
       return true;
     });
     for(const a of accesses){
+      if(a.destination)continue;
       // Use the same draped triangles for rendering and wheel contacts.
       a.triangles=drape(a.polygons,terrain,.046);
       a.sections=a.sections.map(pair=>pair.map(p=>({...p,y:terrain(p.x,p.z)+.046})));
     }
     if(cache.size>=600)cache.delete(cache.keys().next().value);
     cache.set(lot.id,accesses);return accesses;
+  };
+  index.alleyAt=(x,z)=>{
+    const c=chunkAt(x,z),parts=index.paving?.get(chunkKey(c.x,c.z));
+    return parts?.some(p=>pointInConvex(p.polygon,x,z))?alleyHeight(parts,x,z,terrain):-Infinity;
   };
   index.accessAt=(x,z)=>{
     const c=chunkAt(x,z),p={x,z},out=[];

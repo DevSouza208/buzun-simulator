@@ -1,6 +1,7 @@
-import {rectangle} from './city-layout.js?v=0.0.31';
-import {indexFootprints,surfaceTiles,meshFromTiles} from './road-surface.js?v=0.0.31';
-import {CHUNK_SIZE,chunkKey} from './chunks.js?v=0.0.31';
+import {curbWalls} from './curbs.js?v=0.0.32';
+import {rectangle} from './city-layout.js?v=0.0.32';
+import {indexFootprints,surfaceTiles,meshFromTiles} from './road-surface.js?v=0.0.32';
+import {CHUNK_SIZE,chunkKey} from './chunks.js?v=0.0.32';
 
 export function partsOf(path){
   if(path.type==='walk'){
@@ -40,7 +41,8 @@ export function pavingMesh(parts,cx,cz,network,heightAt){
   const cells=indexFootprints(parts);
   for(const [key,c] of cells)if(Math.floor(c.x/CHUNK_SIZE)!==cx||Math.floor(c.z/CHUNK_SIZE)!==cz)cells.delete(key);
   const streets=network.sidewalk.get(chunkKey(cx,cz))??[];
-  return meshFromTiles(surfaceTiles(cells,indexFootprints(streets)),heightAt,.04);
+  const mesh=meshFromTiles(surfaceTiles(cells,indexFootprints(streets)),(x,z)=>alleyHeight(parts,x,z,heightAt),0);
+  return curbWalls(mesh,heightAt,cx*CHUNK_SIZE,cz*CHUNK_SIZE,CHUNK_SIZE);
 }
 
 // Clip at every 1 m terrain triangle, including the diagonal, before
@@ -52,4 +54,22 @@ export function drape(polygons,heightAt,lift=.035){
     const points=poly.map(p=>({...p,y:heightAt(p.x,p.z)+lift}));
     return points.slice(2).map((p,i)=>[points[0],points[i+1],p]);
   }));
+}
+
+// Follow longitudinal relief, limiting sideways tilt to 2%. Support the
+// uphill edge, leaving a small retaining face on the downhill side.
+export function alleyHeight(parts,x,z,terrain){
+  let best=Infinity,closest;
+  for(const part of parts){
+    if(part.a===part.b)continue;
+    const {distance}=projection(part,x,z);
+    if(distance<best){best=distance;closest=part;}
+  }
+  if(!closest)return terrain(x,z)+.04;
+  const {a,b,width}=closest,dx=b.x-a.x,dz=b.z-a.z,len=Math.hypot(dx,dz)||1;
+  const nx=-dz/len,nz=dx/len,offset=(x-a.x)*nx+(z-a.z)*nz;
+  const cx=x-nx*offset,cz=z-nz*offset,r=width*.5;
+  const left=terrain(cx-nx*r,cz-nz*r),right=terrain(cx+nx*r,cz+nz*r);
+  const slope=Math.max(-.02,Math.min(.02,(right-left)/width));
+  return Math.max(left+slope*r,right-slope*r,terrain(cx,cz))+slope*offset+.04;
 }
