@@ -17,6 +17,7 @@
       <button type="button" id="map-button" aria-haspopup="dialog">Mapas</button>
       <button type="button" id="garage-button" aria-haspopup="dialog">Garagem</button>
       <button type="button" id="edit-map" hidden>Editor</button>
+      <button type="button" id="radio-button" aria-haspopup="dialog">Sua Rádio</button>
       <button type="button" id="settings-button" title="Ajustes (Esc)" aria-haspopup="dialog">Ajustes</button>
     </div>
   </header>
@@ -226,5 +227,35 @@
       console.error(error);
     });
   </script>
+<dialog id="radio-dialog" class="settings-dialog" aria-labelledby="radio-title">
+<header class="settings-header"><h1 id="radio-title">Sua Rádio</h1><button type="button" id="radio-close" aria-label="Fechar rádio">×</button></header>
+<p class="setting-note">Escolha uma pasta de músicas do seu computador. Nenhum arquivo será enviado.</p>
+<label for="radio-folder">Selecionar pasta</label><input id="radio-folder" type="file" webkitdirectory multiple>
+<p id="radio-track" role="status">Nenhuma música selecionada</p>
+<div style="display:flex;gap:8px;flex-wrap:wrap"><button type="button" id="radio-prev">Anterior</button><button type="button" id="radio-power" aria-pressed="false">Ligar</button><button type="button" id="radio-next">Próxima</button><button type="button" id="radio-shuffle" aria-pressed="false">Aleatório</button></div>
+<div class="setting-label"><label for="radio-volume">Volume</label><output id="radio-volume-value">50%</output></div><input id="radio-volume" type="range" min="0" max="100" value="50">
+<p class="setting-note" id="radio-count"></p>
+</dialog>
+<script type="module">
+const el=id=>document.getElementById(id);
+const dialog=el('radio-dialog'), audio=new Audio();
+audio.preload='none';
+let tracks=[], index=0, url=null, enabled=false, shuffle=false;
+function power(on){enabled=on;el('radio-power').textContent=on?'Desligar':'Ligar';el('radio-power').setAttribute('aria-pressed',String(on));if(!on)audio.pause();}
+function volume(){audio.volume=Number(el('radio-volume').value)/100;el('radio-volume-value').textContent=el('radio-volume').value+'%';try{localStorage.setItem('buzun-radio-volume',el('radio-volume').value)}catch{}}
+try{const saved=localStorage.getItem('buzun-radio-volume');if(saved!==null)el('radio-volume').value=saved}catch{}
+volume();el('radio-volume').addEventListener('input',volume);
+function play(){if(!tracks.length){power(false);el('radio-track').textContent='Selecione uma pasta primeiro';return;}power(true);audio.play().catch(()=>{power(false);el('radio-track').textContent='Não foi possível reproduzir: '+tracks[index].name;});}
+function load(i){if(!tracks.length)return;audio.pause();audio.removeAttribute('src');audio.load();if(url)URL.revokeObjectURL(url);index=(i+tracks.length)%tracks.length;url=URL.createObjectURL(tracks[index]);audio.src=url;el('radio-track').textContent=tracks[index].name.replace(/\.[^.]+$/,'');if(enabled)play();}
+function next(){load(shuffle&&tracks.length>1?index+1+Math.floor(Math.random()*(tracks.length-1)):index+1);}
+el('radio-button').onclick=()=>{if(!dialog.open)dialog.showModal();};
+el('radio-close').onclick=()=>dialog.close();
+el('radio-folder').onchange=e=>{tracks=Array.from(e.target.files).filter(f=>/\.(mp3|ogg|opus|wav|m4a|aac|flac|webm)$/i.test(f.name)).sort((a,b)=>a.webkitRelativePath.localeCompare(b.webkitRelativePath,undefined,{numeric:true}));el('radio-count').textContent=tracks.length+' faixa(s)';if(tracks.length){power(true);load(0);}else{power(false);audio.removeAttribute('src');audio.load();if(url)URL.revokeObjectURL(url);url=null;el('radio-track').textContent='Nenhuma música compatível encontrada';}};
+el('radio-power').onclick=()=>enabled?power(false):play();
+el('radio-prev').onclick=()=>load(index-1);
+el('radio-next').onclick=next;
+el('radio-shuffle').onclick=()=>{shuffle=!shuffle;el('radio-shuffle').setAttribute('aria-pressed',String(shuffle));};
+audio.addEventListener('ended',()=>{if(enabled)next();});
+</script>
 </body>
 </html>
