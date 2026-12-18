@@ -1,6 +1,6 @@
-import { MAP_SIZE, HALF_MAP, OFFICIAL_SPAWNS, officialElevation, officialColorAt, readMapSelection } from './official-map.js?v=0.0.25';
+import { MAP_SIZE, HALF_MAP, OFFICIAL_SPAWNS, officialElevation, officialColorAt, readMapSelection } from './official-map.js?v=0.0.26';
 
-import {getRoadMapSpawn,getOfficialNetwork} from './official-roads.js?v=0.0.25';
+import {getRoadMapSpawn,getOfficialNetwork} from './official-roads.js?v=0.0.26';
 
 function drawOverview(canvas,spawnId) {
   const ctx=canvas.getContext('2d'),size=canvas.width;

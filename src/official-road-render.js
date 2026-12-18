@@ -1,9 +1,9 @@
 import * as THREE from 'https://cdn.jsdelivr.net/npm/three@0.180.0/build/three.module.js';
-import { createChunkStream } from './chunks.js?v=0.0.25';
-import { officialRoadChunk,officialDrivingHeight,officialRoadBase,PAVEMENT_LIFT } from './official-roads.js?v=0.0.25';
-import { createRoadWorker } from './road-worker-client.js?v=0.0.25';
-import { createTrafficSignals } from './traffic-signals.js?v=0.0.25';
-import { officialTerrainHeight } from './official-map.js?v=0.0.25';
+import { createChunkStream } from './chunks.js?v=0.0.26';
+import { officialRoadChunk,officialDrivingHeight,officialRoadBase,PAVEMENT_LIFT } from './official-roads.js?v=0.0.26';
+import { createRoadWorker } from './road-worker-client.js?v=0.0.26';
+import { createTrafficSignals } from './traffic-signals.js?v=0.0.26';
+import { officialTerrainHeight } from './official-map.js?v=0.0.26';
 
 // The same material/geometry resources are reused by every active chunk.
 // Only the tiny visible section of the 115 km network is triangulated.
@@ -103,6 +103,7 @@ export function createOfficialRoadRender(scene,network){
   return {
     update(x,z,radius){return stream.update(x,z,radius);},pump:stream.pump,
     get remaining(){return stream.remaining;},get targetSize(){return stream.targetSize;},get size(){return stream.size;},
+    setNight(amount){lampMaterial.emissive.set('#ffe8b0');lampMaterial.emissiveIntensity=2.2*amount;},
     tick(dt){if(dt>0){time+=dt;for(const s of activeSignals)s.update(dt);}},
     dispose(){stream.clear();worker.dispose();scene.remove(group);for(const g of sharedGeometries)g.dispose();for(const m of sharedMaterials)m.dispose();},
   };

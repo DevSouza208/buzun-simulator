@@ -1,30 +1,33 @@
 import * as THREE from 'https://cdn.jsdelivr.net/npm/three@0.180.0/build/three.module.js';
-import { createKitCar, disposeCar } from './kit-car.js?v=0.0.25';
-import { DEFAULT_VEHICLE, PROTOTYPE_VEHICLE } from './vehicle-catalog.js?v=0.0.25';
-import { bindGarage } from './garage.js?v=0.0.25';
-import { createCar } from './car.js?v=0.0.25';
-import { createInput } from './input.js?v=0.0.25';
-import { createTerrain } from './terrain.js?v=0.0.25';
-import { createTrafficLayout } from './traffic.js?v=0.0.25';
-import { createCityLayout, indexCity, stopAtBuilding, cityGroundHeight, collidesWithCity } from './city-layout.js?v=0.0.25';
-import { createCity } from './city.js?v=0.0.25';
-import { createRoads } from './roads.js?v=0.0.25';
-import { SPAWN as TEST_SPAWN, elevation as testElevation, terrainHeight as testTerrainHeight, drivingHeight as testDrivingHeight } from './world.js?v=0.0.25';
-import { sampleVehicleGround } from './vehicle-ground.js?v=0.0.25';
-import { CHUNK_SIZE,chunkAt,pumpChunkStreams } from './chunks.js?v=0.0.25';
-import { bindSettings, getRenderDistance, getControls } from './settings.js?v=0.0.25';
-import { createVehicleState, stepVehicle, MAX_FORWARD_SPEED, forwardSpeedLimit, reverseSpeedLimit, FIXED_STEP, worldKphToGameKph, gameKphToWorldKph, selectGear, GEARS } from './driving.js?v=0.0.25';
-import { getBindings,bindingLabel,findBinding,activeGamepad,actionValue,gamepadValue } from './bindings.js?v=0.0.25';
-import { bindGearSelector } from './gear-controls.js?v=0.0.25';
-import { createFixedClock, createFrameMeter, chaseFraming, createTravelMeter } from './frame-timing.js?v=0.0.25';
+import { createKitCar, disposeCar } from './kit-car.js?v=0.0.26';
+import { DEFAULT_VEHICLE, PROTOTYPE_VEHICLE } from './vehicle-catalog.js?v=0.0.26';
+import { bindGarage } from './garage.js?v=0.0.26';
+import { createCar } from './car.js?v=0.0.26';
+import { createInput } from './input.js?v=0.0.26';
+import { createTerrain } from './terrain.js?v=0.0.26';
+import { createTrafficLayout } from './traffic.js?v=0.0.26';
+import { createCityLayout, indexCity, stopAtBuilding, cityGroundHeight, collidesWithCity } from './city-layout.js?v=0.0.26';
+import { createCity } from './city.js?v=0.0.26';
+import { createRoads } from './roads.js?v=0.0.26';
+import { SPAWN as TEST_SPAWN, elevation as testElevation, terrainHeight as testTerrainHeight, drivingHeight as testDrivingHeight } from './world.js?v=0.0.26';
+import { sampleVehicleGround } from './vehicle-ground.js?v=0.0.26';
+import { CHUNK_SIZE,chunkAt,pumpChunkStreams } from './chunks.js?v=0.0.26';
+import { bindSettings, getRenderDistance, getControls } from './settings.js?v=0.0.26';
+import { createVehicleState, stepVehicle, MAX_FORWARD_SPEED, forwardSpeedLimit, reverseSpeedLimit, FIXED_STEP, worldKphToGameKph, gameKphToWorldKph, selectGear, GEARS } from './driving.js?v=0.0.26';
+import { getBindings,bindingLabel,findBinding,activeGamepad,actionValue,gamepadValue } from './bindings.js?v=0.0.26';
+import { bindGearSelector } from './gear-controls.js?v=0.0.26';
+import { createFixedClock, createFrameMeter, chaseFraming, createTravelMeter } from './frame-timing.js?v=0.0.26';
 
-import { SEA_LEVEL, officialColorAt, readMapSelection } from './official-map.js?v=0.0.25';
-import { getOfficialNetwork, getRoadMapSpawn, canDriveRoadMap, stopAtRoadMapBoundary, officialDrivingHeight, isOfficialPaved } from './official-roads.js?v=0.0.25';
-import {decodeOfficialLots,createOfficialCityIndex,officialCityElevation,officialCityTerrainHeight} from './official-city-layout.js?v=0.0.25';
-import {LOT_PARTS} from './official-lots-data.js?v=0.0.25';
-import { createOfficialRoadRender } from './official-road-render.js?v=0.0.25';
-import { bindNavigationMap } from './navigation-map.js?v=0.0.25';
-import { bindMapPicker } from './map-picker.js?v=0.0.25';
+import { SEA_LEVEL, officialColorAt, readMapSelection } from './official-map.js?v=0.0.26';
+import { getOfficialNetwork, getRoadMapSpawn, canDriveRoadMap, stopAtRoadMapBoundary, officialDrivingHeight, isOfficialPaved } from './official-roads.js?v=0.0.26';
+import {decodeOfficialLots,createOfficialCityIndex,officialCityElevation,officialCityTerrainHeight} from './official-city-layout.js?v=0.0.26';
+import {LOT_PARTS} from './official-lots-data.js?v=0.0.26';
+import { createOfficialRoadRender } from './official-road-render.js?v=0.0.26';
+import { bindNavigationMap } from './navigation-map.js?v=0.0.26';
+import { bindMapPicker } from './map-picker.js?v=0.0.26';
+import { createDayClock } from './day-night.js?v=0.0.26';
+import { createSkyRenderer } from './sky-render.js?v=0.0.26';
+import { bindDebugTerminal } from './debug-terminal.js?v=0.0.26';
 
 const selection=readMapSelection(location.search);
 const official=selection.id==='official';
@@ -37,7 +40,7 @@ const terrainHeight=official?((x,z)=>officialCityTerrainHeight(x,z,cityIndex,off
 const $ = id => document.getElementById(id);
 const canvas = $('game');
 // Safari/iOS também usa seleção nativa e callout por toque longo.
-document.addEventListener('selectstart', event => event.preventDefault());
+document.addEventListener('selectstart', event => {if(!event.target.closest?.('#terminal-dialog input'))event.preventDefault();});
 document.addEventListener('contextmenu', event => {
   if (event.target.closest?.('#game, .touch, .topbar')) event.preventDefault();
 });
@@ -47,7 +50,8 @@ const scene = new THREE.Scene();
 const sky = '#b9d5dd';
 scene.background = new THREE.Color(sky);
 scene.fog = new THREE.Fog(sky, 120, 310);
-scene.add(new THREE.HemisphereLight('#fff6e5', '#778a77', 2.3));
+const hemisphere=new THREE.HemisphereLight('#fff6e5', '#778a77', 2.3);
+scene.add(hemisphere);
 
 const sun = new THREE.DirectionalLight('#fff0d2', 2.1);
 sun.position.set(-12, 22, 12);
@@ -70,6 +74,12 @@ renderer.shadowMap.enabled = true;
 renderer.shadowMap.type = THREE.PCFSoftShadowMap;
 
 const camera = new THREE.PerspectiveCamera(60, 1, .1, 400);
+const dayClock=createDayClock();
+// One non-shadow-casting spotlight simulates the pair of headlights.
+// All streetlight meshes reuse the existing emissive lamp material.
+const headlight=new THREE.SpotLight('#fff0ca',0,65,Math.PI/5,.45,2);
+scene.add(headlight,headlight.target);
+let nightAmount=0;
 let vehicle=DEFAULT_VEHICLE,car;
 try{car=await createKitCar(vehicle);}
 catch(error){
@@ -97,6 +107,14 @@ if(official){
   cityIndex=indexCity(createCityLayout());
   city=createCity(scene,cityIndex,{shadows:!mobile});
 }
+const skyRenderer=createSkyRenderer(scene,camera,hemisphere,sun,{
+  onNight(amount){
+    nightAmount=amount;
+    headlight.intensity=450*amount;
+    officialRoadRender?.setNight(amount);
+  },
+  onWaterColor(color){water?.material.color.copy(color);}
+});
 const streams=[officialRoadRender??testRoadRender,terrain,city].filter(Boolean);
 const cityDrivingHeight=official?((x,z)=>isOfficialPaved(x,z,officialNetwork)?officialDrivingHeight(x,z,officialNetwork):cityGroundHeight(cityIndex,x,z,terrainHeight)):(x,z)=>cityGroundHeight(cityIndex,x,z,testDrivingHeight);
 const cityTerrainHeight=official?cityDrivingHeight:(x,z)=>cityGroundHeight(cityIndex,x,z,testTerrainHeight);
@@ -189,6 +207,13 @@ bindMapPicker({selection,onOpen:pauseGame,onClose:resumeGame});
 const navigationMap=bindNavigationMap({official,network:officialNetwork,cityIndex,getPlayer:()=>player,
   validTeleport:pose=>(!official||canDriveRoadMap(pose,vehicle,officialNetwork))&&!collidesWithCity(cityIndex,pose.x,pose.z,pose.yaw,vehicle),
   onTeleport:teleport,onOpen(){pauseGame();mapPadDown=mapPadPressed();},onClose:resumeGame});
+const terminal=bindDebugTerminal({
+  dialog:$('terminal-dialog'),button:$('clock-button'),clock:dayClock,readout:$('game-clock'),
+  phase:$('time-phase'),picker:$('time-picker'),form:$('terminal-form'),entry:$('terminal-entry'),
+  log:$('terminal-log'),close:$('terminal-close'),apply:$('time-apply'),
+  canOpen:()=>!paused&&!document.querySelector('dialog[open]'),
+  onOpen:pauseGame,onClose:resumeGame,onTimeChange:()=>updateLighting()
+});
 function mapPadPressed(){const pad=activeGamepad();return !!pad&&actionValue(bindings.gamepad,'map',token=>gamepadValue(pad,token))>.5;}
 
 function updateWorld(){
@@ -246,12 +271,26 @@ function updateScene(dt) {
   car.userData.shell.rotation.z = THREE.MathUtils.lerp(car.userData.shell.rotation.z, lean, 1-Math.exp(-dt * 5));
   const pitch=THREE.MathUtils.clamp(player.longitudinalAcceleration*.0028,-.032,.025);
   car.userData.shell.rotation.x=THREE.MathUtils.lerp(car.userData.shell.rotation.x,pitch,1-Math.exp(-dt*6));
+  updateWorld();
+  updateLighting();
+}
+
+function updateLighting(){
   const anchorX = Math.round(player.x / 20) * 20;
   const anchorZ = Math.round(player.z / 20) * 20;
-  updateWorld();
   const anchorY = official?groundPose.height:terrainHeight(anchorX,anchorZ);
-  sun.position.set(anchorX - 12, anchorY + 22, anchorZ + 12);
-  sun.target.position.set(anchorX, anchorY, anchorZ);
+  const state=skyRenderer.apply(dayClock.minutes,anchorX,anchorY,anchorZ);
+  const icon=state.night>.55?'☾':state.twilight>.45?'◐':'☀';
+  if($('clock-icon').textContent!==icon)$('clock-icon').textContent=icon;
+  const clockTitle='Horário '+dayClock.text+' · '+state.phase+' · abrir terminal';
+  if($('clock-button').title!==clockTitle)$('clock-button').title=clockTitle;
+  if(nightAmount>.001){
+    const fx=Math.sin(player.yaw),fz=-Math.cos(player.yaw),frontDistance=vehicle.length/2;
+    const y=groundPose.height+Math.max(.55,vehicle.height*.48);
+    headlight.position.set(player.x+fx*frontDistance,y,player.z+fz*frontDistance);
+    headlight.target.position.set(player.x+fx*27,groundPose.height+groundPose.grade*27+.2,player.z+fz*27);
+  }
+  terminal.sync();
 }
 
 function updateCamera(dt, instant = false) {
@@ -321,6 +360,7 @@ function performAction(action){
   else if(action==='reset')reset();
   else if(action==='settings')settings.open();
   else if(action==='map')navigationMap.open();
+  else if(action==='terminal')terminal.open();
   else if(action==='gearPrevious')shiftGear(-1);
   else if(action==='gearNext')shiftGear(1);
   else if(/^gear[DNPR]$/.test(action))requestGear(action.at(-1));
@@ -329,6 +369,7 @@ function syncBindingHints(){
   const hint=id=>bindings.keyboard[id]?.filter(Boolean).map(bindingLabel).join('/')||'—';
   $('minimap-button').title='Abrir mapa ('+hint('map')+')';
   $('minimap-key').textContent=hint('map');
+  $('clock-button').setAttribute('aria-label','Horário do jogo · abrir terminal ('+hint('terminal')+')');
   $('camera').title='Alternar câmera ('+hint('camera')+')';
   $('reset').title='Reposicionar ('+hint('reset')+')';
   for(const button of document.querySelectorAll('[data-gear]')){
@@ -366,6 +407,13 @@ $('reset').addEventListener('click', reset);
 $('camera').addEventListener('click', toggleCamera);
 window.addEventListener('keydown', event => {
   if(event.repeat||event.defaultPrevented||event.ctrlKey||event.metaKey||event.altKey)return;
+  if(terminal.isOpen){
+    // Quote/backquote can toggle the console when its command line is empty.
+    if(!$('terminal-entry').value&&['Quote','Backquote'].includes(event.code)&&findBinding(bindings.keyboard,'key:'+event.code)?.action==='terminal'){
+      event.preventDefault();terminal.close();
+    }
+    return;
+  }
   if(navigationMap.isOpen){
     if(findBinding(bindings.keyboard,'key:'+event.code)?.action==='map'){event.preventDefault();navigationMap.close();}
     return;
@@ -434,6 +482,8 @@ function monitorRendering(elapsed) {
   }
 }
 
+function renderScene(){skyRenderer.followCamera();renderer.render(scene,camera);}
+
 function frame(now) {
   const elapsed = Math.max(0,(now-last)/1000);
   last=now;
@@ -448,14 +498,14 @@ function frame(now) {
   if (paused||loadingWorld) {
     if(navigationMap.isOpen){const pressed=mapPadPressed();if(pressed&&!mapPadDown)navigationMap.close();mapPadDown=pressed;}
     pumpWorld();
-    renderer.render(scene,camera);
+    renderScene();
     requestAnimationFrame(frame);
     return;
   }
   const ctrl=input.read(dt);
   if(ctrl.gearStep)shiftGear(ctrl.gearStep);
   for(const action of ctrl.actions??[])performAction(action);
-  if(paused||loadingWorld){pumpWorld();renderer.render(scene,camera);requestAnimationFrame(frame);return;}
+  if(paused||loadingWorld){pumpWorld();renderScene();requestAnimationFrame(frame);return;}
   yawOrbit=THREE.MathUtils.clamp(yawOrbit-ctrl.orbit*1.92*dt,-2.2,2.2);
   // Mesmo a 5 FPS, cada quadro processa os 0,2 segundos de física.
   // Antes o teto de 0,1 s descartava parte do tempo real do jogador.
@@ -474,14 +524,15 @@ function frame(now) {
   }
   testRoadRender?.tick(dt);
   officialRoadRender?.tick(dt);
+  dayClock.advance(elapsed);
   monitorRendering(elapsed);
   updateScene(dt);
   updateCamera(dt);
   pumpWorld();
   navigationMap.drawMini(now);
   hud();
-  renderer.render(scene,camera);
+  renderScene();
   requestAnimationFrame(frame);
 }
-renderer.render(scene, camera);
+renderScene();
 requestAnimationFrame(frame);

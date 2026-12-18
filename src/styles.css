@@ -238,9 +238,12 @@ kbd { color: #fff; font-weight: 650; font-family: inherit; }
 
 
 /* Map is a light 2D canvas, separate from WebGL and touch steering. */
-.minimap-button {
+.map-hud {
   position:fixed;bottom:max(22px,env(safe-area-inset-bottom));left:max(20px,env(safe-area-inset-left));
-  width:184px;padding:5px;background:var(--panel);border:1px solid #ffffff35;border-radius:12px;
+  width:184px;display:grid;gap:5px;
+}
+.minimap-button {
+  width:100%;padding:5px;background:var(--panel);border:1px solid #ffffff35;border-radius:12px;
   display:grid;gap:4px;box-shadow:0 5px 25px #13232122;overflow:hidden;text-align:left;
 }
 .minimap-button:hover{background:#243c32;border-color:var(--accent)}
@@ -271,14 +274,45 @@ kbd { color: #fff; font-weight: 650; font-family: inherit; }
   color:var(--accent);font-size:12px;line-height:1.25;border-top:1px solid #ffffff20}
 .navigation-help{color:#abc0b2;font-size:11px}
 @media(pointer:coarse),(max-width:760px){
-  .minimap-button{left:max(10px,env(safe-area-inset-left));bottom:calc(max(12px,env(safe-area-inset-bottom)) + clamp(108px,35vw,142px) + 10px);width:clamp(94px,30vw,134px);padding:4px;gap:2px}
+  .map-hud{left:max(10px,env(safe-area-inset-left));bottom:calc(max(12px,env(safe-area-inset-bottom)) + clamp(108px,35vw,142px) + 10px);width:clamp(94px,30vw,134px)}
+  .minimap-button{padding:4px;gap:2px}
   .minimap-caption{padding:2px 3px;font-size:10px}.minimap-caption kbd{display:none}
   .navigation-header{padding-top:calc(10px + env(safe-area-inset-top))}
 }
 @media(pointer:coarse) and (orientation:landscape) and (max-height:420px){
-  .minimap-button{width:96px;bottom:calc(max(12px,env(safe-area-inset-bottom)) + 150px)}
+  .map-hud{width:96px;bottom:calc(max(12px,env(safe-area-inset-bottom)) + 150px)}
   .navigation-tools button{width:36px;height:36px}
   .navigation-header{padding-top:5px;padding-bottom:5px}
   .navigation-header h1{font-size:17px}.navigation-header p{font-size:10px}
   .navigation-footer{padding-top:5px;padding-bottom:calc(5px + env(safe-area-inset-bottom))}
 }
+
+
+/* Time display and development console, separate from the rendered scene. */
+.clock-button{display:flex;align-items:center;justify-content:space-between;gap:7px;width:100%;padding:7px 10px;background:var(--panel);border:1px solid #ffffff35;border-radius:8px;min-height:38px;line-height:1;font-weight:700}
+.clock-button:hover{border-color:var(--accent);background:#243c32}
+#clock-icon{font-size:18px;color:var(--accent)}
+#game-clock{font-size:18px;font-variant-numeric:tabular-nums;letter-spacing:.025em}
+.clock-terminal{font-size:11px;color:#b3c9be;font-family:monospace}
+.terminal-dialog{width:min(560px,calc(100vw - 24px));max-height:calc(100dvh - 24px);margin:auto;padding:0;background:#182a25;color:#edf4ed;border:1px solid #ffffff35;border-radius:12px;box-shadow:0 20px 70px #0a151580}
+.terminal-dialog[open]{display:flex;flex-direction:column;overflow:auto}
+.terminal-dialog::backdrop{background:#08100f70}
+.terminal-header{display:flex;align-items:center;justify-content:space-between;padding:16px 18px 12px;flex-shrink:0}
+.terminal-header h1{margin:0;font-size:23px;letter-spacing:-.04em}
+.terminal-header p{margin:4px 0 0;color:#aebfb4;font-size:12px}
+.terminal-header button{width:40px;height:40px}
+.terminal-time{padding:0 18px 14px;display:grid;gap:9px;flex-shrink:0}
+.time-picker{display:flex;align-items:center;gap:8px;flex-wrap:wrap}
+.time-picker label{font-weight:650;font-size:14px}
+.time-picker input,.terminal-form input{min-width:0;color:#edf4ed;background:#101d19;border:1px solid #ffffff30;border-radius:6px;padding:9px;font:inherit;color-scheme:dark;user-select:text;-webkit-user-select:text}
+.time-picker input{flex:1}
+.time-picker button{background:var(--accent);color:#203529}
+.time-presets{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:6px}
+.time-presets button{padding:10px 4px}
+.terminal-log{font:12px/1.55 ui-monospace,SFMono-Regular,Consolas,monospace;background:#101d19;color:#bdddaf;padding:12px 18px;min-height:80px;height:clamp(80px,25dvh,190px);flex-shrink:1;overflow:auto;overflow-wrap:anywhere;border-block:1px solid #ffffff14}
+.terminal-error{color:#ffb5a2}
+.terminal-form{display:flex;align-items:center;gap:8px;padding:12px 18px;flex-shrink:0;color:var(--accent);font-family:monospace}
+.terminal-form input{flex:1;font-size:16px}
+.terminal-form input:focus,.time-picker input:focus{outline:1px solid var(--accent)}
+@media(pointer:coarse),(max-width:760px){.clock-button{min-height:32px;padding:6px;gap:4px}#clock-icon{font-size:14px}#game-clock{font-size:14px}.clock-terminal{font-size:10px}}
+@media(pointer:coarse) and (orientation:landscape) and (max-height:420px){.map-hud{gap:3px}.clock-button{min-height:25px;padding:4px}.terminal-header{padding:8px 12px}.terminal-time{padding:0 12px 8px}.terminal-log{min-height:60px}.terminal-form{padding:8px 12px}}

@@ -1,4 +1,4 @@
-# Buzun Simulator — 0.0.25
+# Buzun Simulator — 0.0.26
 
 Reinício do projeto. A versão anterior está preservada na branch `legacy`.
 
@@ -11,6 +11,13 @@ Use **Mapas** no HUD para selecionar:
 O mapa oficial preserva as proporções do desenho retangular dentro do mundo quadrado, com margens externas; utiliza uma grade de controle 257 × 257 (23,4375 m entre amostras), interpolada continuamente nos vértices de 1 m dos chunks de 32 m. Altitudes iniciais aproximadas de -18 a 225 m; são parâmetros provisórios, não alturas aprovadas. A água é uma única malha no nível 0 e chunks totalmente submersos não geram malha. Não é necessário manter todos os chunks em memória. Há bloqueio da água, do limite de mapa e da área montanhosa externa, exceto nas vias que os atravessam dentro do mapa. A física e as preferências são compartilhadas; a seleção de mapa/locais é feita via URL e recarrega a cena, evitando misturar objetos dos dois cenários.
 
 A documentação do desenho original está em [MAPA_OFICIAL.md](MAPA_OFICIAL.md). O script offline `scripts/generate-official-terrain.py` recebe as imagens originais de zoneamento e relevo (Pillow, NumPy e SciPy apenas para geração dos dados). O jogo usa os dados numéricos pré-gerados em `src/official-terrain-data.js`, sem Python ou dependências adicionais no navegador. A malha atual é uma primeira aproximação do território, sujeita a ajuste visual e de altitude.
+
+## Céu, ciclo de dia/noite e terminal (v0.0.26)
+
+- Ambos os mapas iniciam às 09:00. Um segundo de jogo ativo equivale a um minuto do relógio; o ciclo inteiro dura 24 minutos reais. Pausas, carregamentos e abas ocultas congelam o relógio, e reiniciar o veículo não altera a hora.
+- Três skyboxes 360° do pacote Skyboxes 1.0 da Kenney (CC0), convertidas para WebP 1536 × 768, são misturadas suavemente em uma única esfera que acompanha a câmera. Luz direcional, luz ambiente, neblina e água acompanham o céu. Os postes oficiais ganham emissão, e um único holofote sem sombras simula os faróis do veículo. Não há luz dinâmica individual por poste.
+- O relógio acima do minimapa abre um terminal de testes por clique/toque ou pelas teclas de apóstrofo/crase (remapeáveis nos ajustes). O terminal pausa a direção, aceita comandos de horário e oferece seletor de hora e botões de fases. Use Esc ou Fechar para voltar.
+- Comandos: `hora 18:30`, `dia`, `noite`, `amanhecer`, `entardecer`, `tempo pausar`, `tempo continuar`, `hora`, `ajuda`, `limpar`. Apenas comandos conhecidos são interpretados, sem execução de JavaScript. O relógio volta às 09:00 ao carregar outra página/mapa.
 
 ## Adensamento urbano (v0.0.25)
 

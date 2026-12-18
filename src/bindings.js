@@ -17,6 +17,7 @@ export const ACTIONS=Object.freeze([
   {id:'reset',label:'Reiniciar veículo',group:'Jogo'},
   {id:'settings',label:'Abrir ajustes',group:'Jogo'},
   {id:'map',label:'Abrir mapa',group:'Jogo'},
+  {id:'terminal',label:'Abrir terminal',group:'Jogo'},
 ]);
 export const DEVICES=['keyboard','gamepad'];
 export const SLOT_COUNT=2;
@@ -30,7 +31,7 @@ const rawDefaults={
     left:[key('KeyA'),key('ArrowLeft')],right:[key('KeyD'),key('ArrowRight')],
     gearD:[key('Digit1'),key('Numpad1')],gearN:[key('Digit2'),key('Numpad2')],
     gearR:[key('Digit3'),key('Numpad3')],gearP:[key('KeyP'),key('Digit4')],
-    cameraDrag:[mouse(0)],camera:[key('KeyC')],reset:[key('KeyR')],map:[key('KeyM')],
+    cameraDrag:[mouse(0)],camera:[key('KeyC')],reset:[key('KeyR')],map:[key('KeyM')],terminal:[key('Quote'),key('Backquote')],
   },
   gamepad:{
     accelerate:[button(7),button(0)],brake:[button(6)],
@@ -99,7 +100,7 @@ export function assignBinding(value,device,actionId,slot,token){
   next[device][actionId][slot]=token;
   return {ok:true,bindings:next};
 }
-const keyLabels={ArrowUp:'↑',ArrowDown:'↓',ArrowLeft:'←',ArrowRight:'→',Space:'Espaço',Backspace:'Backspace',Enter:'Enter',ShiftLeft:'Shift E',ShiftRight:'Shift D'};
+const keyLabels={Quote:"'",Backquote:'`',ArrowUp:'↑',ArrowDown:'↓',ArrowLeft:'←',ArrowRight:'→',Space:'Espaço',Backspace:'Backspace',Enter:'Enter',ShiftLeft:'Shift E',ShiftRight:'Shift D'};
 const padLabels=['A / ×','B / ○','X / □','Y / △','LB / L1','RB / R1','LT / L2','RT / R2','Select','Start','L3','R3','D-pad ↑','D-pad ↓','D-pad ←','D-pad →','Home'];
 export function bindingLabel(token){
   if(!token)return '—';
