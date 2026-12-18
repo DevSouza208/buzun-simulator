@@ -4,7 +4,7 @@
 export const MAX_FORWARD_SPEED = 26;
 export const MAX_REVERSE_SPEED = 10;
 export const FIXED_STEP = 1 / 120;
-export const GEARS = Object.freeze(['D','N','R']);
+export const GEARS = Object.freeze(['D','N','R','P']);
 export const SHIFT_STOP_SPEED = .15; // m/s indicados; tolerância de quase parado.
 // Calibração arcade: 1,5× até 20 km/h; transição monotônica até
 // 40 km/h, onde a velocidade física volta a coincidir com a indicada.
@@ -40,19 +40,20 @@ const DEG = Math.PI / 180;
 const clamp = (x, min, max) => Math.max(min, Math.min(max, x));
 
 export function createVehicleState(initial = {}) {
-  return { x: 0, z: 0, yaw: 0, speed: 0, ...initial,
-    gear: GEARS.includes(initial.gear) ? initial.gear : 'D',
+  const gear=GEARS.includes(initial.gear) ? initial.gear : 'D';
+  return { x: 0, z: 0, yaw: 0, ...initial, gear,
+    speed: gear==='P' ? 0 : (initial.speed??0),
     steerAngle: 0, yawRate: 0, distance: 0, driveAcceleration: 0, longitudinalAcceleration: 0 };
 }
 
 // Neutro pode ser selecionado em movimento. Engatar uma direção
-// contrária ao movimento só é permitido quando o veículo quase parou.
+// contrária ao movimento ou estacionar (P) exige que o veículo quase pare.
 export function selectGear(state,gear) {
   if(!GEARS.includes(gear))return false;
   if(state.gear===gear)return true;
   const opposite=(gear==='D'&&state.speed<0)||(gear==='R'&&state.speed>0);
-  if(opposite&&Math.abs(state.speed)>SHIFT_STOP_SPEED)return false;
-  if(opposite)state.speed=0;
+  if((gear==='P'||opposite)&&Math.abs(state.speed)>SHIFT_STOP_SPEED)return false;
+  if(gear==='P'||opposite){state.speed=0;state.yawRate=0;}
   state.gear=gear;
   state.driveAcceleration=0;
   return true;
@@ -83,6 +84,12 @@ export function stepVehicle(state, input, dt, grade = 0) {
   const throttle = clamp(input.throttle || 0, 0, 1);
   const brake = clamp(input.brake || 0, 0, 1);
   const steer = clamp(input.steer || 0, -1, 1);
+  // Em P a transmissão fica travada: nem o motor nem a gravidade
+  // deslocam o carro. O volante ainda pode esterçar normalmente.
+  if(state.gear==='P'){
+    state.speed=0;
+    state.driveAcceleration=0;
+  }
   const previousSpeed = state.speed;
   const motorDirection=state.gear==='R'?-1:state.gear==='D'?1:0;
   const motorThrottle=throttle*Math.abs(motorDirection);

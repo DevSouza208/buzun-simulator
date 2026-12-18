@@ -1,15 +1,15 @@
 import * as THREE from 'https://cdn.jsdelivr.net/npm/three@0.180.0/build/three.module.js';
-import { createCar } from './car.js?v=0.0.11';
-import { createInput } from './input.js?v=0.0.11';
-import { createTerrain } from './terrain.js?v=0.0.11';
-import { createRoads } from './roads.js?v=0.0.11';
-import { SPAWN, elevation, terrainHeight, drivingHeight } from './world.js?v=0.0.11';
-import { sampleVehicleGround } from './vehicle-ground.js?v=0.0.11';
-import { CHUNK_SIZE } from './chunks.js?v=0.0.11';
-import { bindSettings, getRenderDistance, getControls } from './settings.js?v=0.0.11';
-import { createVehicleState, stepVehicle, MAX_FORWARD_SPEED, FIXED_STEP, worldKphToGameKph, selectGear, GEARS } from './driving.js?v=0.0.11';
-import { bindGearSelector } from './gear-controls.js?v=0.0.11';
-import { createFixedClock, createFrameMeter, chaseFraming, createTravelMeter } from './frame-timing.js?v=0.0.11';
+import { createCar } from './car.js?v=0.0.12';
+import { createInput } from './input.js?v=0.0.12';
+import { createTerrain } from './terrain.js?v=0.0.12';
+import { createRoads } from './roads.js?v=0.0.12';
+import { SPAWN, elevation, terrainHeight, drivingHeight } from './world.js?v=0.0.12';
+import { sampleVehicleGround } from './vehicle-ground.js?v=0.0.12';
+import { CHUNK_SIZE } from './chunks.js?v=0.0.12';
+import { bindSettings, getRenderDistance, getControls } from './settings.js?v=0.0.12';
+import { createVehicleState, stepVehicle, MAX_FORWARD_SPEED, FIXED_STEP, worldKphToGameKph, selectGear, GEARS } from './driving.js?v=0.0.12';
+import { bindGearSelector } from './gear-controls.js?v=0.0.12';
+import { createFixedClock, createFrameMeter, chaseFraming, createTravelMeter } from './frame-timing.js?v=0.0.12';
 
 const $ = id => document.getElementById(id);
 const canvas = $('game');
@@ -187,11 +187,12 @@ function requestGear(gear) {
   const feedback=$('gear-feedback');
   clearTimeout(gearFeedbackTimer);
   if(!selectGear(player,gear)){
-    feedback.textContent=gear==='R'?'Pare o veículo para engatar a ré.':'Pare o veículo para engatar D.';
+    feedback.textContent=gear==='P'?'Pare o veículo para estacionar.':gear==='R'?'Pare o veículo para engatar a ré.':'Pare o veículo para engatar D.';
     feedback.hidden=false;
     gearFeedbackTimer=setTimeout(()=>{feedback.hidden=true;},2500);
   }else{
     feedback.hidden=true;
+    if(gear==='P'){ measuredKph=0;travelMeter.reset(); }
     hud();
   }
   return true;

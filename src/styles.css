@@ -28,7 +28,7 @@ button { border: 1px solid transparent; border-radius: 7px; color: #f5f9f3; back
 button:hover { background: #405b51; }
 button:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
 .status { position: fixed; top: 42%; left: 50%; transform: translate(-50%, -50%); width: min(85vw, 430px); padding: 20px; background: var(--panel); border-radius: 10px; text-align: center; font-weight: 600; }
-.dashboard { position: fixed; bottom: max(22px, env(safe-area-inset-bottom)); right: max(22px, env(safe-area-inset-right)); width: 176px; background: var(--panel); border: 1px solid #ffffff18; border-radius: 12px; padding: 13px 16px 16px; box-shadow: 0 5px 25px #13232122; pointer-events: none; }
+.dashboard { position: fixed; bottom: max(22px, env(safe-area-inset-bottom)); right: max(22px, env(safe-area-inset-right)); width: 224px; background: var(--panel); border: 1px solid #ffffff18; border-radius: 12px; padding: 13px 16px 16px; box-shadow: 0 5px 25px #13232122; pointer-events: none; }
 .speed-top { display: flex; justify-content: space-between; align-items: center; color: #b3c9be; font-size: 10px; letter-spacing: .1em; font-weight: 700; }
 #gear { color: var(--accent); font-size: 15px; }
 .speed { display: flex; align-items: baseline; gap: 7px; margin: 4px 0 8px; }
@@ -143,14 +143,14 @@ kbd { color: #fff; font-weight: 650; font-family: inherit; }
 .control-options:disabled { opacity:.46; }
 .control-options:disabled .option-row label span { cursor:default; }
 
-/* Seletor D/N/R compartilhado entre teclado, mouse e toque. */
-.gear-selector { display:grid; grid-template-columns:repeat(3,minmax(0,1fr)); gap:4px; margin-top:10px; pointer-events:auto; }
+/* Seletor D/N/R/P compartilhado entre teclado, mouse e toque. */
+.gear-selector { display:grid; grid-template-columns:repeat(4,minmax(0,1fr)); gap:4px; margin-top:10px; pointer-events:auto; }
 .gear-selector button { min-height:44px; padding:8px 0; font-size:16px; font-weight:750; background:#30443a; border:1px solid #ffffff20; touch-action:manipulation; }
 .gear-selector button[aria-pressed="true"] { color:#203529; background:var(--accent); border-color:var(--accent); }
 .gear-selector button[aria-pressed="false"]:hover { background:#405b51; }
 .gear-feedback { position:absolute; bottom:calc(100% + 7px); right:0; width:185px; padding:9px 12px; background:var(--panel); border:1px solid #ffffff30; border-radius:8px; font-size:12px; text-align:center; color:#f2e1bb; }
 @media (pointer: coarse), (max-width: 760px) {
-  .dashboard { width:170px; bottom:calc(max(12px, env(safe-area-inset-bottom)) + 74px); }
+  .dashboard { width:216px; bottom:calc(max(12px, env(safe-area-inset-bottom)) + 74px); }
   .gear-selector { margin-top:8px; }
 }
 @media (pointer: coarse) and (max-height: 390px) and (orientation:landscape) {
@@ -158,4 +158,9 @@ kbd { color: #fff; font-weight: 650; font-family: inherit; }
   .speed { margin:2px 0 5px; }
   .speed strong { font-size:31px; }
   .telemetry { margin-top:5px; }
+}
+
+@media (max-width: 365px) {
+  .dashboard { width:158px; }
+  .gear-selector { grid-template-columns:repeat(2,minmax(0,1fr)); }
 }

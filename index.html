@@ -4,13 +4,13 @@
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
   <meta name="theme-color" content="#182624">
-  <title>Buzun Simulator — v0.0.11</title>
-  <link rel="stylesheet" href="./src/styles.css?v=0.0.11">
+  <title>Buzun Simulator — v0.0.12</title>
+  <link rel="stylesheet" href="./src/styles.css?v=0.0.12">
 </head>
 <body>
   <canvas id="game" aria-label="Área 3D de direção livre"></canvas>
   <header class="topbar">
-    <div class="brand"><strong>BUZUN<span>.</span></strong><small>SIMULATOR / 0.0.11</small></div>
+    <div class="brand"><strong>BUZUN<span>.</span></strong><small>SIMULATOR / 0.0.12</small></div>
     <div class="actions">
       <button type="button" id="camera" title="Alternar câmera (C)" aria-label="Alternar câmera">Câmera</button>
       <button type="button" id="reset" title="Reposicionar (R)">Reiniciar</button>
@@ -27,10 +27,11 @@
       <button type="button" data-gear="D" aria-label="Avanço (1)" title="Avanço (1)" aria-pressed="true">D</button>
       <button type="button" data-gear="N" aria-label="Neutro (2)" title="Neutro (2)" aria-pressed="false">N</button>
       <button type="button" data-gear="R" aria-label="Ré (3)" title="Ré (3)" aria-pressed="false">R</button>
+      <button type="button" data-gear="P" aria-label="Estacionamento (P ou 4)" title="Estacionamento (P / 4)" aria-pressed="false">P</button>
     </div>
     <div id="gear-feedback" class="gear-feedback" role="status" hidden></div>
   </section>
-  <p class="keyboard"><kbd>W</kbd> <kbd>A</kbd> <kbd>S</kbd> <kbd>D</kbd> / setas · <kbd>Mouse</kbd> câmera · <kbd>C</kbd> visão · <kbd>R</kbd> reiniciar · <kbd>1</kbd> D · <kbd>2</kbd> N · <kbd>3</kbd> R</p>
+  <p class="keyboard"><kbd>W</kbd> <kbd>A</kbd> <kbd>S</kbd> <kbd>D</kbd> / setas · <kbd>Mouse</kbd> câmera · <kbd>C</kbd> visão · <kbd>R</kbd> reiniciar · <kbd>1</kbd> D · <kbd>2</kbd> N · <kbd>3</kbd> R · <kbd>4</kbd> / <kbd>P</kbd> estacionamento</p>
   <nav class="touch" id="touch" aria-label="Controles de direção por toque">
     <div class="steering" id="steering-arrows" hidden>
       <button data-drive="left" aria-label="Virar à esquerda" aria-pressed="false">←</button>
@@ -96,7 +97,7 @@
     </footer>
   </dialog>
   <script type="module">
-    import('./src/main.js?v=0.0.11').catch(error => {
+    import('./src/main.js?v=0.0.12').catch(error => {
       const status = document.getElementById('status');
       status.textContent = 'Não foi possível iniciar a cena 3D. Recarregue a página; se persistir, informe o erro abaixo.';
       const detail = document.createElement('small');

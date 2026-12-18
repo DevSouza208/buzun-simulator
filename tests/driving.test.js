@@ -211,3 +211,34 @@ test('ganho de velocidade agora é gradual: 20 km/h em cerca de dois segundos e 
   assert.ok(time20>1.9&&time20<2.5,'0–20: '+time20+' s');
   assert.ok(time50>4.8&&time50<5.6,'0–50: '+time50+' s');
 });
+
+test('P mantém o veículo imóvel no plano, aclive e declive, inclusive acelerando',()=>{
+  for(const grade of [-.22,0,.22]){
+    const car=createVehicleState({x:10,z:-5,gear:'P',speed:5});
+    for(let i=0;i<1200;i++)stepVehicle(car,{throttle:1,steer:1},FIXED_STEP,grade);
+    assert.equal(car.gear,'P');assert.equal(car.speed,0);
+    assert.equal(car.distance,0);assert.equal(car.x,10);assert.equal(car.z,-5);
+    assert.equal(Math.abs(car.yawRate),0);assert.equal(car.driveAcceleration,0);
+    assert.ok(car.steerAngle>0);
+  }
+});
+test('P recusa engate em movimento e libera a marcha depois de parar',()=>{
+  for(const [gear,speed] of [['D',7],['R',-5],['N',6]]){
+    const car=createVehicleState({gear,speed});
+    assert.equal(selectGear(car,'P'),false);assert.equal(car.gear,gear);assert.equal(car.speed,speed);
+    seconds(car,3,{brake:1});
+    assert.equal(car.speed,0);assert.equal(selectGear(car,'P'),true);
+    const before=car.distance;
+    seconds(car,3,{throttle:1});
+    assert.equal(car.distance,before);
+    assert.equal(selectGear(car,'D'),true);
+    seconds(car,1,{throttle:1});assert.ok(car.speed>0);
+  }
+});
+test('P engata com velocidade residual sem deslocamento posterior',()=>{
+  const car=createVehicleState({speed:.12});
+  assert.equal(selectGear(car,'P'),true);
+  assert.equal(car.speed,0);
+  for(let i=0;i<100;i++)stepVehicle(car,{},FIXED_STEP,-.18);
+  assert.equal(car.speed,0);assert.equal(car.distance,0);
+});
