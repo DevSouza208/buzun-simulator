@@ -1,4 +1,4 @@
-# Buzun Simulator — 0.0.21
+# Buzun Simulator — 0.0.22
 
 Reinício do projeto. A versão anterior está preservada na branch `legacy`.
 
@@ -11,6 +11,13 @@ Use **Mapas** no HUD para selecionar:
 O mapa oficial preserva as proporções do desenho retangular dentro do mundo quadrado, com margens externas; utiliza uma grade de controle 257 × 257 (31,25 m entre amostras), interpolada continuamente nos vértices de 1 m dos chunks de 32 m. Altitudes iniciais aproximadas de -18 a 225 m; são parâmetros provisórios, não alturas aprovadas. A água é uma única malha no nível 0 e chunks totalmente submersos não geram malha. Não é necessário manter 62.500 chunks em memória. Há bloqueio da água, do limite de mapa e da área montanhosa externa, exceto nas vias que os atravessam dentro do mapa. A física e as preferências são compartilhadas; a seleção de mapa/locais é feita via URL e recarrega a cena, evitando misturar objetos dos dois cenários.
 
 A documentação do desenho original está em [MAPA_OFICIAL.md](MAPA_OFICIAL.md). O script offline `scripts/generate-official-terrain.py` recebe as imagens originais de zoneamento e relevo (Pillow, NumPy e SciPy apenas para geração dos dados). O jogo usa os dados numéricos pré-gerados em `src/official-terrain-data.js`, sem Python ou dependências adicionais no navegador. A malha atual é uma primeira aproximação do território, sujeita a ajuste visual e de altitude.
+
+## Streaming e navegação (v0.0.22)
+
+- O raio de vídeo define uma janela quadrada de chunks de 32 m. 2 chunks = 25 posições na janela, 5 = 121, 8 = 289. Terreno, asfalto, calçadas, faixas, postes, semáforos, pontes e instâncias da zona de teste são removidos imediatamente quando saem da janela. A malha da água é limitada à janela ativa. Recursos comuns de modelos, índices espaciais e dados vetoriais leves continuam em memória para reutilização e física, não são objetos distantes na cena.
+- Uma fila incremental, do centro para as bordas, distribui a criação por quadro com orçamento compartilhado de 3 ms (7 ms durante carregamento). O recorte/triangulação da rede oficial é calculado em um Web Worker, com transferência de buffers e apenas um pedido em andamento. Respostas antigas não entram na cena depois de um teleporte ou redução de distância. Caso o navegador não suporte Worker de módulos, há fallback com a fila incremental no thread principal. A grade do terreno reutiliza as amostras das alturas também nas normais. As ruas pequenas da zona de teste usam templates CPU fixos, sem recriar polígonos durante a direção.
+- Minimap 2D no canto inferior esquerdo, com norte, escala, ruas e posição/seta do veículo. No celular permanece acima do volante. É atualizado em até 10 Hz, apenas com mudança de posição/orientação; não renderiza uma segunda cena WebGL.
+- **M** (remapeável nos ajustes) ou clique/toque no minimapa abre o mapa em tela cheia e pausa a direção. Arraste para explorar, use rolagem, pinça ou botões para zoom, centralize no carro ou ajuste ao mapa inteiro. Clique/toque no destino para teleporte de teste: tenta uma faixa próxima alinhada à rua ou o ponto exato se for seguro; bloqueia oceano, área inacessível e colisões com prédios. O veículo perde o embalo sem acrescentar distância ao odômetro; o cenário antigo é removido e a nova janela carrega antes de liberar a direção. O botão Select/View do gamepad abre e fecha o mapa por padrão.
 
 ## Rede viária oficial (v0.0.21)
 
@@ -40,6 +47,7 @@ Acesse http://localhost:5173. É necessário um navegador com WebGL 2 e acesso �
 - A e D / ← e →: direção.
 - Arrastar o mouse ou o dedo no cenário: girar a câmera.
 - C: alternar câmera externa e próxima.
+- M: abrir/fechar o mapa completo para exploração e teleporte de teste; o minimapa também é clicável.
 - R: reposicionar o carro.
 - Esc / Ajustes: abrir o menu de vídeo e pausar a direção.
 - Celular: volante arrastável e pedais simultâneos (padrão), ou setas nos ajustes.
@@ -80,7 +88,7 @@ A câmera externa inicia mais próxima (5,5 m atrás no PC; 8,3 m em enquadramen
 
 ## Ajustes de vídeo
 
-A distância de renderização é o raio da janela quadrada de chunks em torno do chunk atual. De 2 a 8 chunks (64 a 256 metros de raio nominal), padrão 5 (160 m). A neblina é adaptada à distância e à abertura da câmera para ocultar a borda da área carregada. Apenas os chunks dentro dessa janela ficam na cena; ao cruzar uma fronteira, o sistema reaproveita os chunks compartilhados e carrega apenas os novos. A preferência é salva localmente.
+A distância de renderização é o raio da janela quadrada de chunks em torno do chunk atual. De 2 a 8 chunks (64 a 256 metros de raio nominal), padrão 5 (160 m). A neblina é adaptada à distância e à abertura da câmera para ocultar a borda da área carregada. Apenas os chunks dentro dessa janela ficam na cena; ao cruzar uma fronteira, o sistema reaproveita os chunks compartilhados e carrega apenas os novos. A preferência é salva localmente. O carregamento é incremental e a quantidade exibida nos ajustes é o tamanho máximo da janela, não o total de malhas, pois chunks vazios não geram objetos.
 
 Validação com `npm run verify`. Ao atualizar a versão em package.json, execute `npm run version-assets` para que os módulos locais e a folha de estilo sejam carregados com a mesma versão, sem reutilizar o cache da publicação anterior.
 

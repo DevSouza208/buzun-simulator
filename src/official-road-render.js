@@ -1,8 +1,9 @@
 import * as THREE from 'https://cdn.jsdelivr.net/npm/three@0.180.0/build/three.module.js';
-import { createChunkStream } from './chunks.js?v=0.0.21';
-import { officialRoadChunk,officialDrivingHeight,officialRoadBase,PAVEMENT_LIFT } from './official-roads.js?v=0.0.21';
-import { createTrafficSignals } from './traffic-signals.js?v=0.0.21';
-import { officialTerrainHeight } from './official-map.js?v=0.0.21';
+import { createChunkStream } from './chunks.js?v=0.0.22';
+import { officialRoadChunk,officialDrivingHeight,officialRoadBase,PAVEMENT_LIFT } from './official-roads.js?v=0.0.22';
+import { createRoadWorker } from './road-worker-client.js?v=0.0.22';
+import { createTrafficSignals } from './traffic-signals.js?v=0.0.22';
+import { officialTerrainHeight } from './official-map.js?v=0.0.22';
 
 // The same material/geometry resources are reused by every active chunk.
 // Only the tiny visible section of the 115 km network is triangulated.
@@ -22,7 +23,7 @@ export function createOfficialRoadRender(scene,network){
     if(!data.indices.length)return;
     const geometry=new THREE.BufferGeometry();
     geometry.setAttribute('position',new THREE.Float32BufferAttribute(data.positions,3));
-    geometry.setIndex(data.indices);geometry.computeVertexNormals();
+    geometry.setIndex(ArrayBuffer.isView(data.indices)?new THREE.BufferAttribute(data.indices,1):data.indices);geometry.computeVertexNormals();
     const m=new THREE.Mesh(geometry,materials[name]);m.name=name;m.receiveShadow=true;parent.add(m);
   }
   function instances(parent,name,geometry,material,items){
@@ -69,9 +70,11 @@ export function createOfficialRoadRender(scene,network){
     instances(parent,'bridge-fascia',box,concrete,fascias);
     instances(parent,'bridge-piers',cylinder,concrete,piers);
   }
+  const worker=createRoadWorker(network);
   const stream=createChunkStream({
-    create(cx,cz){
-      const data=officialRoadChunk(cx,cz,network);if(!data)return null;
+    deferred:true,prepare:worker.prepare,
+    create(cx,cz,prepared){
+      const data=prepared===undefined?officialRoadChunk(cx,cz,network):prepared;if(!data)return null;
       const root=new THREE.Group();root.name='roads:'+cx+','+cz;group.add(root);
       for(const name of Object.keys(materials))mesh(root,name,data[name]);
       addProps(root,data);
@@ -98,8 +101,9 @@ export function createOfficialRoadRender(scene,network){
     },
   });
   return {
-    update(x,z,radius){return stream.update(x,z,radius);},
+    update(x,z,radius){return stream.update(x,z,radius);},pump:stream.pump,
+    get remaining(){return stream.remaining;},get targetSize(){return stream.targetSize;},get size(){return stream.size;},
     tick(dt){if(dt>0){time+=dt;for(const s of activeSignals)s.update(dt);}},
-    dispose(){stream.clear();scene.remove(group);for(const g of sharedGeometries)g.dispose();for(const m of sharedMaterials)m.dispose();},
+    dispose(){stream.clear();worker.dispose();scene.remove(group);for(const g of sharedGeometries)g.dispose();for(const m of sharedMaterials)m.dispose();},
   };
 }

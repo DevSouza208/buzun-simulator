@@ -1,4 +1,4 @@
-import { GRID_SIZE, HEIGHT_RLE, BIOME_RLE } from './official-terrain-data.js?v=0.0.21';
+import { GRID_SIZE, HEIGHT_RLE, BIOME_RLE } from './official-terrain-data.js?v=0.0.22';
 
 // Logical world: 8,000 x 8,000 m, centered on the origin. The artwork is
 // fitted at its native aspect ratio; the north/south margins are extended.

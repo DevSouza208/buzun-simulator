@@ -5,7 +5,7 @@
   <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
   <meta name="theme-color" content="#182624">
   <title>Buzun Simulator — v0.0.21</title>
-  <link rel="stylesheet" href="./src/styles.css?v=0.0.21">
+  <link rel="stylesheet" href="./src/styles.css?v=0.0.22">
 </head>
 <body>
   <canvas id="game" aria-label="Área 3D de direção livre"></canvas>
@@ -33,7 +33,10 @@
     </div>
     <div id="gear-feedback" class="gear-feedback" role="status" hidden></div>
   </section>
-  <p class="keyboard" id="keyboard-hint"><kbd>W</kbd> <kbd>A</kbd> <kbd>S</kbd> <kbd>D</kbd> / setas · <kbd>Mouse</kbd> câmera · <kbd>C</kbd> visão · <kbd>R</kbd> reiniciar · <kbd>1</kbd> D · <kbd>2</kbd> N · <kbd>3</kbd> R · <kbd>4</kbd> / <kbd>P</kbd> estacionamento</p>
+  <button id="minimap-button" class="minimap-button" type="button" aria-label="Abrir mapa completo" aria-haspopup="dialog" title="Abrir mapa (M)">
+    <canvas id="minimap-canvas" width="180" height="180" aria-hidden="true"></canvas>
+    <span class="minimap-caption"><span>Mapa</span><kbd id="minimap-key">M</kbd></span>
+  </button>
   <nav class="touch" id="touch" aria-label="Controles de direção por toque">
     <div class="steering" id="steering-arrows" hidden>
       <button data-drive="left" aria-label="Virar à esquerda" aria-pressed="false">←</button>
@@ -157,11 +160,30 @@
       </div>
     </div>
   </dialog>
+  <dialog id="navigation-dialog" class="navigation-dialog" aria-labelledby="navigation-title">
+    <header class="navigation-header">
+      <div><h1 id="navigation-title">Mapa oficial</h1><p>Modo de teste · clique para teleportar</p></div>
+      <button type="button" id="navigation-close" aria-label="Fechar mapa">✕</button>
+    </header>
+    <div class="navigation-stage">
+      <canvas id="navigation-canvas" aria-label="Mapa do mundo, arraste para navegar e clique em um destino"></canvas>
+      <div class="navigation-tools" aria-label="Controles do mapa">
+        <button type="button" id="map-zoom-in" aria-label="Aproximar" title="Aproximar">+</button>
+        <button type="button" id="map-zoom-out" aria-label="Afastar" title="Afastar">−</button>
+        <button type="button" id="map-center-player" title="Centralizar no veículo" aria-label="Centralizar no veículo">◎</button>
+        <button type="button" id="map-fit" title="Mostrar mapa inteiro" aria-label="Mostrar mapa inteiro">▣</button>
+      </div>
+    </div>
+    <footer class="navigation-footer">
+      <span id="navigation-notice" role="status">Toque ou clique no mapa para teleportar.</span>
+      <span class="navigation-help">Arraste · zoom com rolagem ou pinça</span>
+    </footer>
+  </dialog>
   <script type="importmap">
     {"imports":{"three":"https://cdn.jsdelivr.net/npm/three@0.180.0/build/three.module.js"}}
   </script>
   <script type="module">
-    import('./src/main.js?v=0.0.21').catch(error => {
+    import('./src/main.js?v=0.0.22').catch(error => {
       const status = document.getElementById('status');
       status.textContent = 'Não foi possível iniciar a cena 3D. Recarregue a página; se persistir, informe o erro abaixo.';
       const detail = document.createElement('small');

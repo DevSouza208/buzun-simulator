@@ -1,5 +1,5 @@
 import * as THREE from 'https://cdn.jsdelivr.net/npm/three@0.180.0/build/three.module.js';
-import { CHUNK_SIZE, createChunkStream, sampleChunk } from './chunks.js?v=0.0.21';
+import { CHUNK_SIZE, createChunkStream, sampleChunk } from './chunks.js?v=0.0.22';
 
 // Grid de 1 m produzido por uma única textura repetível de 8 m.
 // Não há caixas individuais nem linhas sobrepostas nos limites dos chunks.
@@ -35,6 +35,7 @@ export function createTerrain(scene, heightAt = () => 0, {colorAt=null,waterLeve
   const flatGeometry = new THREE.PlaneGeometry(CHUNK_SIZE, CHUNK_SIZE).rotateX(-Math.PI / 2);
 
   const stream = createChunkStream({
+    deferred:true,
     create(cx, cz) {
       const data = sampleChunk(cx, cz, heightAt);
       // No opaque water-covered geometry needs to be rendered.
@@ -74,8 +75,13 @@ export function createTerrain(scene, heightAt = () => 0, {colorAt=null,waterLeve
         for (let z = 0; z <= CHUNK_SIZE; z++) {
           for (let x = 0; x <= CHUNK_SIZE; x++) {
             const wx = data.originX+x, wz = data.originZ+z;
-            const dx = (heightAt(wx+1,wz)-heightAt(wx-1,wz))/2;
-            const dz = (heightAt(wx,wz+1)-heightAt(wx,wz-1))/2;
+            // Reuse the sampled grid; only the one-cell halo needs new queries.
+            const stride=CHUNK_SIZE+1,i=z*stride+x;
+            const east=x<CHUNK_SIZE?data.heights[i+1]:Math.fround(heightAt(wx+1,wz));
+            const west=x>0?data.heights[i-1]:Math.fround(heightAt(wx-1,wz));
+            const south=z<CHUNK_SIZE?data.heights[i+stride]:Math.fround(heightAt(wx,wz+1));
+            const north=z>0?data.heights[i-stride]:Math.fround(heightAt(wx,wz-1));
+            const dx=(east-west)/2,dz=(south-north)/2;
             const len = Math.hypot(dx,1,dz);
             normals.setXYZ(z*(CHUNK_SIZE+1)+x,-dx/len,1/len,-dz/len);
           }
@@ -96,8 +102,10 @@ export function createTerrain(scene, heightAt = () => 0, {colorAt=null,waterLeve
     },
   });
   return {
-    update: stream.update,
+    update: stream.update,pump:stream.pump,
     get size() { return stream.size; },
+    get remaining(){return stream.remaining;},
+    get targetSize(){return stream.targetSize;},
     dispose() {
       stream.clear();
       scene.remove(group);

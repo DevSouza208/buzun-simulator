@@ -16,6 +16,7 @@ export const ACTIONS=Object.freeze([
   {id:'camera',label:'Alternar câmera',group:'Câmera'},
   {id:'reset',label:'Reiniciar veículo',group:'Jogo'},
   {id:'settings',label:'Abrir ajustes',group:'Jogo'},
+  {id:'map',label:'Abrir mapa',group:'Jogo'},
 ]);
 export const DEVICES=['keyboard','gamepad'];
 export const SLOT_COUNT=2;
@@ -29,14 +30,14 @@ const rawDefaults={
     left:[key('KeyA'),key('ArrowLeft')],right:[key('KeyD'),key('ArrowRight')],
     gearD:[key('Digit1'),key('Numpad1')],gearN:[key('Digit2'),key('Numpad2')],
     gearR:[key('Digit3'),key('Numpad3')],gearP:[key('KeyP'),key('Digit4')],
-    cameraDrag:[mouse(0)],camera:[key('KeyC')],reset:[key('KeyR')],
+    cameraDrag:[mouse(0)],camera:[key('KeyC')],reset:[key('KeyR')],map:[key('KeyM')],
   },
   gamepad:{
     accelerate:[button(7),button(0)],brake:[button(6)],
     left:[axis(0,'-')],right:[axis(0,'+')],
     gearPrevious:[button(4)],gearNext:[button(5)],
     orbitLeft:[axis(2,'-')],orbitRight:[axis(2,'+')],
-    camera:[button(3)],reset:[button(2)],settings:[button(9)],
+    camera:[button(3)],reset:[button(2)],settings:[button(9)],map:[button(8)],
   }
 };
 export function supportsAction(device,action){

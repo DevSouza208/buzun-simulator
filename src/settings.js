@@ -1,7 +1,7 @@
-import { normalizeRenderDistance, DEFAULT_RENDER_DISTANCE, CHUNK_SIZE, chunkCount } from './chunks.js?v=0.0.21';
-import { bindBindingSettings } from './binding-settings.js?v=0.0.21';
-import { getBindings,saveBindings } from './bindings.js?v=0.0.21';
-import { normalizeControls, DEFAULT_CONTROLS } from './wheel.js?v=0.0.21';
+import { normalizeRenderDistance, DEFAULT_RENDER_DISTANCE, CHUNK_SIZE, chunkCount } from './chunks.js?v=0.0.22';
+import { bindBindingSettings } from './binding-settings.js?v=0.0.22';
+import { getBindings,saveBindings } from './bindings.js?v=0.0.22';
+import { normalizeControls, DEFAULT_CONTROLS } from './wheel.js?v=0.0.22';
 
 export const CONTROLS_STORAGE_KEY = 'buzun.controls';
 export function loadControls(storage) {
@@ -94,7 +94,7 @@ export function bindSettings({ initial, initialControls, initialBindings, onChan
   function sync() {
     slider.value = String(distance);
     value.textContent = distance + ' chunks';
-    estimate.textContent = (distance * CHUNK_SIZE) + ' m de alcance nominal · ' + chunkCount(distance) + ' chunks carregados';
+    estimate.textContent = (distance * CHUNK_SIZE) + ' m de alcance nominal · ' + chunkCount(distance) + ' chunks na janela ativa';
   }
   function change(next) {
     distance = normalizeRenderDistance(next);

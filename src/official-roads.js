@@ -1,10 +1,10 @@
 // Metric road network digitized from the original hand-drawn zoning map.
 // Independent of WebGL. The index contains only vector geometry, never
 // millions of world cells; fine triangulation is generated per active chunk.
-import { ROAD_SOURCE_SIZE, ROAD_NODES, ROAD_EDGES } from './official-road-data.js?v=0.0.21';
-import { CHUNK_SIZE, chunkAt,chunkKey } from './chunks.js?v=0.0.21';
-import { MAP_SIZE, HALF_MAP, SEA_LEVEL, OFFICIAL_SPAWNS, officialElevation, officialTerrainHeight, isOfficialLand, canDriveOfficial, stopAtOfficialBoundary } from './official-map.js?v=0.0.21';
-import { ribbonPolygons,pointInConvex,indexFootprints,surfaceTiles,meshFromTiles } from './road-surface.js?v=0.0.21';
+import { ROAD_SOURCE_SIZE, ROAD_NODES, ROAD_EDGES } from './official-road-data.js?v=0.0.22';
+import { CHUNK_SIZE, chunkAt,chunkKey } from './chunks.js?v=0.0.22';
+import { MAP_SIZE, HALF_MAP, SEA_LEVEL, OFFICIAL_SPAWNS, officialElevation, officialTerrainHeight, isOfficialLand, canDriveOfficial, stopAtOfficialBoundary } from './official-map.js?v=0.0.22';
+import { ribbonPolygons,pointInConvex,indexFootprints,surfaceTiles,meshFromTiles } from './road-surface.js?v=0.0.22';
 
 export const ROAD_TYPES=Object.freeze({
   avenue:{width:20.4,lanes:3,sidewalk:2.5},
@@ -323,9 +323,9 @@ function restrictCells(index,cx,cz){
     if(cell.x<x||cell.x>=x+CHUNK_SIZE||cell.z<z||cell.z>=z+CHUNK_SIZE)index.delete(key);
   return index;
 }
-function tilesFor(entries,cx,cz,exclusions=null,lift=PAVEMENT_LIFT,network=getOfficialNetwork()){
+function tilesFor(entries,cx,cz,exclusions,lift,heightAt){
   const index=restrictCells(indexFootprints(entries),cx,cz);
-  return meshFromTiles(surfaceTiles(index,exclusions),(x,z)=>officialRoadBase(x,z,network),lift);
+  return meshFromTiles(surfaceTiles(index,exclusions),heightAt,lift);
 }
 function subSegment(a,b,s){
   const t=clamp((s-a.s)/(b.s-a.s||1),0,1);
@@ -343,9 +343,30 @@ function dashPieces(seg,left,right,period,on,tag){
   }
   return out;
 }
-export function officialRoadChunk(cx,cz,network=getOfficialNetwork()){
+// Prepare only the data of one chunk. Road profiles and global indices stay
+// in the main thread; the Worker receives compact segment metadata and a
+// 33x33 elevation lattice, not a duplicate of the entire 8 km map.
+export function prepareOfficialRoadChunk(cx,cz,network=getOfficialNetwork()){
   const key=chunkKey(cx,cz),all=network.asphalt.get(key)??[],sidewalk=network.sidewalk.get(key)??[];
-  const segs=network.segments.get(key)??[],white=[...(network.paint.get(key)??[])],yellow=[];
+  const source=network.segments.get(key)??[],paint=network.paint.get(key)??[];
+  const signals=network.signalIndex.get(key)??[],lamps=network.lampIndex.get(key)??[],sourceBridges=network.bridgeIndex.get(key)??[];
+  if(!all.length&&!sidewalk.length&&!source.length&&!paint.length&&!signals.length&&!lamps.length&&!sourceBridges.length)return null;
+  const compact=({road,a,b})=>({a,b,road:{id:road.id,width:road.width,sidewalk:road.sidewalk,lanes:road.lanes,markStart:road.markStart,markEnd:road.markEnd}});
+  const heights=new Float64Array((CHUNK_SIZE+1)**2);
+  for(let z=0;z<=CHUNK_SIZE;z++)for(let x=0;x<=CHUNK_SIZE;x++)
+    heights[z*(CHUNK_SIZE+1)+x]=profileVertex(network,cx*CHUNK_SIZE+x,cz*CHUNK_SIZE+z,'deck');
+  return {cx,cz,all,sidewalk,segs:source.map(compact),paint,signals,lamps,bridges:sourceBridges.map(compact),heights};
+}
+export function buildOfficialRoadChunk(input){
+  if(!input)return null;
+  const {cx,cz,all,sidewalk,segs,paint,signals,lamps,bridges,heights}=input;
+  const heightAt=(x,z)=>{
+    const lx=clamp(x-cx*CHUNK_SIZE,0,CHUNK_SIZE),lz=clamp(z-cz*CHUNK_SIZE,0,CHUNK_SIZE);
+    const ix=Math.min(CHUNK_SIZE-1,Math.floor(lx)),iz=Math.min(CHUNK_SIZE-1,Math.floor(lz)),u=lx-ix,v=lz-iz;
+    const i=iz*(CHUNK_SIZE+1)+ix,a=heights[i],b=heights[i+1],c=heights[i+CHUNK_SIZE+1],d=heights[i+CHUNK_SIZE+2];
+    return u+v<=1?a+u*(b-a)+v*(c-a):d+(1-u)*(c-d)+(1-v)*(b-d);
+  };
+  const white=[...paint],yellow=[];
   for(const seg of segs){
     const {road}=seg,half=road.width/2,solid=1e6;
     for(const side of [-1,1]){
@@ -361,14 +382,15 @@ export function officialRoadChunk(cx,cz,network=getOfficialNetwork()){
       yellow.push(...dashPieces(seg,side*.14-.065,side*.14+.065,solid,solid,road.id));
     }
   }
-  const signals=network.signalIndex.get(key)??[],lamps=network.lampIndex.get(key)??[],bridges=network.bridgeIndex.get(key)??[];
-  if(!all.length&&!sidewalk.length&&!white.length&&!yellow.length&&!signals.length&&!lamps.length&&!bridges.length)return null;
   const asphaltIndex=restrictCells(indexFootprints(all),cx,cz);
   return {
-    asphalt:meshFromTiles(surfaceTiles(asphaltIndex),(x,z)=>officialRoadBase(x,z,network),PAVEMENT_LIFT),
-    sidewalk:tilesFor(sidewalk,cx,cz,asphaltIndex,PAVEMENT_LIFT+.016,network),
-    white:tilesFor(white,cx,cz,null,PAVEMENT_LIFT+.014,network),
-    yellow:tilesFor(yellow,cx,cz,null,PAVEMENT_LIFT+.014,network),
+    asphalt:meshFromTiles(surfaceTiles(asphaltIndex),heightAt,PAVEMENT_LIFT),
+    sidewalk:tilesFor(sidewalk,cx,cz,asphaltIndex,PAVEMENT_LIFT+.016,heightAt),
+    white:tilesFor(white,cx,cz,null,PAVEMENT_LIFT+.014,heightAt),
+    yellow:tilesFor(yellow,cx,cz,null,PAVEMENT_LIFT+.014,heightAt),
     signals,lamps,bridges,
   };
+}
+export function officialRoadChunk(cx,cz,network=getOfficialNetwork()){
+  return buildOfficialRoadChunk(prepareOfficialRoadChunk(cx,cz,network));
 }

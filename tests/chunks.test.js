@@ -79,3 +79,35 @@ test('preferência de vídeo é validada, salva e recuperada', () => {
   assert.equal(loadRenderDistance(blocked), 5);
   assert.equal(saveRenderDistance(blocked, 4), 4);
 });
+
+test('stream diferido descarrega imediatamente e cria somente com avanço da fila',()=>{
+  const created=[],disposed=[];
+  const stream=createChunkStream({deferred:true,create(x,z){const k=x+','+z;created.push(k);return k;},dispose:k=>disposed.push(k)});
+  stream.update(0,0,2);assert.equal(stream.size,0);assert.equal(stream.remaining,25);
+  assert.equal(stream.pump(),true);assert.equal(created[0],'0,0');
+  while(stream.pump()){}
+  assert.equal(stream.size,25);
+  stream.update(32,0,2);assert.equal(stream.size,20);assert.equal(stream.remaining,5);
+  assert.equal(disposed.length,5);assert.equal(created.length,25);
+  stream.update(3200,-3200,2);assert.equal(stream.size,0);assert.equal(disposed.length,25);
+  while(stream.pump()){}
+  assert.equal(stream.size,25);assert.equal(created[25],'100,-100');
+});
+
+test('resultado assíncrono antigo nunca é instalado após teleporte e redução do raio',async()=>{
+  let resolve;const created=[];
+  const stream=createChunkStream({deferred:true,prepare(x,z){return new Promise(r=>{resolve=r;});},create(x,z,data){created.push([x,z,data]);return data;},dispose(){}});
+  stream.update(0,0,5);stream.pump();assert.equal(stream.busy,true);
+  stream.update(3200,3200,2);assert.equal(stream.size,0);assert.equal(stream.targetSize,25);
+  resolve('stale');await Promise.resolve();assert.equal(stream.busy,false);
+  stream.pump();resolve('new');await Promise.resolve();stream.pump();
+  assert.deepEqual(created,[[100,100,'new']]);assert.equal(stream.size,1);
+});
+
+test('fila respeita distâncias e orçamento de trabalho compartilhado',async()=>{
+  const {pumpChunkStreams}=await import('../src/chunks.js');
+  let time=0,first=0,second=0;
+  const a={pump(){first++;time+=2;return true;}},b={pump(){second++;time+=2;return true;}};
+  assert.equal(pumpChunkStreams([a,b],3,()=>time),2);assert.equal(first,1);assert.equal(second,1);
+  assert.equal(pumpChunkStreams([a,b],1000,()=>time,4),4);
+});

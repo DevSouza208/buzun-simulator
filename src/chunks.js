@@ -56,33 +56,72 @@ export function chunksAround(cx, cz, distance) {
 
 // O streaming não conhece renderização, física ou modelo. Mantém somente
 // chunks dentro da janela ativa e reutiliza aqueles que continuam visíveis.
-export function createChunkStream({ create, dispose }) {
-  const active = new Map();
-  let previous = null;
-  function update(x, z, distance) {
-    const center = chunkAt(x, z);
-    const radius = normalizeRenderDistance(distance);
-    const signature = chunkKey(center.x, center.z) + ':' + radius;
-    if (previous === signature) return false;
-    const desired = chunksAround(center.x, center.z, radius);
-    const wanted = new Set(desired.map(p => chunkKey(p.x, p.z)));
-    for (const [key, chunk] of active) {
-      if (!wanted.has(key)) {
-        dispose(chunk);
-        active.delete(key);
-      }
+export function createChunkStream({create,dispose,deferred=false,prepare=null}) {
+  const active=new Map();
+  let wanted=new Map(),signature=null,inFlight=null,ready=null,epoch=0;
+  function update(x,z,distance){
+    const center=chunkAt(x,z),radius=normalizeRenderDistance(distance);
+    const next=chunkKey(center.x,center.z)+':'+radius;
+    if(signature===next)return false;
+    signature=next;
+    wanted=new Map(chunksAround(center.x,center.z,radius).map(p=>[chunkKey(p.x,p.z),p]));
+    // Remove GPU objects immediately, including when the radius shrinks or
+    // the player teleports. Unfinished work never installs outside the window.
+    for(const [key,chunk] of active)if(!wanted.has(key)){
+      dispose(chunk);active.delete(key);
     }
-    for (const point of desired) {
-      const key = chunkKey(point.x, point.z);
-      if (!active.has(key)) active.set(key, create(point.x, point.z));
-    }
-    previous = signature;
+    if(ready&&!wanted.has(ready.key))ready=null;
+    if(!deferred)while(pump()){}
     return true;
   }
-  function clear() {
-    for (const chunk of active.values()) dispose(chunk);
-    active.clear();
-    previous = null;
+  function pump(){
+    if(ready){
+      const item=ready;ready=null;
+      if(wanted.has(item.key)&&!active.has(item.key)){
+        active.set(item.key,create(item.x,item.z,item.data));
+        return true;
+      }
+    }
+    if(inFlight)return false;
+    for(const [key,p] of wanted){
+      if(active.has(key))continue;
+      const result=prepare?.(p.x,p.z);
+      if(result&&typeof result.then==='function'){
+        const task={key,...p,epoch};inFlight=task;
+        Promise.resolve(result).then(data=>finish(task,data),error=>{
+          console.warn('Buzun: chunk assíncrono indisponível; usando fallback.',error);
+          finish(task,undefined);
+        });
+      }else active.set(key,create(p.x,p.z,result));
+      return true;
+    }
+    return false;
   }
-  return { update, clear, get size() { return active.size; } };
+  function finish(task,data){
+    if(inFlight!==task)return;
+    inFlight=null;
+    if(task.epoch===epoch&&wanted.has(task.key))ready={...task,data};
+  }
+  function clear(){
+    epoch++;inFlight=null;ready=null;
+    for(const chunk of active.values())dispose(chunk);
+    active.clear();wanted.clear();signature=null;
+  }
+  return {update,pump,clear,get size(){return active.size;},
+    get targetSize(){return wanted.size;},get remaining(){return wanted.size-active.size;},
+    get busy(){return !!inFlight;},get rendered(){return [...active.values()].filter(Boolean).length;}};
+}
+
+// Shared frame budget, rather than one synchronous batch per subsystem.
+// At least one job can progress; long geometry jobs live in a Worker.
+export function pumpChunkStreams(streams,budgetMs=3,now=()=>performance.now(),maxJobs=16){
+  const start=now();let jobs=0,progress=true;
+  while(progress&&jobs<maxJobs){
+    progress=false;
+    for(const stream of streams){
+      if(jobs>=maxJobs||(jobs>0&&now()-start>=budgetMs))return jobs;
+      if(stream?.pump()){jobs++;progress=true;}
+    }
+  }
+  return jobs;
 }
