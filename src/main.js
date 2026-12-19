@@ -361,9 +361,30 @@ function requestGear(gear) {
 function shiftGear(step){
   requestGear(GEARS[Math.max(0,Math.min(GEARS.length-1,GEARS.indexOf(player.gear)+step))]);
 }
+let signalMode=null,signalAudio=null,signalNext=0,signalPhase=false;
+function toggleSignal(action){
+  signalMode=signalMode===action?null:action;
+  signalNext=0;signalPhase=false;
+  if(signalMode){
+    try{signalAudio??=new (window.AudioContext||window.webkitAudioContext)();signalAudio.resume().catch(()=>{});}catch{}
+  }
+}
+function tickSignal(){
+  if(!signalMode||!signalAudio||signalAudio.state!=='running')return;
+  const now=signalAudio.currentTime;
+  if(now<signalNext)return;
+  signalNext=now+.34;signalPhase=!signalPhase;
+  const osc=signalAudio.createOscillator(),gain=signalAudio.createGain();
+  osc.type='triangle';osc.frequency.setValueAtTime(signalPhase?1050:780,now);
+  osc.frequency.exponentialRampToValueAtTime(240,now+.025);
+  gain.gain.setValueAtTime(.045,now);gain.gain.exponentialRampToValueAtTime(.001,now+.045);
+  osc.connect(gain);gain.connect(signalAudio.destination);osc.start(now);osc.stop(now+.05);
+  osc.onended=()=>{osc.disconnect();gain.disconnect();};
+}
 function performAction(action){
   if(paused||loadingWorld)return;
-  if(action==='camera')toggleCamera();
+  if(['signalLeft','signalRight','hazard'].includes(action))toggleSignal(action);
+  else if(action==='camera')toggleCamera();
   else if(action==='reset')reset();
   else if(action==='settings')settings.open();
   else if(action==='map')navigationMap.open();
@@ -386,6 +407,7 @@ function syncBindingHints(){
   }
 }
 function reset() {
+  signalMode=null;
   player = createVehicleState({...SPAWN,vehicle});
   clearTimeout(gearFeedbackTimer);
   $('gear-feedback').hidden=true;
@@ -541,6 +563,7 @@ function frame(now) {
   }
   testRoadRender?.tick(dt);
   officialRoadRender?.tick(dt);
+  tickSignal();
   dayClock.advance(elapsed);
   monitorRendering(elapsed);
   updateScene(dt);
