@@ -1,12 +1,11 @@
 // Deterministic landscaping on the same road, coastal and lot indices.
 // Only the requested chunk creates any geometry or model instances.
-import {CHUNK_SIZE} from './chunks.js?v=0.0.39';
-import {localToWorld} from './city-access.js?v=0.0.39';
-import {rectangle} from './city-layout.js?v=0.0.39';
-import {intersectConvex,polygonArea} from './road-surface.js?v=0.0.39';
-import {polyBounds,chunksForBounds,intersectsRoad} from './official-city-layout.js?v=0.0.39';
-import {coastDistance,isOfficialLand} from './official-map.js?v=0.0.39';
-import {urbanZoneAt,isBuildingZone,ZONES} from './official-urban.js?v=0.0.39';
+import {CHUNK_SIZE} from './chunks.js?v=0.0.40';
+import {rectangle} from './city-layout.js?v=0.0.40';
+import {intersectConvex} from './road-surface.js?v=0.0.40';
+import {polyBounds,chunksForBounds,intersectsRoad} from './official-city-layout.js?v=0.0.40';
+import {coastDistance,isOfficialLand} from './official-map.js?v=0.0.40';
+import {urbanZoneAt,isBuildingZone,ZONES} from './official-urban.js?v=0.0.40';
 
 // Avalanche each seed so neighboring cells and model/position rolls are independent.
 function hash(x,z,s=0){
@@ -15,7 +14,6 @@ function hash(x,z,s=0){
   h=Math.imul(h^(h>>>15),0x846ca68b);
   return ((h^(h>>>16))>>>0)/4294967296;
 }
-const zoneForPath=p=>isBuildingZone(urbanZoneAt(p.x,p.z))&&isOfficialLand(p.x,p.z)&&coastDistance(p.x,p.z)>2;
 function clear(poly,index,network,own=null,margin=0){
   if(intersectsRoad(poly,network))return false;
   const seen=new Set();
@@ -26,33 +24,6 @@ function clear(poly,index,network,own=null,margin=0){
   }
   return true;
 }
-// Individual paved rear passage and side paths around houses. The strips
-// follow the ground triangle mesh, leaving the raised entrance ramps intact.
-export function rearWalkways(lot,index,network,heightAt,outlineOnly=false){
-  if(lot.model.category!=='residential')return [];
-  const w=1.05,g=.12,half=lot.width/2,depth=lot.depth/2;
-  const strips=[
-    [-half-g-w,-depth-g-w,half+g+w,-depth-g],
-    [-half-g-w,-depth-g,-half-g,depth+g+w],
-    [half+g,-depth-g,half+g+w,depth+g+w],
-    [-half-g,depth+g,half+g,depth+g+w]
-  ];
-  const result=[];
-  for(const [x0,z0,x1,z1] of strips){
-    const poly=[[x0,z0],[x1,z0],[x1,z1],[x0,z1]].map(([x,z])=>localToWorld(lot,x,z));
-    if(!poly.every(zoneForPath)||!clear(poly,index,network,lot))continue;
-    if(outlineOnly){result.push({polygons:[poly]});continue;}
-    const longX=x1-x0>z1-z0,n=Math.ceil(Math.max(x1-x0,z1-z0)),sections=[],triangles=[];
-    for(let i=0;i<=n;i++){
-      const t=i/n,points=longX?[[x0+(x1-x0)*t,z0],[x0+(x1-x0)*t,z1]]:[[x0,z0+(z1-z0)*t],[x1,z0+(z1-z0)*t]];
-      sections.push(points.map(([x,z])=>{const p=localToWorld(lot,x,z);return {...p,y:heightAt(p.x,p.z)+.035};}));
-      if(i){const [a,b]=sections[i-1],[c,d]=sections[i];for(const tri of [[a,b,d],[a,d,c]])triangles.push(polygonArea(tri)>0?tri:[tri[0],tri[2],tri[1]]);}
-    }
-    result.push({sections,triangles,polygons:[poly],bounds:polyBounds(poly)});
-  }
-  return result;
-}
-
 export const LANDSCAPE_MODELS=Object.freeze({
   small:{id:'residential/tree-small',scale:7.6},large:{id:'residential/tree-large',scale:8.6},
   pine:{id:'landscape/pine',scale:2.8},crooked:{id:'landscape/pine-crooked',scale:2.6},

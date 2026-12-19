@@ -1,6 +1,6 @@
 // Sinalização declarativa por acesso, compartilhada por pintura e semáforo.
-import { ROADS,JUNCTIONS,roadLength,pointOnSegment,pointOnRoad,sampleRoadRange,roadFootprints,ROAD_SAMPLE_STEP } from './world.js?v=0.0.39';
-import { indexFootprints,ribbonPolygons,intersectConvex,isCovered } from './road-surface.js?v=0.0.39';
+import { ROADS,JUNCTIONS,roadLength,pointOnSegment,pointOnRoad,sampleRoadRange,roadFootprints,ROAD_SAMPLE_STEP } from './world.js?v=0.0.40';
+import { indexFootprints,ribbonPolygons,intersectConvex,isCovered } from './road-surface.js?v=0.0.40';
 export const CROSSWALK_DEPTH=2.8;
 export const STOP_GAP=1.0;
 export const STOP_LINE_WIDTH=.22;

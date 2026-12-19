@@ -42,8 +42,22 @@ test('corrupt local map edits fail validation',()=>{
   assert.throws(()=>readEdits('{"version":1,"items":[{}],"removed":[]}'));
 });
 
-import {partsOf,pavingMesh,projection} from '../src/paving.js';
+import {partsOf,projection} from '../src/paving.js';
 import {rectangle} from '../src/city-layout.js';
+import {attachWalks} from '../src/walk-network.js';
+import {buildOfficialRoadChunk} from '../src/official-roads.js';
+
+// Exercise the real worker pipeline, including clipping against asphalt.
+function pavingMesh(parts,cx,cz,n,h){
+  const key=cx+','+cz,roads=n.sidewalk.get(key)??[];
+  n.asphalt=n.sidewalk;
+  const data={paving:new Map([[key,parts]]),erasers:new Map(),accessChunks:new Map()};
+  attachWalks(n,data,h);
+  const heights=Float64Array.from({length:33*33},(_,i)=>h(cx*32+i%33,cz*32+Math.floor(i/33)));
+  const walks=heights.slice();
+  return buildOfficialRoadChunk({cx,cz,all:roads,cuts:[],segs:[],paint:[],humpPaint:[],walks,heights,
+    bumps:new Float32Array(heights.length),...n.walkLayer(cx,cz,[],walks,heights)}).sidewalk;
+}
 test('drawn paths round corners, fit adjacent chunks and trim the street',()=>{
   const path={type:'path',id:'user:draw',x:26,z:10,y:0,yaw:0,width:2,points:[
     {x:26,z:10,y:3},{x:37,z:10,y:5},{x:37,z:18,y:4}]};

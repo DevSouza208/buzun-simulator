@@ -1,8 +1,6 @@
-import {fillFaces} from './walk-tools.js?v=0.0.39';
-import {CURB,curbWalls} from './curbs.js?v=0.0.39';
-import {rectangle} from './city-layout.js?v=0.0.39';
-import {indexFootprints,surfaceTiles,meshFromTiles} from './road-surface.js?v=0.0.39';
-import {CHUNK_SIZE,chunkKey} from './chunks.js?v=0.0.39';
+import {fillFaces} from './walk-tools.js?v=0.0.40';
+import {CURB} from './curbs.js?v=0.0.40';
+import {rectangle} from './city-layout.js?v=0.0.40';
 
 export function partsOf(path){
   if(path.mode==='fill')return fillFaces(path.points).map(polygon=>({a:polygon[0],b:polygon[0],polygon,width:0,fill:true,roadId:path.id}));
@@ -39,25 +37,6 @@ export function projection(part,x,z){
   const u=Math.max(0,Math.min(1,(distance-part.width/2-1)/3.5));
   return {distance,weight:1-u*u*(3-2*u)};
 }
-export function pavingMesh(parts,cx,cz,network,heightAt){
-  const cells=indexFootprints(parts);
-  for(const [key,c] of cells)if(Math.floor(c.x/CHUNK_SIZE)!==cx||Math.floor(c.z/CHUNK_SIZE)!==cz)cells.delete(key);
-  const streets=network.sidewalk.get(chunkKey(cx,cz))??[];
-  const mesh=meshFromTiles(surfaceTiles(cells,indexFootprints(streets)),(x,z)=>alleyHeight(parts,x,z,heightAt),0);
-  return curbWalls(mesh,heightAt,cx*CHUNK_SIZE,cz*CHUNK_SIZE,CHUNK_SIZE);
-}
-
-// Clip at every 1 m terrain triangle, including the diagonal, before
-// sampling height. A strip spanning a crest cannot cut through it.
-export function drape(polygons,heightAt,lift=.035){
-  const cells=indexFootprints(polygons.map(polygon=>({polygon})));
-  const tiles=surfaceTiles(cells);
-  return tiles.flatMap(tile=>tile.polygons.flatMap(poly=>{
-    const points=poly.map(p=>({...p,y:heightAt(p.x,p.z)+lift}));
-    return points.slice(2).map((p,i)=>[points[0],points[i+1],p]);
-  }));
-}
-
 // Follow longitudinal relief, limiting sideways tilt to 2%. Support the
 // uphill edge, leaving a small retaining face on the downhill side.
 export function alleyHeight(parts,x,z,terrain){
