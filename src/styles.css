@@ -394,3 +394,27 @@ body.editing #game{cursor:crosshair}
   .map-hud .clock-button{min-height:26px}
   .steering-wheel{width:95px}
 }
+
+.steering-cluster{position:relative}
+.touch [data-drive=horn]{
+  position:absolute;left:50%;top:50%;transform:translate(-50%,-50%);
+  display:grid;place-items:center;pointer-events:auto;min-height:0;min-width:0;
+  width:clamp(42px,34%,54px);aspect-ratio:1;padding:0;border-radius:50%;
+  background:#293f35;color:var(--accent);border-color:#819b80
+}
+#steering-wheel[hidden]+[data-drive=horn]{top:-6px;transform:translate(-50%,-100%)}
+#wheel-readout{display:none}
+.vehicle-panel{
+  position:fixed;right:var(--hud-right);bottom:calc(var(--hud-bottom) + var(--pedal-height) + 59px);
+  width:var(--drive-width);display:grid;grid-template-columns:repeat(4,minmax(0,1fr));
+  gap:3px;padding:3px;background:var(--panel);border-radius:12px;pointer-events:auto
+}
+.vehicle-panel button[data-vehicle]{
+  display:grid;place-items:center;min-width:0;min-height:40px;padding:0;
+  background:#ffffff12;border-color:#ffffff12;color:#edf4ed;border-radius:9px
+}
+.vehicle-panel button[data-vehicle=hazard]{color:#ff8277}
+.vehicle-panel button[aria-pressed=true]{color:var(--accent);background:#cdef8028}
+.vehicle-panel .lit[data-vehicle]{color:#192d23;background:var(--accent)}
+.vehicle-panel [data-vehicle=hazard][aria-pressed=true]{background:#cc4037;color:white}
+.vehicle-panel [data-vehicle=headlight][aria-pressed=true]{background:#b6dff7;color:#18374a}
