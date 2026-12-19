@@ -1,6 +1,6 @@
 import { normalizeRenderDistance, DEFAULT_RENDER_DISTANCE, CHUNK_SIZE, chunkCount } from './chunks.js?v=0.0.43';
-import { bindBindingSettings } from './binding-settings.js?v=0.0.55';
-import { getBindings,saveBindings } from './bindings.js?v=0.0.55';
+import { bindBindingSettings } from './binding-settings.js?v=0.0.56';
+import { getBindings,saveBindings } from './bindings.js?v=0.0.56';
 import { normalizeControls, DEFAULT_CONTROLS } from './wheel.js?v=0.0.43';
 
 export const CONTROLS_STORAGE_KEY = 'buzun.controls';
@@ -60,7 +60,11 @@ export function getAudioSettings() {
   try { return loadAudio(window.localStorage); }
   catch { return { ...DEFAULT_AUDIO }; }
 }
-export function bindSettings({ initial, initialControls, initialBindings, initialAudio, onChange, onControlsChange, onBindingsChange, onAudioChange, onOpen, onClose }) {
+export const CAMERA_STORAGE_KEY = 'buzun.invertCameraX';
+export function getInvertCameraX() {
+  try { return window.localStorage.getItem(CAMERA_STORAGE_KEY) === '1'; } catch { return false; }
+}
+export function bindSettings({ initial, initialControls, initialBindings, initialAudio, initialInvertCameraX, onChange, onControlsChange, onBindingsChange, onAudioChange, onInvertCameraXChange, onOpen, onClose }) {
   const dialog = document.getElementById('settings-dialog');
   const openButton = document.getElementById('settings-button');
   const slider = document.getElementById('render-distance');
@@ -134,6 +138,14 @@ export function bindSettings({ initial, initialControls, initialBindings, initia
   }
   for(const el of audioSliders) el.addEventListener('input',()=>changeAudio({...audio,[el.dataset.audioVolume]:Number(el.value)}));
   syncAudio();
+  const invertCameraX=document.getElementById('invert-camera-x');
+  if(invertCameraX){
+    invertCameraX.checked=!!initialInvertCameraX;
+    invertCameraX.addEventListener('change',()=>{
+      try { window.localStorage.setItem(CAMERA_STORAGE_KEY, invertCameraX.checked?'1':'0'); } catch {}
+      onInvertCameraXChange?.(invertCameraX.checked);
+    });
+  }
   selectTab(selectedTab);
   function sync() {
     slider.value = String(distance);

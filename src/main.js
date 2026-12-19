@@ -4,7 +4,7 @@ import { createKitCar, disposeCar } from './kit-car.js?v=0.0.43';
 import { DEFAULT_VEHICLE, PROTOTYPE_VEHICLE } from './vehicle-catalog.js?v=0.0.43';
 import { bindGarage } from './garage.js?v=0.0.43';
 import { createCar } from './car.js?v=0.0.43';
-import { createInput } from './input.js?v=0.0.55';
+import { createInput } from './input.js?v=0.0.56';
 import { createTerrain } from './terrain.js?v=0.0.43';
 import { createTrafficLayout } from './traffic.js?v=0.0.43';
 import { createCityLayout, indexCity, stopAtBuilding, cityGroundHeight, collidesWithCity } from './city-layout.js?v=0.0.43';
@@ -13,12 +13,12 @@ import { createRoads } from './roads.js?v=0.0.43';
 import { SPAWN as TEST_SPAWN, elevation as testElevation, terrainHeight as testTerrainHeight, drivingHeight as testDrivingHeight } from './world.js?v=0.0.43';
 import { sampleVehicleGround } from './vehicle-ground.js?v=0.0.43';
 import { CHUNK_SIZE,chunkAt,pumpChunkStreams } from './chunks.js?v=0.0.43';
-import { bindSettings, getRenderDistance, getControls, getAudioSettings } from './settings.js?v=0.0.55';
+import { bindSettings, getRenderDistance, getControls, getAudioSettings, getInvertCameraX } from './settings.js?v=0.0.56';
 import { createVehicleState, stepVehicle, MAX_FORWARD_SPEED, forwardSpeedLimit, reverseSpeedLimit, FIXED_STEP, worldKphToGameKph, gameKphToWorldKph, selectGear, GEARS } from './driving.js?v=0.0.43';
-import { getBindings,bindingLabel,findBinding,activeGamepad,actionValue,gamepadValue } from './bindings.js?v=0.0.55';
+import { getBindings,bindingLabel,findBinding,activeGamepad,actionValue,gamepadValue } from './bindings.js?v=0.0.56';
 import { bindGearSelector } from './gear-controls.js?v=0.0.43';
-import { createEngineAudio } from './engine-audio.js?v=0.0.55';
-import { createFixedClock, createFrameMeter, chaseFraming, createTravelMeter } from './frame-timing.js?v=0.0.55';
+import { createEngineAudio } from './engine-audio.js?v=0.0.56';
+import { createFixedClock, createFrameMeter, chaseFraming, createTravelMeter } from './frame-timing.js?v=0.0.56';
 
 import { SEA_LEVEL, officialColorAt, readMapSelection } from './official-map.js?v=0.0.43';
 import { getOfficialNetwork, getRoadMapSpawn, canDriveRoadMap, stopAtRoadMapBoundary } from './official-roads.js?v=0.0.43';
@@ -149,6 +149,7 @@ let bindings=getBindings();
 const input = createInput($('touch'), () => !paused&&!loadingWorld, controls,{bindings,canvas,onAction:performAction});
 let cameraMode = 0;
 let yawOrbit = 0, pitchOrbit = .15;
+let invertCameraX = getInvertCameraX();
 const clock = createFixedClock(FIXED_STEP);
 const frameMeter = createFrameMeter();
 const travelMeter = createTravelMeter();
@@ -183,6 +184,8 @@ const settings = bindSettings({
   initialBindings: bindings,
   initialAudio: audioSettings,
   onAudioChange: applyAudioSettings,
+  initialInvertCameraX: invertCameraX,
+  onInvertCameraXChange: next => { invertCameraX = next; },
   onBindingsChange(next) {
     bindings=next;
     input.setBindings(next);
@@ -498,7 +501,7 @@ canvas.addEventListener('pointerdown', event => {
 });
 canvas.addEventListener('pointermove', event => {
   if (paused || pointer?.id !== event.pointerId) return;
-  yawOrbit = THREE.MathUtils.clamp(yawOrbit - (event.clientX - pointer.x) * .006, -2.2, 2.2);
+  yawOrbit = THREE.MathUtils.clamp(yawOrbit + (invertCameraX ? 1 : -1) * (event.clientX - pointer.x) * .006, -2.2, 2.2);
   pitchOrbit = THREE.MathUtils.clamp(pitchOrbit + (event.clientY - pointer.y) * .004, -.33, .65);
   pointer.x = event.clientX;
   pointer.y = event.clientY;
@@ -588,7 +591,7 @@ function frame(now) {
   if(ctrl.gearStep)shiftGear(ctrl.gearStep);
   for(const action of ctrl.actions??[])performAction(action);
   if(paused||loadingWorld){pumpWorld();renderScene();requestAnimationFrame(frame);return;}
-  yawOrbit=THREE.MathUtils.clamp(yawOrbit-ctrl.orbit*1.92*dt,-2.2,2.2);
+  yawOrbit=THREE.MathUtils.clamp(yawOrbit+(invertCameraX?1:-1)*ctrl.orbit*1.92*dt,-2.2,2.2);
   // Mesmo a 5 FPS, cada quadro processa os 0,2 segundos de física.
   // Antes o teto de 0,1 s descartava parte do tempo real do jogador.
   const distanceBefore=player.distance;
