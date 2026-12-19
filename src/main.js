@@ -4,7 +4,7 @@ import { createKitCar, disposeCar } from './kit-car.js?v=0.0.43';
 import { DEFAULT_VEHICLE, PROTOTYPE_VEHICLE } from './vehicle-catalog.js?v=0.0.43';
 import { bindGarage } from './garage.js?v=0.0.43';
 import { createCar } from './car.js?v=0.0.43';
-import { createInput } from './input.js?v=0.0.58';
+import { createInput } from './input.js?v=0.0.59';
 import { createTerrain } from './terrain.js?v=0.0.43';
 import { createTrafficLayout } from './traffic.js?v=0.0.43';
 import { createCityLayout, indexCity, stopAtBuilding, cityGroundHeight, collidesWithCity } from './city-layout.js?v=0.0.43';
@@ -15,10 +15,10 @@ import { sampleVehicleGround } from './vehicle-ground.js?v=0.0.43';
 import { CHUNK_SIZE,chunkAt,pumpChunkStreams } from './chunks.js?v=0.0.43';
 import { bindSettings, getRenderDistance, getControls, getAudioSettings, getInvertCameraX } from './settings.js?v=0.0.56';
 import { createVehicleState, stepVehicle, MAX_FORWARD_SPEED, forwardSpeedLimit, reverseSpeedLimit, FIXED_STEP, worldKphToGameKph, gameKphToWorldKph, selectGear, GEARS } from './driving.js?v=0.0.43';
-import { getBindings,bindingLabel,findBinding,activeGamepad,actionValue,gamepadValue } from './bindings.js?v=0.0.58';
+import { getBindings,bindingLabel,findBinding,activeGamepad,actionValue,gamepadValue } from './bindings.js?v=0.0.59';
 import { bindGearSelector } from './gear-controls.js?v=0.0.43';
-import { createEngineAudio } from './engine-audio.js?v=0.0.58';
-import { createFixedClock, createFrameMeter, chaseFraming, createTravelMeter } from './frame-timing.js?v=0.0.58';
+import { createEngineAudio } from './engine-audio.js?v=0.0.59';
+import { createFixedClock, createFrameMeter, chaseFraming, createTravelMeter } from './frame-timing.js?v=0.0.59';
 
 import { SEA_LEVEL, officialColorAt, readMapSelection } from './official-map.js?v=0.0.43';
 import { getOfficialNetwork, getRoadMapSpawn, canDriveRoadMap, stopAtRoadMapBoundary } from './official-roads.js?v=0.0.43';
@@ -103,9 +103,15 @@ const cockpit = new THREE.Group();
 const cockpitWheel = new THREE.Group();
 const mirrorTargets = [0,1,2].map(() => new THREE.WebGLRenderTarget(256, 128));
 const mirrorCamera = new THREE.PerspectiveCamera(55, 2, .1, 220);
+let cockpitNeedle = null;
 {
-  const dark = new THREE.MeshStandardMaterial({ color: 0x1c1e22, roughness: .85 });
-  const trim = new THREE.MeshStandardMaterial({ color: 0x2c2f36, roughness: .6 });
+  const dark = new THREE.MeshStandardMaterial({ color: 0x26282f, roughness: .8 });
+  const trim = new THREE.MeshStandardMaterial({ color: 0x3a3e47, roughness: .55 });
+  const fabric = new THREE.MeshStandardMaterial({ color: 0x343945, roughness: .95 });
+  const accent = new THREE.MeshStandardMaterial({ color: 0xff7a1a, roughness: .4, emissive: 0x903c00, emissiveIntensity: .35 });
+  const dial = new THREE.MeshStandardMaterial({ color: 0x101216, roughness: .3, emissive: 0x1b2a3a, emissiveIntensity: .6 });
+  const cabinLight = new THREE.PointLight(0xfff1dd, 2.2, 3.2, 1.6);
+  cabinLight.position.set(0, 1.35, .25); cockpit.add(cabinLight);
   const glass = new THREE.MeshStandardMaterial({ color: 0x9db8c8, roughness: .15, metalness: .4 });
   const box = (w,h,d,x,y,z,mat=dark,rx=0,rz=0) => {
     const mesh = new THREE.Mesh(new THREE.BoxGeometry(w,h,d), mat);
@@ -155,6 +161,30 @@ const mirrorCamera = new THREE.PerspectiveCamera(55, 2, .1, 220);
   box(.55,.5,.14, .4,.62,.52, trim, -.18);      // encosto do banco do passageiro
   box(.55,.14,.55, .4,.38,.28, trim);           // assento do passageiro
   box(1.66,.1,1.1, 0,.72,-1.55, trim, .06);     // capô visto pelo para-brisa
+  box(1.66,.035,.03, 0,.86,-.56, accent);       // faixa decorativa do painel
+  for (const vx of [-.68,-.12,.32,.68])         // saídas de ar
+    box(.16,.05,.03, vx,.9,-.56, trim);
+  for (let i=0;i<5;i++)                          // botões do console
+    box(.045,.045,.02, -.14+i*.07,.72,-.58, i===2?accent:trim);
+  box(.07,.2,.03, 0,.55,-.3, trim, -.4);         // alavanca de câmbio
+  const knob = new THREE.Mesh(new THREE.SphereGeometry(.045,16,12), dark);
+  knob.position.set(0,.66,-.34); cockpit.add(knob);
+  for (const gx of [-.5,-.26]) {                 // mostradores
+    const ring = new THREE.Mesh(new THREE.TorusGeometry(.075,.012,8,28), trim);
+    ring.position.set(gx,.94,-.58); ring.rotation.x = -.25; cockpit.add(ring);
+    const face = new THREE.Mesh(new THREE.CircleGeometry(.072,28), dial);
+    face.position.set(gx,.94,-.585); face.rotation.x = -.25; cockpit.add(face);
+  }
+  cockpitNeedle = new THREE.Mesh(new THREE.BoxGeometry(.008,.06,.005), accent);
+  cockpitNeedle.geometry.translate(0,.025,0);
+  cockpitNeedle.position.set(-.5,.94,-.575); cockpitNeedle.rotation.x = -.25;
+  cockpit.add(cockpitNeedle);
+  box(.5,.34,.12, -.4,.62,.55, fabric, -.18);    // encosto do motorista (atrás da câmera)
+  box(.55,.5,.14, .4,.62,.52, fabric, -.18);     // banco passageiro tecido
+  box(.2,.03,.05, -.8,.92,-.1, trim);            // maçaneta esquerda
+  box(.2,.03,.05,  .8,.92,-.1, trim);            // maçaneta direita
+  box(.5,.02,.7, -.38,.2,-.45, fabric);          // tapete motorista
+  box(.5,.02,.7,  .38,.2,-.45, fabric);          // tapete passageiro
   cockpit.visible = false;
 }
 scene.add(cockpit);
@@ -413,6 +443,7 @@ function updateCamera(dt, instant = false) {
     cockpit.position.set(player.x, groundPose.height, player.z);
     cockpit.quaternion.copy(car.quaternion);
     cockpitWheel.rotation.z = -(player.steerAngle || 0) * 5;
+    if (cockpitNeedle) cockpitNeedle.rotation.z = 2.2 - Math.min(1, Math.abs(player.speed) / 26) * 4.4;
   }
   if (cameraMode === 0) cockpit.visible = false;
   if (cameraMode === 1) camera.position.copy(desired); // interna: rígida, senão o cockpit foge ao acelerar
