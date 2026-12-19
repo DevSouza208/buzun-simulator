@@ -4,7 +4,7 @@ import { createKitCar, disposeCar } from './kit-car.js?v=0.0.43';
 import { DEFAULT_VEHICLE, PROTOTYPE_VEHICLE } from './vehicle-catalog.js?v=0.0.43';
 import { bindGarage } from './garage.js?v=0.0.43';
 import { createCar } from './car.js?v=0.0.43';
-import { createInput } from './input.js?v=0.0.60';
+import { createInput } from './input.js?v=0.0.61';
 import { createTerrain } from './terrain.js?v=0.0.43';
 import { createTrafficLayout } from './traffic.js?v=0.0.43';
 import { createCityLayout, indexCity, stopAtBuilding, cityGroundHeight, collidesWithCity } from './city-layout.js?v=0.0.43';
@@ -15,10 +15,10 @@ import { sampleVehicleGround } from './vehicle-ground.js?v=0.0.43';
 import { CHUNK_SIZE,chunkAt,pumpChunkStreams } from './chunks.js?v=0.0.43';
 import { bindSettings, getRenderDistance, getControls, getAudioSettings, getInvertCameraX } from './settings.js?v=0.0.56';
 import { createVehicleState, stepVehicle, MAX_FORWARD_SPEED, forwardSpeedLimit, reverseSpeedLimit, FIXED_STEP, worldKphToGameKph, gameKphToWorldKph, selectGear, GEARS } from './driving.js?v=0.0.43';
-import { getBindings,bindingLabel,findBinding,activeGamepad,actionValue,gamepadValue } from './bindings.js?v=0.0.60';
+import { getBindings,bindingLabel,findBinding,activeGamepad,actionValue,gamepadValue } from './bindings.js?v=0.0.61';
 import { bindGearSelector } from './gear-controls.js?v=0.0.43';
-import { createEngineAudio } from './engine-audio.js?v=0.0.60';
-import { createFixedClock, createFrameMeter, chaseFraming, createTravelMeter } from './frame-timing.js?v=0.0.60';
+import { createEngineAudio } from './engine-audio.js?v=0.0.61';
+import { createFixedClock, createFrameMeter, chaseFraming, createTravelMeter } from './frame-timing.js?v=0.0.61';
 
 import { SEA_LEVEL, officialColorAt, readMapSelection } from './official-map.js?v=0.0.43';
 import { getOfficialNetwork, getRoadMapSpawn, canDriveRoadMap, stopAtRoadMapBoundary } from './official-roads.js?v=0.0.43';
@@ -508,12 +508,12 @@ function tickSignal(){
   if(!signalMode||!signalAudio||signalAudio.state!=='running')return;
   const now=signalAudio.currentTime;
   if(now<signalNext)return;
-  signalNext=now+.34;signalPhase=!signalPhase;
+  signalNext=now+.38;signalPhase=!signalPhase;
   const osc=signalAudio.createOscillator(),gain=signalAudio.createGain();
-  osc.type='triangle';osc.frequency.setValueAtTime(signalPhase?1050:780,now);
-  osc.frequency.exponentialRampToValueAtTime(240,now+.025);
-  gain.gain.setValueAtTime(Math.max(.0001,.045*audioSettings.car/100),now);gain.gain.exponentialRampToValueAtTime(.001,now+.045);
-  osc.connect(gain);gain.connect(signalAudio.destination);osc.start(now);osc.stop(now+.05);
+  osc.type='triangle';osc.frequency.setValueAtTime(signalPhase?1150:760,now);
+  osc.frequency.exponentialRampToValueAtTime(signalPhase?280:190,now+.022);
+  gain.gain.setValueAtTime(Math.max(.0001,.09*audioSettings.car/100),now);gain.gain.exponentialRampToValueAtTime(.0001,now+.025);
+  osc.connect(gain);gain.connect(signalAudio.destination);osc.start(now);osc.stop(now+.028);
   osc.onended=()=>{osc.disconnect();gain.disconnect();};
 }
 let hornVoice=null;
@@ -532,10 +532,44 @@ function setHorn(active){
     signalAudio??=new (window.AudioContext||window.webkitAudioContext)();
     signalAudio.resume().catch(()=>{});
     const t=signalAudio.currentTime,g=signalAudio.createGain();
-    g.gain.setValueAtTime(.0001,t);g.gain.exponentialRampToValueAtTime(Math.max(.0001,.075*audioSettings.car/100),t+.035);
+    g.gain.setValueAtTime(.0001,t);g.gain.linearRampToValueAtTime(Math.max(.0001,.16*audioSettings.car/100),t+.015);
     g.connect(signalAudio.destination);
-    const osc=[180,225].map(f=>{const o=signalAudio.createOscillator();o.type='sawtooth';o.frequency.value=f;const filter=signalAudio.createBiquadFilter();filter.type='lowpass';filter.frequency.value=850;o.connect(filter);filter.connect(g);o.start(t);return o;});
+    const filter=signalAudio.createBiquadFilter();filter.type='bandpass';filter.frequency.value=950;filter.Q.value=2.2;filter.connect(g);const osc=[400,500].map(f=>{const o=signalAudio.createOscillator();o.type='sawtooth';o.frequency.value=f;o.connect(filter);o.start(t);return o;});
     hornVoice={g,osc};
+  }catch{}
+}
+let noiseBuffer=null,lastCollisionAt=0;
+function playCollision(force){
+  const nowMs=performance.now();
+  if(nowMs-lastCollisionAt<120)return;
+  lastCollisionAt=nowMs;
+  try{
+    signalAudio??=new (window.AudioContext||window.webkitAudioContext)();
+    if(signalAudio.state!=='running')return;
+    const ctx=signalAudio,t=ctx.currentTime;
+    const intensity=Math.min(Math.max(force,.1),1),vol=audioSettings.car/100;
+    const duration=.16+intensity*.28;
+    const impact=ctx.createOscillator();impact.type='sine';
+    impact.frequency.setValueAtTime(130,t);
+    impact.frequency.exponentialRampToValueAtTime(32,t+.12);
+    const ig=ctx.createGain();
+    ig.gain.setValueAtTime(Math.max(.0001,.35*intensity*vol),t);
+    ig.gain.exponentialRampToValueAtTime(.0001,t+.14);
+    impact.connect(ig);ig.connect(ctx.destination);
+    impact.start(t);impact.stop(t+.15);
+    if(!noiseBuffer){
+      noiseBuffer=ctx.createBuffer(1,ctx.sampleRate,ctx.sampleRate);
+      const data=noiseBuffer.getChannelData(0);
+      for(let i=0;i<data.length;i++)data[i]=Math.random()*2-1;
+    }
+    const sheet=ctx.createBufferSource();sheet.buffer=noiseBuffer;
+    const filter=ctx.createBiquadFilter();filter.type='bandpass';
+    filter.frequency.value=600+intensity*900;filter.Q.value=.9;
+    const sg=ctx.createGain();
+    sg.gain.setValueAtTime(Math.max(.0001,.28*intensity*vol),t);
+    sg.gain.exponentialRampToValueAtTime(.0001,t+duration);
+    sheet.connect(filter);filter.connect(sg);sg.connect(ctx.destination);
+    sheet.start(t);sheet.stop(t+duration+.02);
   }catch{}
 }
 window.addEventListener('blur',()=>setHorn(false));
@@ -732,12 +766,15 @@ function frame(now) {
   // Mesmo a 5 FPS, cada quadro processa os 0,2 segundos de física.
   // Antes o teto de 0,1 s descartava parte do tempo real do jogador.
   const distanceBefore=player.distance;
+  const speedBefore=player.speed;
   clock.advance(elapsed,step=>{
     const grade=sampleVehicleGround(player,cityTerrainHeight).grade;
     const previous={x:player.x,z:player.z,yaw:player.yaw,distance:player.distance};
     stepVehicle(player,ctrl,step,grade);
     if(!official||!stopAtRoadMapBoundary(player,previous,officialNetwork))stopAtBuilding(player,previous,cityIndex);
   });
+  if(Math.abs(speedBefore)>2.5&&Math.abs(player.speed)<Math.abs(speedBefore)*.55)
+    playCollision(Math.min(1,(Math.abs(speedBefore)-Math.abs(player.speed))/10));
   const actualSpeed=travelMeter.sample(elapsed,player.distance-distanceBefore);
   if (actualSpeed!=null) measuredKph=worldKphToGameKph(actualSpeed);
   if (Math.abs(player.speed)<.025) {
