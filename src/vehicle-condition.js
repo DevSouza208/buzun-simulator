@@ -1,4 +1,4 @@
-import {chunkAt,chunkKey} from './chunks.js?v=0.0.82';
+import {chunkAt,chunkKey} from './chunks.js?v=0.0.83';
 
 // Gameplay values in km/h and seconds. Use the first axle to reach the hump.
 export function humpAtAxle(state,index){

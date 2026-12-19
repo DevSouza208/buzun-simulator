@@ -175,17 +175,29 @@ export function createEngineAudio() {
     const master = ctx.createGain(); master.gain.value = 0;
     const comp = ctx.createDynamicsCompressor();
     comp.threshold.value = -18; comp.ratio.value = 6;
-    master.connect(comp); comp.connect(ctx.destination);
+    // A carroceria abafa o conjunto inteiro, inclusive admissão, turbo
+    // e harmônicos criados depois do filtro do escape.
+    const enclosure=ctx.createBiquadFilter();
+    enclosure.type='highshelf';
+    enclosure.frequency.value=480;
+    enclosure.gain.value=-5;
+    const muffler=ctx.createBiquadFilter();
+    muffler.type='lowpass';
+    muffler.Q.value=-3;
+    master.connect(enclosure);
+    enclosure.connect(muffler);
+    muffler.connect(comp);
+    comp.connect(ctx.destination);
 
     // Distorção leve (rasgado de escape) entre o filtro e o master.
     const shaper = ctx.createWaveShaper();
     const curve = new Float32Array(256);
-    for (let i = 0; i < 256; i++) { const x = i / 127.5 - 1; curve[i] = Math.tanh(1.6 * x); }
+    for (let i = 0; i < 256; i++) { const x = i / 127.5 - 1; curve[i] = Math.tanh(1.22 * x); }
     shaper.curve = curve;
     shaper.connect(master);
 
     const filtro = ctx.createBiquadFilter();
-    filtro.type = 'lowpass'; filtro.frequency.value = 320; filtro.Q.value = 3;
+    filtro.type = 'lowpass'; filtro.frequency.value = 320; filtro.Q.value = -3;
     filtro.connect(shaper);
 
     const cycle=ctx.createOscillator();
@@ -215,13 +227,15 @@ export function createEngineAudio() {
     const ruido = ctx.createBufferSource();
     ruido.buffer = bufferRuido; ruido.loop = true;
     ruido.connect(air);
-    nodes={master,filtro,cycle,body,low,exhaust,lfo,wobble,ruido,air,breath,turbo,whistle};
+    nodes={master,muffler,filtro,cycle,body,low,exhaust,lfo,wobble,ruido,air,breath,turbo,whistle};
     tune();
   }
 
   function tune(){
     const {real,imag}=cycleWave(profile);
     nodes.cycle.setPeriodicWave(ctx.createPeriodicWave(real,imag));
+    // Mais espaço para a frequência de combustão dos motores de alto giro.
+    nodes.muffler.frequency.value=profile.gears===7 ? 1250 : profile.diesel ? 720 : 850;
     nodes.exhaust.frequency.value=voice.resonance;
     nodes.exhaust.gain.value=profile.diesel?7:5;
     nodes.low.gain.value=profile.twoStroke ? .12:profile.future ? .18:.32;
@@ -370,12 +384,12 @@ export function createEngineAudio() {
     smooth(nodes.cycle.detune,1200*Math.log2(1+idleDrift),.07);
     smooth(nodes.body.detune,1200*Math.log2(1+idleDrift),.07);
     smooth(nodes.wobble.gain,(4+voice.edge*16+wear*36)*(1-rev)+2);
-    smooth(nodes.filtro.frequency,Math.min(5800,220+bright*(165+rev*1080+load*760))*(1-.63*miss),.052);
+    smooth(nodes.filtro.frequency,Math.min(1950,200+bright*(135+rev*600+load*290))*(1-.63*miss),.052);
     smooth(nodes.air.frequency,(p.diesel?1270:440)+rev*(p.twoStroke?2600:1250)+load*430);
-    smooth(nodes.breath.gain,(p.diesel ? .33:.035)+voice.air*(load*1.9+rev*.7));
+    smooth(nodes.breath.gain,(p.diesel ? .22:.024)+voice.air*(load*1.15+rev*.45));
     if(voice.boost){
       smooth(nodes.turbo.frequency,(p.future?420:700)+rev*(p.future?2100:1250),.16);
-      smooth(nodes.whistle.gain,voice.boost*rev*(.18+load),.12);
+      smooth(nodes.whistle.gain,voice.boost*rev*(.1+.52*load),.12);
     }
     const limiter=rev>.975&&throttle>.5&&Math.floor(now/.06)%2===0;
     const audible=state.paused||document.hidden||muted||health===0?0:
