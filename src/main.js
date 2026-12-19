@@ -339,8 +339,16 @@ function updateLighting(){
   terminal.sync();
 }
 
+let cameraReverse=false;
 function updateCamera(dt, instant = false) {
-  const angle = player.yaw + yawOrbit;
+  const reverse=player.gear==='R';
+  if(reverse!==cameraReverse){
+    cameraReverse=reverse;
+    yawOrbit=0;
+    pitchOrbit=.15;
+    instant=true;
+  }
+  const angle = player.yaw + yawOrbit + (reverse?Math.PI:0);
   const fx = Math.sin(angle), fz = -Math.cos(angle);
   if (cameraMode === 0) {
     const framing = chaseFraming(camera.aspect,player.speed,Math.max(MAX_FORWARD_SPEED,forwardSpeedLimit(vehicle)));
