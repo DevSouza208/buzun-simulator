@@ -1,8 +1,11 @@
 // Som de motor procedural do Buzun (Web Audio, sem arquivos de áudio).
 //
 // Um perfil de timbre para cada veículo do catálogo. O som é gerado por
-// poucos osciladores filtrados (fundamental da explosão + giro do virabrequim
-// + um harmônico suave), com ruído de escape/rodagem bem baixo e separado.
+// poucos osciladores filtrados: fundamental da explosão + virabrequim (peso)
+// e uma pilha simples de harmônicos das explosões (2x/3x/4x/6x) — é neles,
+// entre ~100 e 800 Hz, que o ouvido reconhece o motor; a fundamental sozinha
+// (~27 Hz no sedã em marcha lenta) é subgrave inaudível em fone/caixa comum.
+// Ruído de escape/rodagem bem baixo e separado.
 // Nada de sample repetido: a rotação acompanha acelerador, velocidade e
 // marcha (D/N/R/P), com quedas de rotação simulando a troca de marchas.
 
@@ -100,22 +103,28 @@ export function createEngineAudio() {
     const idleHz = Math.max(18, (profile.idle / 60) * (profile.twoStroke ? 1 : profile.cylinders / 2));
     // Fundamental das explosões: triângulo (ronco suave, sem a aspereza da serra).
     const firing = ctx.createOscillator(); firing.type = 'triangle'; firing.frequency.value = idleHz;
-    const firingGain = ctx.createGain(); firingGain.gain.value = .38;
+    const firingGain = ctx.createGain(); firingGain.gain.value = .30;
     firing.connect(firingGain); firingGain.connect(filter);
     // Giro do virabrequim (metade da frequência, seno macio = peso do motor).
     const crank = ctx.createOscillator(); crank.type = 'sine'; crank.frequency.value = Math.max(12, idleHz / 2);
-    const crankGain = ctx.createGain(); crankGain.gain.value = .62;
+    const crankGain = ctx.createGain(); crankGain.gain.value = .45;
     crank.connect(crankGain); crankGain.connect(filter);
-    // Harmônico agudo bem baixo, abre com a carga (acelerador).
-    const harmonic = ctx.createOscillator(); harmonic.type = 'sine'; harmonic.frequency.value = idleHz * 2;
-    const harmonicGain = ctx.createGain(); harmonicGain.gain.value = .015;
-    harmonic.connect(harmonicGain); harmonicGain.connect(filter);
+    // Pilha de harmônicos das explosões (senos, ganhos decrescentes): é a
+    // parte audível do ronco. Simples de propósito — sem serra, sem alarme.
+    const harmonics = [[2, .45], [3, .34], [4, .24], [6, .12]].map(([mult, base]) => {
+      const osc = ctx.createOscillator(); osc.type = 'sine';
+      osc.frequency.value = Math.min(2400, idleHz * mult);
+      const gain = ctx.createGain(); gain.gain.value = base * .65;
+      osc.connect(gain); gain.connect(filter);
+      return { osc, gain, mult, base };
+    });
 
     // Leve oscilação da marcha lenta, para não soar como tom puro.
     const wobble = ctx.createOscillator(); wobble.frequency.value = 7;
     const wobbleGain = ctx.createGain(); wobbleGain.gain.value = 5; // cents
     wobble.connect(wobbleGain);
     wobbleGain.connect(firing.detune); wobbleGain.connect(crank.detune);
+    for (const h of harmonics) wobbleGain.connect(h.osc.detune);
 
     // Ruído: escape (segue a rotação) e rodagem (segue a velocidade), baixos.
     const noiseBuffer = ctx.createBuffer(1, ctx.sampleRate * 2, ctx.sampleRate);
@@ -138,8 +147,9 @@ export function createEngineAudio() {
     const exhaust = makeNoise('bandpass', 300);
     const road = makeNoise('lowpass', 420);
 
-    firing.start(); crank.start(); harmonic.start(); wobble.start();
-    nodes = { master, filter, firing, firingGain, crank, crankGain, harmonic, harmonicGain, exhaust, road };
+    firing.start(); crank.start(); wobble.start();
+    for (const h of harmonics) h.osc.start();
+    nodes = { master, filter, firing, firingGain, crank, crankGain, harmonics, exhaust, road };
   }
 
   function unlock() {
@@ -269,9 +279,15 @@ export function createEngineAudio() {
     const t = now;
     nodes.firing.frequency.setTargetAtTime(safe(firingHz, 18, 600, 30), t, .04);
     nodes.crank.frequency.setTargetAtTime(safe(firingHz / 2, 12, 300, 15), t, .04);
-    nodes.harmonic.frequency.setTargetAtTime(safe(firingHz * (p.future ? 3 : 2), 24, 1200, 60), t, .04);
-    nodes.harmonicGain.gain.setTargetAtTime(safe(.012 + load * (p.future ? .08 : .04), 0, .12, .012), t, .06);
-    nodes.filter.frequency.setTargetAtTime(safe(p.brightness * (.38 + rpmRatio * .85 + load * .3), 80, 4000, 300), t, .06);
+    // Harmônicos sobem junto com a rotação e abrem um pouco com a carga;
+    // diesel segura os mais altos, futurista realça. Ganhos conferidos em
+    // medição offline: banda 80–1000 Hz presente já na marcha lenta, sem pico.
+    for (const h of nodes.harmonics) {
+      h.osc.frequency.setTargetAtTime(safe(firingHz * h.mult, 24, 2400, 60 * h.mult), t, .04);
+      const tone = (p.future ? 1.2 : 1) * (p.diesel && h.mult >= 4 ? .75 : 1);
+      h.gain.gain.setTargetAtTime(safe(h.base * (.65 + .55 * load) * tone, 0, .7, h.base * .65), t, .06);
+    }
+    nodes.filter.frequency.setTargetAtTime(safe(p.brightness * (.55 + rpmRatio * 1.0 + load * .35), 80, 4000, 300), t, .06);
 
     // Marcha lenta já audível (antes: volume * .38 ≈ .019 no sedã, sumia);
     // teto de .32 para não estourar nos perfis mais altos.
