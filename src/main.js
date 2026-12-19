@@ -4,7 +4,7 @@ import { createKitCar, disposeCar } from './kit-car.js?v=0.0.43';
 import { DEFAULT_VEHICLE, PROTOTYPE_VEHICLE } from './vehicle-catalog.js?v=0.0.43';
 import { bindGarage } from './garage.js?v=0.0.43';
 import { createCar } from './car.js?v=0.0.43';
-import { createInput } from './input.js?v=0.0.62';
+import { createInput } from './input.js?v=0.0.63';
 import { createTerrain } from './terrain.js?v=0.0.43';
 import { createTrafficLayout } from './traffic.js?v=0.0.43';
 import { createCityLayout, indexCity, stopAtBuilding, cityGroundHeight, collidesWithCity } from './city-layout.js?v=0.0.43';
@@ -15,10 +15,10 @@ import { sampleVehicleGround } from './vehicle-ground.js?v=0.0.43';
 import { CHUNK_SIZE,chunkAt,pumpChunkStreams } from './chunks.js?v=0.0.43';
 import { bindSettings, getRenderDistance, getControls, getAudioSettings, getInvertCameraX } from './settings.js?v=0.0.56';
 import { createVehicleState, stepVehicle, MAX_FORWARD_SPEED, forwardSpeedLimit, reverseSpeedLimit, FIXED_STEP, worldKphToGameKph, gameKphToWorldKph, selectGear, GEARS } from './driving.js?v=0.0.43';
-import { getBindings,bindingLabel,findBinding,activeGamepad,actionValue,gamepadValue } from './bindings.js?v=0.0.62';
+import { getBindings,bindingLabel,findBinding,activeGamepad,actionValue,gamepadValue } from './bindings.js?v=0.0.63';
 import { bindGearSelector } from './gear-controls.js?v=0.0.43';
-import { createEngineAudio } from './engine-audio.js?v=0.0.62';
-import { createFixedClock, createFrameMeter, chaseFraming, createTravelMeter } from './frame-timing.js?v=0.0.62';
+import { createEngineAudio } from './engine-audio.js?v=0.0.63';
+import { createFixedClock, createFrameMeter, chaseFraming, createTravelMeter } from './frame-timing.js?v=0.0.63';
 
 import { SEA_LEVEL, officialColorAt, readMapSelection } from './official-map.js?v=0.0.43';
 import { getOfficialNetwork, getRoadMapSpawn, canDriveRoadMap, stopAtRoadMapBoundary } from './official-roads.js?v=0.0.43';
@@ -118,10 +118,11 @@ let cockpitNeedle = null;
     mesh.position.set(x,y,z); mesh.rotation.x = rx; mesh.rotation.z = rz;
     cockpit.add(mesh); return mesh;
   };
-  box(1.7,.28,.55, 0,.78,-.82);                 // painel
-  box(1.7,.07,.62, 0,.95,-.84, trim, -.18);     // topo do painel
-  box(.52,.2,.06, -.38,.92,-.6, trim, -.25);    // quadro de instrumentos
-  box(.34,.16,.04, .05,.86,-.62, glass, -.15);  // tela central
+  box(1.7,.24,.55, 0,.7,-.82);                  // painel
+  box(1.7,.06,.62, 0,.85,-.84, trim, -.14);     // topo do painel
+  box(.54,.22,.08, -.38,.88,-.62, trim, -.25);  // quadro de instrumentos
+  box(.4,.26,.04, .1,.78,-.6, trim, -.12);       // moldura da tela
+  box(.36,.22,.02, .1,.78,-.58, new THREE.MeshStandardMaterial({color:0x1a4a7a,emissive:0x2a7ac8,emissiveIntensity:.9,roughness:.3}), -.12); // tela acesa
   box(.5,.34,.5, 0,.42,-.35);                   // console central
   box(.09,.75,.09, -.82,1.18,-.72, dark, -.5, .18);  // coluna A esquerda
   box(.09,.75,.09,  .82,1.18,-.72, dark, -.5,-.18);  // coluna A direita
@@ -161,9 +162,9 @@ let cockpitNeedle = null;
   box(.55,.5,.14, .4,.62,.52, trim, -.18);      // encosto do banco do passageiro
   box(.55,.14,.55, .4,.38,.28, trim);           // assento do passageiro
   box(1.66,.1,1.1, 0,.72,-1.55, trim, .06);     // capô visto pelo para-brisa
-  box(1.66,.035,.03, 0,.86,-.56, accent);       // faixa decorativa do painel
-  for (const vx of [-.68,-.12,.32,.68])         // saídas de ar
-    box(.16,.05,.03, vx,.9,-.56, trim);
+  box(1.66,.03,.03, 0,.82,-.56, accent);        // faixa decorativa do painel
+  for (const vx of [-.7,-.02,.24,.7])         // saídas de ar
+    box(.17,.06,.03, vx,.76,-.56, dark);
   for (let i=0;i<5;i++)                          // botões do console
     box(.045,.045,.02, -.14+i*.07,.72,-.58, i===2?accent:trim);
   box(.07,.2,.03, 0,.55,-.3, trim, -.4);         // alavanca de câmbio
@@ -185,6 +186,8 @@ let cockpitNeedle = null;
   box(.2,.03,.05,  .8,.92,-.1, trim);            // maçaneta direita
   box(.5,.02,.7, -.38,.2,-.45, fabric);          // tapete motorista
   box(.5,.02,.7,  .38,.2,-.45, fabric);          // tapete passageiro
+  box(.62,.3,.05, .5,.52,-.58, trim);           // porta-luvas
+  box(1.7,.18,.4, 0,.42,-.7, fabric);           // parte inferior do painel
   cockpit.visible = false;
 }
 scene.add(cockpit);
