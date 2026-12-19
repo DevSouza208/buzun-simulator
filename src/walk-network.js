@@ -1,10 +1,10 @@
-import {chunkKey,CHUNK_SIZE as N} from './chunks.js?v=0.0.38';
-import {rearWalkways} from './official-landscape.js?v=0.0.38';
-import {intersectConvex,subtractConvex,pointInConvex} from './road-surface.js?v=0.0.38';
-import {rectangle} from './city-layout.js?v=0.0.38';
-import {alleyHeight,projection} from './paving.js?v=0.0.38';
-import {CURB} from './curbs.js?v=0.0.38';
-import {isOfficialPaved,PAVEMENT_LIFT} from './official-roads.js?v=0.0.38';
+import {chunkKey,CHUNK_SIZE as N} from './chunks.js?v=0.0.39';
+import {rearWalkways} from './official-landscape.js?v=0.0.39';
+import {intersectConvex,subtractConvex,pointInConvex} from './road-surface.js?v=0.0.39';
+import {rectangle} from './city-layout.js?v=0.0.39';
+import {alleyHeight,projection} from './paving.js?v=0.0.39';
+import {CURB} from './curbs.js?v=0.0.39';
+import {isOfficialPaved,PAVEMENT_LIFT} from './official-roads.js?v=0.0.39';
 
 // Provide only the local footprints and heights to the road worker.
 // Keep door and path data out of the global street/lot collision index.

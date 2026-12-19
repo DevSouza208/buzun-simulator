@@ -1,7 +1,7 @@
 // Connected, metric neighbourhood streets. The original traced paths
 // remain intact: split their sampled geometry at new T-junctions instead
 // of re-rounding or displacing existing avenues.
-import {INFILL_LINKS} from './official-infill-data.js?v=0.0.38';
+import {INFILL_LINKS} from './official-infill-data.js?v=0.0.39';
 const clamp=(v,a,b)=>Math.max(a,Math.min(b,v));
 export function sampleProfile(road,s){
   s=clamp(s,0,road.length);let lo=0,hi=road.samples.length-1;

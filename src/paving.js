@@ -1,8 +1,8 @@
-import {fillFaces} from './walk-tools.js?v=0.0.38';
-import {CURB,curbWalls} from './curbs.js?v=0.0.38';
-import {rectangle} from './city-layout.js?v=0.0.38';
-import {indexFootprints,surfaceTiles,meshFromTiles} from './road-surface.js?v=0.0.38';
-import {CHUNK_SIZE,chunkKey} from './chunks.js?v=0.0.38';
+import {fillFaces} from './walk-tools.js?v=0.0.39';
+import {CURB,curbWalls} from './curbs.js?v=0.0.39';
+import {rectangle} from './city-layout.js?v=0.0.39';
+import {indexFootprints,surfaceTiles,meshFromTiles} from './road-surface.js?v=0.0.39';
+import {CHUNK_SIZE,chunkKey} from './chunks.js?v=0.0.39';
 
 export function partsOf(path){
   if(path.mode==='fill')return fillFaces(path.points).map(polygon=>({a:polygon[0],b:polygon[0],polygon,width:0,fill:true,roadId:path.id}));
