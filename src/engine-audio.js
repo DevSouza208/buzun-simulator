@@ -9,6 +9,11 @@
 const clamp = (x, min, max) => Math.max(min, Math.min(max, x));
 const lerp = (a, b, t) => a + (b - a) * t;
 
+// Ganho geral: os volumes por perfil são baixos de propósito (timbre limpo),
+// então o master multiplica tudo para o motor ser audível em caixa de PC e
+// celular. O compressor na saída segura os picos.
+const MASTER_GAIN = 3.2;
+
 // cylinders: nº de cilindros (kart = 1, dois tempos).
 // idle/max: rotação de marcha lenta e máxima (rpm fictício, só para o som).
 // brightness: frequência base do filtro passa-baixas (timbre mais aberto/fechado).
@@ -73,6 +78,7 @@ export function createEngineAudio() {
   let ctx = null, nodes = null, unlocked = false;
   let vehicle = null, profile = PROFILES.sedan;
   let rpm = profile.idle, lastGearIndex = 0, lastUpdate = 0, muted = false, userVolume = 1;
+  let lastUnlockTry = 0;
 
   function build() {
     ctx = new (window.AudioContext || window.webkitAudioContext)();
@@ -138,8 +144,28 @@ export function createEngineAudio() {
     } catch { /* sem áudio neste navegador: o jogo segue mudo */ }
   }
   // Política de autoplay: só liga depois de um gesto do usuário.
-  for (const event of ['pointerdown', 'keydown', 'touchstart']) {
+  for (const event of ['pointerdown', 'pointerup', 'mousedown', 'click', 'keydown', 'touchstart']) {
     window.addEventListener(event, unlock, { passive: true });
+  }
+
+  // Quem joga de gamepad não dispara pointerdown/keydown, então o contexto
+  // pode ficar suspenso para sempre. Aqui tentamos destravar (resume) quando
+  // há botão do controle apertado ou acelerador/freio acionados, no máximo
+  // duas vezes por segundo. É só uma tentativa: se o navegador ainda exigir
+  // um clique/tecla, ele recusa e tentamos de novo depois, sem spam.
+  function tryUnlockFromInput(state) {
+    if (unlocked && ctx?.state === 'running') return;
+    const nowMs = performance.now();
+    if (nowMs - lastUnlockTry < 500) return;
+    let active = (state.throttle || 0) > .05 || (state.brake || 0) > .05;
+    if (!active && navigator.getGamepads) {
+      for (const pad of navigator.getGamepads()) {
+        if (pad?.buttons?.some(button => button.pressed || button.value > .25)) { active = true; break; }
+      }
+    }
+    if (!active) return;
+    lastUnlockTry = nowMs;
+    unlock();
   }
   document.addEventListener('visibilitychange', () => {
     if (!nodes) return;
@@ -157,6 +183,7 @@ export function createEngineAudio() {
   // state: { vehicle, gear: 'D'|'N'|'R'|'P', speedKph, maxKph, throttle, brake, paused }
   function update(state = {}) {
     if (state.vehicle && state.vehicle !== vehicle) setVehicle(state.vehicle);
+    tryUnlockFromInput(state);
     if (!unlocked || !nodes || ctx.state !== 'running') return;
     const now = ctx.currentTime;
     if (now - lastUpdate < .03) return; // ~33 atualizações/s bastam
@@ -216,12 +243,14 @@ export function createEngineAudio() {
     nodes.harmonicGain.gain.setTargetAtTime(.03 + load * (p.future ? .16 : .09), t, .06);
     nodes.filter.frequency.setTargetAtTime(p.brightness * (.55 + rpmRatio * 1.5 + load * .5), t, .06);
 
-    const audible = state.paused || muted ? 0 :
-      p.volume * userVolume * (.38 + .62 * Math.max(load, rpmRatio * .7));
+    // Marcha lenta já audível (antes: volume * .38 ≈ .019 no sedã, sumia);
+    // teto de .32 para não estourar nos perfis mais altos.
+    const audible = state.paused || muted ? 0 : Math.min(.32,
+      p.volume * MASTER_GAIN * userVolume * (.55 + .45 * Math.max(load, rpmRatio * .7)));
     nodes.master.gain.setTargetAtTime(audible, t, .07);
     nodes.exhaust.filter.frequency.setTargetAtTime(160 + firingHz * 2.2, t, .06);
-    nodes.exhaust.gain.setTargetAtTime(state.paused || muted ? 0 : .012 + load * .05, t, .07);
-    nodes.road.gain.setTargetAtTime(state.paused || muted ? 0 : Math.min(.035, ratio * .04), t, .1);
+    nodes.exhaust.gain.setTargetAtTime(state.paused || muted ? 0 : .02 + load * .08, t, .07);
+    nodes.road.gain.setTargetAtTime(state.paused || muted ? 0 : Math.min(.05, ratio * .055), t, .1);
   }
 
   return {
