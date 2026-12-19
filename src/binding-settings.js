@@ -1,4 +1,4 @@
-import { ACTIONS, SLOT_COUNT, supportsAction, normalizeBindings, assignBinding, bindingLabel, activeGamepad, padSnapshot, capturePadInput } from './bindings.js?v=0.0.42';
+import { ACTIONS, SLOT_COUNT, supportsAction, normalizeBindings, assignBinding, bindingLabel, activeGamepad, padSnapshot, capturePadInput } from './bindings.js?v=0.0.43';
 
 export function bindBindingSettings({dialog,initial,onChange}){
   const $=id=>dialog.querySelector('#'+id);

@@ -1,9 +1,9 @@
-import {chunkKey,CHUNK_SIZE as N} from './chunks.js?v=0.0.42';
-import {intersectConvex,subtractConvex,polygonArea} from './road-surface.js?v=0.0.42';
-import {rectangle} from './city-layout.js?v=0.0.42';
-import {alleyHeight,projection} from './paving.js?v=0.0.42';
-import {CURB,curbHeight} from './curbs.js?v=0.0.42';
-import {isOfficialPaved,PAVEMENT_LIFT} from './official-roads.js?v=0.0.42';
+import {chunkKey,CHUNK_SIZE as N} from './chunks.js?v=0.0.43';
+import {intersectConvex,subtractConvex,polygonArea,pointInConvex} from './road-surface.js?v=0.0.43';
+import {rectangle} from './city-layout.js?v=0.0.43';
+import {alleyHeight,projection} from './paving.js?v=0.0.43';
+import {CURB,curbHeight} from './curbs.js?v=0.0.43';
+import {isOfficialPaved,PAVEMENT_LIFT,officialRoadBase,cutsAt} from './official-roads.js?v=0.0.43';
 
 const clamp=(v,lo,hi)=>Math.max(lo,Math.min(hi,v));
 const middle=([a,b])=>({x:(a.x+b.x)/2,y:(a.y+b.y)/2,z:(a.z+b.z)/2});
@@ -81,7 +81,20 @@ export function attachWalks(network,index,terrain,elevation=terrain){
     for(const lot of index.accessChunks.get(key)??[]){
       for(const link of index.accessFor(lot)){
         const strip=entranceStrip(link);
-        if(strip)strips.push(strip);
+        if(!strip)continue;
+        // A diagonal approach can hit the street with one corner metres
+        // before the other. End the ramp at first contact, then use a landing.
+        strip.run=strip.length;
+        if(link.destination==='street'){
+          for(const pair of link.sections){
+            if(!pair.some(p=>isOfficialPaved(p.x,p.z,network)))continue;
+            const q=middle(pair);
+            strip.run=Math.min(strip.length,Math.max(Math.abs(strip.b.y-strip.a.y)*2,
+              Math.max(strip.length*.5,Math.hypot(q.x-strip.a.x,q.z-strip.a.z)-.5)));
+            break;
+          }
+        }
+        strips.push(strip);
       }
     }
     if(nearby.size>=256)nearby.delete(nearby.keys().next().value);
@@ -95,19 +108,97 @@ export function attachWalks(network,index,terrain,elevation=terrain){
       const along=((x-s.a.x)*s.dx+(z-s.a.z)*s.dz)/s.length;
       const cross=Math.abs((x-s.a.x)*s.dz-(z-s.a.z)*s.dx)/s.length;
       const d=Math.max(-along,along-s.length,cross-s.width/2);
-      if(d>=best||d>1.42)continue;
-      const t=clamp((d-.5)/.92,0,1);
+      if(d>=best||d>1.85)continue;
+      const t=clamp((d-1.42)/.43,0,1);
       weight=1-t*t*(3-2*t);
       best=d;
-      level=s.a.y+(s.b.y-s.a.y)*clamp(along/s.length,0,1);
+      level=s.a.y+(s.b.y-s.a.y)*clamp(along/s.run,0,1);
     }
     return level===undefined?undefined:base+(level-base)*weight;
   }
+  // Each intersection of two curb lines owns a shared corner landing.
+  const corners=new Map();
+  function cornerHeight(x,z,base){
+    const cx=Math.floor(x/N),cz=Math.floor(z/N),key=chunkKey(cx,cz);
+    if(!corners.has(key)){
+      const edges=[],points=[],seen=new Set();
+      for(let u=cx-1;u<=cx+1;u++)for(let v=cz-1;v<=cz+1;v++)
+      for(const seg of network.segments.get(chunkKey(u,v))??[]){
+        if(seen.has(seg))continue;
+        seen.add(seg);
+        const {a,b,road}=seg,dx=b.x-a.x,dz=b.z-a.z;
+        const r=road.width*.5/(Math.hypot(dx,dz)||1);
+        for(const side of [-1,1]){
+          const ax=a.x-side*r*dz,az=a.z+side*r*dx;
+          if(Math.max(ax,ax+dx)<cx*N-6||Math.min(ax,ax+dx)>(cx+1)*N+6||
+             Math.max(az,az+dz)<cz*N-6||Math.min(az,az+dz)>(cz+1)*N+6)continue;
+          for(const e of edges){
+            if(e.road===road)continue;
+            const det=dx*e.dz-dz*e.dx;
+            if(Math.abs(det)<1e-6)continue;
+            const t=((e.x-ax)*e.dz-(e.z-az)*e.dx)/det;
+            const q=((e.x-ax)*dz-(e.z-az)*dx)/det;
+            if(t<0||t>1||q<0||q>1)continue;
+            const px=ax+t*dx,pz=az+t*dz;
+            points.push({x:px,z:pz,h:officialRoadBase(px,pz,network)+PAVEMENT_LIFT+CURB});
+          }
+          edges.push({x:ax,z:az,dx,dz,road});
+        }
+      }
+      if(corners.size>=256)corners.delete(corners.keys().next().value);
+      corners.set(key,points);
+    }
+    let best=5,h=base;
+    for(const p of corners.get(key)){
+      const d=Math.hypot(x-p.x,z-p.z);
+      if(d>=best)continue;
+      best=d;
+      const t=clamp((5-d)/2,0,1);
+      h=base+(p.h-base)*t*t*(3-2*t);
+    }
+    return h;
+  }
+  // A whole transverse section shares one longitudinal station. Extend
+  // past both edges so triangles clipped at the curb keep that grade.
+  function streetTop(x,z){
+    if(!network.segments)return;
+    let best=Infinity,section;
+    for(let ix=Math.floor((x-1.42)/N);ix<=Math.floor((x+1.42)/N);ix++)
+    for(let iz=Math.floor((z-1.42)/N);iz<=Math.floor((z+1.42)/N);iz++)
+    for(const {a,b,road} of network.segments.get(chunkKey(ix,iz))??[]){
+      const dx=b.x-a.x,dz=b.z-a.z;
+      const t=clamp(((x-a.x)*dx+(z-a.z)*dz)/(dx*dx+dz*dz||1),0,1);
+      const u=x-a.x-dx*t,v=z-a.z-dz*t,r=Math.hypot(u,v),d=r-road.width/2;
+      if(d>=best||d>road.sidewalk+.85||r<.001)continue;
+      best=d;
+      section={nx:u/r,nz:v/r,width:road.sidewalk};
+    }
+    if(!section||best< -1.42)return;
+    const {nx,nz,width}=section,ex=x-nx*best,ez=z-nz*best;
+    const mx=ex+nx*width/2,mz=ez+nz*width/2;
+    const key=chunkKey(Math.floor(mx/N),Math.floor(mz/N));
+    const base=officialRoadBase(ex,ez,network)+PAVEMENT_LIFT;
+    const lift=curbHeight(mx,mz,cutsAt(network,key));
+    const sx=ex+nx*width,sz=ez+nz*width;
+    const k=chunkKey(Math.floor(sx/N),Math.floor(sz/N));
+    const h=entranceLevel(sx,sz,k,base+lift);
+    if(best>width&&h!==undefined){
+      const approach=entranceLevel(x,z,chunkKey(Math.floor(x/N),Math.floor(z/N)),base+lift);
+      if(approach!==undefined)return clamp(approach,base-.12,base+.4);
+    }
+    return h!==undefined?clamp(h,base+.006,base+.35):cornerHeight(ex,ez,base+CURB)+lift-CURB;
+  }
+  index.streetBed=(x,z,key,base)=>{
+    const h=streetTop(x,z);
+    return h===undefined?base:clamp(base,h-.26,h-.025);
+  };
   index.supportHeight=(x,z,key,base)=>{
+    const h=streetTop(x,z);
+    if(h!==undefined)return clamp(base,h-.26,h-.025);
     const level=entranceLevel(x,z,key,base+CURB);
     if(level===undefined)return base;
     const delta=level-CURB-base;
-    return base+clamp(delta,-.75,.75);
+    return base+clamp(delta,-1.5,1.5);
   };
   network.hasWalks=key=>index.accessChunks.has(key)||index.paving?.has(key);
   network.walkLayer=(cx,cz,streets,walks,deck,cuts=[])=>{
@@ -142,9 +233,16 @@ export function attachWalks(network,index,terrain,elevation=terrain){
       const i=(z-z0)*(N+1)+x-x0;
       if(sampled[i])return;
       sampled[i]=1;
+      const h=streetTop(x,z);
+      if(h!==undefined){
+        const k=chunkKey(Math.floor(x/N),Math.floor(z/N));
+        const asphalt=network.asphalt.get(k)?.some(e=>pointInConvex(e.polygon,x,z));
+        top[i]=asphalt?clamp(h,deck[i]+.025,deck[i]+.27):h;
+        ground[i]=asphalt?deck[i]:clamp(deck[i],h-.26,h-.025);
+        return;
+      }
       if(isOfficialPaved(x,z,network)){
-        const lift=curbHeight(x,z,cuts);
-        top[i]=deck[i]+PAVEMENT_LIFT+lift+clamp(walks[i]-deck[i],-.04,.04);
+        top[i]=walks[i]+PAVEMENT_LIFT+curbHeight(x,z,cuts);
         return;
       }
       const y=ground[i]=elevation(x,z);

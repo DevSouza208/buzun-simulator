@@ -49,7 +49,7 @@ test('south waterfront neighborhood has varied trees across the hillside',()=>{
 });
 
 import {attachWalks,walkContacts} from '../src/walk-network.js';
-import {officialRoadChunk} from '../src/official-roads.js';
+import {officialRoadChunk,pointAtRoad} from '../src/official-roads.js';
 import {officialCityElevation} from '../src/official-city-layout.js';
 test('Orla Sul hillside has supported surfaces and matching heights across neighbouring chunks',()=>{
   index.erasers=new Map();
@@ -95,11 +95,29 @@ test('south neighbourhood pedestrian approaches have continuous support across t
   local.paving=new Map();
   attachWalks(network,local,(x,z)=>officialCityTerrainHeight(x,z,local,network),
     (x,z)=>officialCityElevation(x,z,local,network));
-  let count=0;
+  let sections=0,tilted=0;
+  for(const r of network.roads){
+    if(!r.samples.some(p=>p.x>96&&p.x<416&&p.z>1312&&p.z<1568))continue;
+    for(let i=1;i<r.length;i+=.5){
+      const p=pointAtRoad(r,i);
+      if(p.x<96||p.x>416||p.z<1312||p.z>1568)continue;
+      for(const sign of [-1,1]){
+        const at=f=>{const d=sign*(r.width/2+r.sidewalk*f);return floor(p.x-p.tz*d,p.z+p.tx*d)};
+        const diff=Math.abs(at(.15)-at(.85));
+        if(!Number.isFinite(diff))continue;
+        sections++;
+        if(diff>.03)tilted++;
+        assert.ok(diff<.30,r.id+' corner at '+i);
+      }
+    }
+  }
+  assert.ok(sections>=7100&&tilted/sections<.06);
+  let count=0,acrossCount=0,uneven=0;
   for(const lot of lots){
     if(lot.x<96||lot.x>416||lot.z<1312||lot.z>1568)continue;
     for(const link of local.accessFor(lot)){
       const start=link.sections[0],end=link.sections.at(-1),steps=Math.ceil(link.run*10);
+      const left=[];
       for(const f of [.15,.5,.85]){
         const across=(pair,k)=>(1-f)*pair[0][k]+f*pair[1][k];
         let previous;
@@ -109,11 +127,18 @@ test('south neighbourhood pedestrian approaches have continuous support across t
           const h=floor(at('x'),at('z'));
           assert.ok(Number.isFinite(h),lot.id+' missing walk');
           if(i)assert.ok(Math.abs(h-previous)<.10,lot.id+' abrupt step');
+          if(f===.15)left[i]=h;
+          if(f===.85){
+            acrossCount++;
+            const delta=Math.abs(h-left[i]);
+            assert.ok(delta<.09,lot.id+' tilted entrance');
+            if(delta>.03)uneven++;
+          }
           previous=h;
         }
       }
       count++;
     }
   }
-  assert.ok(count>=218);
+  assert.ok(count>=218&&uneven/acrossCount<.01);
 });

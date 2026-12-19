@@ -1,9 +1,9 @@
-import {localToWorld} from './city-access.js?v=0.0.42';
-import {pointInConvex,polygonArea} from './road-surface.js?v=0.0.42';
-import {chunkAt,chunkKey} from './chunks.js?v=0.0.42';
-import {officialDrivingHeight,isOfficialPaved} from './official-roads.js?v=0.0.42';
-import {coastDistance} from './official-map.js?v=0.0.42';
-import {alleyHeight} from './paving.js?v=0.0.42';
+import {localToWorld} from './city-access.js?v=0.0.43';
+import {pointInConvex,polygonArea} from './road-surface.js?v=0.0.43';
+import {chunkAt,chunkKey} from './chunks.js?v=0.0.43';
+import {officialDrivingHeight,isOfficialPaved} from './official-roads.js?v=0.0.43';
+import {coastDistance} from './official-map.js?v=0.0.43';
+import {alleyHeight} from './paving.js?v=0.0.43';
 
 function alleyAt(index,x,z){
   const c=chunkAt(x,z);

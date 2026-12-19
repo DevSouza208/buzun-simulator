@@ -1,14 +1,14 @@
-import {doorLink} from './door-links.js?v=0.0.42';
-import {alleyHeight,projection} from './paving.js?v=0.0.42';
-import {coastDistance,constrainCoast} from './official-map.js?v=0.0.42';
+import {doorLink} from './door-links.js?v=0.0.43';
+import {alleyHeight,projection} from './paving.js?v=0.0.43';
+import {coastDistance,constrainCoast} from './official-map.js?v=0.0.43';
 // Fixed metric lots for the authored road network. Low-cost CPU descriptors;
 // buildings, pads and entrances are rendered only in the active chunks.
-import {CITY_MODELS} from './city-models.js?v=0.0.42';
-import {rectangle,indexCity} from './city-layout.js?v=0.0.42';
-import {facadeSize,localToWorld} from './city-access.js?v=0.0.42';
-import {addCurbCut,pointAtRoad,roadTerrainElevation,isOfficialPaved} from './official-roads.js?v=0.0.42';
-import {chunkAt,chunkKey,CHUNK_SIZE} from './chunks.js?v=0.0.42';
-import {intersectConvex,pointInConvex} from './road-surface.js?v=0.0.42';
+import {CITY_MODELS} from './city-models.js?v=0.0.43';
+import {rectangle,indexCity} from './city-layout.js?v=0.0.43';
+import {facadeSize,localToWorld} from './city-access.js?v=0.0.43';
+import {addCurbCut,pointAtRoad,roadTerrainElevation,isOfficialPaved} from './official-roads.js?v=0.0.43';
+import {chunkAt,chunkKey,CHUNK_SIZE} from './chunks.js?v=0.0.43';
+import {intersectConvex,pointInConvex} from './road-surface.js?v=0.0.43';
 
 export const LOT_RECORD_BYTES=9;
 const PAD_MARGIN=.75,PAD_BLEND=4.5;
@@ -62,7 +62,12 @@ export function officialCityElevation(x,z,index,network,support=true){
   if(!network.walkLayer)return base;
   const c=chunkAt(x,z),key=chunkKey(c.x,c.z),paths=index.pathHalo?.get(key);
   const access=support&&index.accessChunks.has(key);
-  if((!access&&!paths)||isOfficialPaved(x,z,network)||coastDistance(x,z)<2)return base;
+  if(coastDistance(x,z)<2)return base;
+  if(isOfficialPaved(x,z,network)){
+    if(!support||!index.streetBed||network.asphalt.get(key)?.some(e=>pointInConvex(e.polygon,x,z)))return base;
+    return index.streetBed(x,z,key,base);
+  }
+  if(!access&&!paths)return base;
   // Smooth the low shoulder only. Never grade an existing building pad.
   if(index.padChunks.get(key)?.some(l=>insideBounds({x,z},l.bounds)))return base;
   if(access&&index.supportHeight){

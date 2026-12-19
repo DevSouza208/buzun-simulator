@@ -1,6 +1,6 @@
-import {fillFaces} from './walk-tools.js?v=0.0.42';
-import {CURB} from './curbs.js?v=0.0.42';
-import {rectangle} from './city-layout.js?v=0.0.42';
+import {fillFaces} from './walk-tools.js?v=0.0.43';
+import {CURB} from './curbs.js?v=0.0.43';
+import {rectangle} from './city-layout.js?v=0.0.43';
 
 export function partsOf(path){
   if(path.mode==='fill')return fillFaces(path.points).map(polygon=>({a:polygon[0],b:polygon[0],polygon,width:0,fill:true,roadId:path.id}));
@@ -37,7 +37,7 @@ export function projection(part,x,z){
   const u=Math.max(0,Math.min(1,(distance-part.width/2-1)/3.5));
   return {distance,weight:1-u*u*(3-2*u)};
 }
-// Follow longitudinal relief, limiting sideways tilt to 2%. Support the
+// One height per cross-section. Both edges share the higher support. Support the
 // uphill edge, leaving a small retaining face on the downhill side.
 export function alleyHeight(parts,x,z,terrain){
   let best=Infinity,closest;
@@ -51,6 +51,5 @@ export function alleyHeight(parts,x,z,terrain){
   const nx=-dz/len,nz=dx/len,offset=(x-a.x)*nx+(z-a.z)*nz;
   const cx=x-nx*offset,cz=z-nz*offset,r=width*.5;
   const left=terrain(cx-nx*r,cz-nz*r),right=terrain(cx+nx*r,cz+nz*r);
-  const slope=Math.max(-.02,Math.min(.02,(right-left)/width));
-  return Math.max(left+slope*r,right-slope*r,terrain(cx,cz))+slope*offset+CURB;
+  return Math.max(left,right,terrain(cx,cz))+CURB;
 }

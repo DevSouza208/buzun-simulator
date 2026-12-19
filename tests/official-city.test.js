@@ -74,11 +74,11 @@ test('curbs rise 15 cm and drop at crossings and garage doors',()=>{
     assert.equal(curbHeight(c.x+6*c.tx,c.z+6*c.tz,[c]),.15);
   }
 });
-test('alley retains the longitudinal grade but limits cross slope',()=>{
+test('alley retains the longitudinal grade with level cross sections',()=>{
   const parts=partsOf({id:'a',width:2,points:[{x:0,z:0},{x:10,z:0}]});
   const h=(x,z)=>alleyHeight(parts,x,z,(a,b)=>a*.12+b*.28);
   assert.ok(Math.abs(h(8,0)-h(2,0)-.72)<1e-6);
-  assert.ok(Math.abs(h(3,1)-h(3,-1))<=.04001);
+  assert.ok(Math.abs(h(3,1)-h(3,-1))<1e-9);
 });
 test('rear doors discover nearby alleys and lose the link on deletion',()=>{
   let found=false;
