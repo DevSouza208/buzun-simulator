@@ -1,4 +1,4 @@
-import {chunkAt,chunkKey} from './chunks.js?v=0.0.81';
+import {chunkAt,chunkKey} from './chunks.js?v=0.0.82';
 
 // Gameplay values in km/h and seconds. Use the first axle to reach the hump.
 export function humpAtAxle(state,index){
@@ -18,30 +18,21 @@ export function humpAtAxle(state,index){
 
 export function createCondition(){
   let health=100,stress=0,contact=null,clear=0;
-  let message='',duration=0;
-  function damage(amount,label){
+  function damage(amount){
     health=Math.max(0,health-amount);
-    message=label;
-    duration=1.65;
   }
   return {
     get health(){return health},
     get broken(){return health<=0},
     get power(){return health===0?0:Math.min(1,.55+.009*health)},
-    get warning(){
-      if(duration>0)return message;
-      if(stress>=5)return 'Motor em desgaste';
-      if(stress>=2)return 'Alivie o acelerador';
-      return '';
-    },
+    get stress(){return stress},
     impact(kph){
       if(kph<4||!health)return;
-      damage(Math.min(100,.55+.0095*(kph-4)**2),'Batida');
+      damage(Math.min(100,.55+.0095*(kph-4)**2));
     },
     // Keep contact through small interruptions at the edge of a hump.
     step(dt,kph,atLimit,hump){
       if(!health)return false;
-      duration=Math.max(0,duration-dt);
       stress=atLimit?Math.min(5,stress+dt):Math.max(0,stress-3*dt);
       if(atLimit&&stress>=5)health=Math.max(0,health-1.5*dt);
       if(!hump){
@@ -52,7 +43,7 @@ export function createCondition(){
       clear=0;
       if(contact===hump)return false;
       contact=hump;
-      if(kph>20)damage(Math.min(35,.1*(kph-20)+.005*(kph-20)**2),'Lombada');
+      if(kph>20)damage(Math.min(35,.1*(kph-20)+.005*(kph-20)**2));
       return kph>6;
     }
   };

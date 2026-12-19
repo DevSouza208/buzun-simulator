@@ -43,7 +43,7 @@ test('máxima tem tolerância, resfriamento e desgaste independente do FPS',()=>
     const car=createCondition();
     const run=(seconds,full)=>{for(let i=0;i<hz*seconds;i++)car.step(1/hz,94,full,null)};
     run(4,true);assert.equal(car.health,100);
-    run(2,false);assert.equal(car.warning,'');
+    run(2,false);assert.equal(car.stress,0);
     run(7,true);assert(Math.abs(car.health-97)<.06);
     run(70,true);assert(car.broken);
   }

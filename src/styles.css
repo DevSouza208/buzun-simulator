@@ -431,13 +431,9 @@ body.editing #game{cursor:crosshair}
   #check-update{padding:6px;font-size:11px}
 }
 
-#condition{display:inline-flex;align-items:center;gap:3px;letter-spacing:0;font-size:11px;font-variant-numeric:tabular-nums;color:var(--accent)}
-#condition[data-level=low]{color:#ffce77}
-#condition[data-level=critical]{color:#ff8c82}
 #damage-notice{position:fixed;z-index:3;left:50%;bottom:max(24px,env(safe-area-inset-bottom));transform:translateX(-50%);display:grid;gap:8px;text-align:center;color:#ffe3ad;background:var(--panel);padding:10px 14px;border-radius:12px;font-size:13px;font-weight:700;pointer-events:none}
 #repair{pointer-events:auto;background:var(--accent);color:#192d23;min-height:42px}
 @media (pointer:coarse),(max-width:760px){
-  #condition{position:absolute;right:0;top:50px;padding:5px 8px;background:var(--panel);border-radius:9px}
   #damage-notice{bottom:auto;top:calc(var(--hud-top) + 10px);max-width:35vw}
 }
 @media(max-width:600px){

@@ -54,6 +54,13 @@ test('troca de carro, rotação e pausa reutilizam o grafo',()=>{
     }
     assert(p.gears===1?drops===0:drops>=p.gears-1,vehicle.id);
     for(const gear of ['R','N','P','D'])tick({gear,throttle:.4,brake:.2,speedKph:15});
+    tick({gear:'D',speedKph:0,health:100});
+    const clean=gains[0].gain.value;
+    tick({gear:'D',speedKph:0,health:12});
+    assert(gains[0].gain.value<clean*.5);
+    tick({gear:'D',speedKph:0,health:100});
+    assert(gains[0].gain.value>clean*.75);
+    tick({health:0});assert.equal(gains[0].gain.value,0);
     tick({paused:true});assert.equal(gains[0].gain.value,0);
     assert(params.every(p=>Number.isFinite(p.value)));
     assert.equal(params.length,count);

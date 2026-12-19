@@ -1,0 +1,87 @@
+import * as THREE from 'https://cdn.jsdelivr.net/npm/three@0.180.0/build/three.module.js';
+
+// Single batch of world-space puffs. No textures or per-frame allocations.
+export function createEngineSmoke(scene){
+  const count=28;
+  const particles=Array.from({length:count},()=>({
+    pos:new THREE.Vector3(),drift:new THREE.Vector3(),age:0,life:0
+  }));
+  const geometry=new THREE.InstancedBufferGeometry();
+  geometry.setAttribute('position',new THREE.Float32BufferAttribute([
+    -1,-1,0, 1,-1,0, 1,1,0, -1,1,0
+  ],3));
+  geometry.setIndex([0,1,2,0,2,3]);
+  const centers=new THREE.InstancedBufferAttribute(new Float32Array(count*4),4);
+  const shades=new THREE.InstancedBufferAttribute(new Float32Array(count*2),2);
+  geometry.setAttribute('centerSize',centers);
+  geometry.setAttribute('shade',shades);
+  const material=new THREE.ShaderMaterial({
+    transparent:true,depthWrite:false,
+    vertexShader:`
+      attribute vec4 centerSize;
+      attribute vec2 shade;
+      varying vec2 offset;
+      varying vec2 tint;
+      void main(){
+        vec4 view=modelViewMatrix*vec4(centerSize.xyz,1.);
+        view.xy+=position.xy*centerSize.w;
+        gl_Position=projectionMatrix*view;
+        offset=position.xy;
+        tint=shade;
+      }`,
+    fragmentShader:`
+      varying vec2 offset;
+      varying vec2 tint;
+      void main(){
+        float falloff=max(0.,1.-dot(offset,offset));
+        gl_FragColor=vec4(vec3(.96,.98,1.)*tint.x,tint.y*falloff*falloff);
+        #include <colorspace_fragment>
+      }`
+  });
+  const cloud=new THREE.Mesh(geometry,material);
+  cloud.frustumCulled=false;
+  cloud.visible=false;
+  scene.add(cloud);
+  let next=0,credit=0;
+  return function update(car,vehicle,health,speed,dt,night){
+    if(dt===0 || health>=45){
+      if(cloud.visible)for(const p of particles)p.life=0;
+      cloud.visible=false;credit=0;
+      return;
+    }
+    dt=Math.min(dt,.15);
+    const severity=1-health/45;
+    const rear=vehicle.id.startsWith('kart-')||vehicle.id.startsWith('race');
+    const forward=(vehicle.centerForward??0)+(rear?-.34:.36)*vehicle.length;
+    const height=vehicle.height*(rear ? .48 : .57);
+    credit+=dt*(2+severity*15);
+    while(credit>=1){
+      credit--;
+      const p=particles[next];
+      next=(next+1)%count;
+      p.age=0;
+      p.life=1.25+Math.random()*.65;
+      p.pos.set((Math.random()-.5)*vehicle.width*.23,height,-forward)
+        .applyQuaternion(car.quaternion).add(car.position);
+      p.drift.set((Math.random()-.5)*.8,1.1+Math.random()*.65,-speed*.53)
+        .applyQuaternion(car.quaternion);
+    }
+    let active=0;
+    for(const p of particles){
+      if(p.age>=p.life)continue;
+      p.age+=dt;
+      const t=Math.min(1,p.age/p.life);
+      p.pos.addScaledVector(p.drift,dt);
+      const drag=Math.exp(-1.25*dt);
+      p.drift.x*=drag;p.drift.z*=drag;
+      const size=(.14+t*.79)*(.8+severity*.55);
+      const alpha=(.15+severity*.5)*Math.min(1,8*t)*(1-t)*(1-t);
+      centers.setXYZW(active,p.pos.x,p.pos.y,p.pos.z,size);
+      shades.setXY(active,(.52-.475*severity)*(1-.68*night),alpha);
+      active++;
+    }
+    geometry.instanceCount=active;
+    cloud.visible=active>0;
+    centers.needsUpdate=shades.needsUpdate=true;
+  };
+}

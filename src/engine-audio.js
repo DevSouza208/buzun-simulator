@@ -163,6 +163,7 @@ export function createEngineAudio() {
   let ctx = null, nodes = null, started = false;
   let vehicle = null, profile = PROFILES.sedan;
   let voice=voiceFor(profile),shiftUntil=0;
+  let nextMiss=0,missUntil=0;
   let gearbox=createSoundGearbox(profile);
   let rpm = profile.idle, lastUpdate = 0, muted = false, userVolume = 1;
   let lastUnlockTry = 0, broken = false;
@@ -284,7 +285,7 @@ export function createEngineAudio() {
     vehicle = next ?? vehicle;
     profile = engineProfileFor(vehicle);
     voice=voiceFor(profile);
-    shiftUntil=0;
+    shiftUntil=nextMiss=missUntil=0;
     rpm=profile.idle;
     if(nodes&&!broken){
       try{tune();}catch{broken=true;silence();}
@@ -349,7 +350,18 @@ export function createEngineAudio() {
     if(shifting)load*=.14;
     // Variação lenta de marcha lenta sem desafinar o motor em alta.
     const idleDrift=(1-rev)**4*(.004+voice.edge*.009)*(Math.sin(now*3.1)+.6*Math.sin(now*7.43));
-    const hz=rpm/(p.twoStroke?60:120);
+    // Intermittent loss of combustion: a brief dip in pitch, level and
+    // exhaust brightness. Reuse existing audio nodes, including at idle.
+    const health=safe(state.health,0,100,100);
+    const wear=Math.max(0,1-health/70);
+    if(!wear||state.paused||!health){
+      nextMiss=missUntil=0;
+    }else if(now>=nextMiss){
+      missUntil=now+.065+wear*(.055+Math.random()*.085);
+      nextMiss=missUntil+(.19+3.7*(1-wear)**2)*(.65+Math.random()*.75);
+    }
+    const miss=now<missUntil?wear:0;
+    const hz=rpm/(p.twoStroke?60:120)*(1-.16*miss);
     const fire=hz*p.cylinders;
     const bright=clamp(p.brightness/700,.55,2.6);
     const smooth=(param,value,t=.032)=>param.setTargetAtTime(value,now,t);
@@ -357,8 +369,8 @@ export function createEngineAudio() {
     smooth(nodes.body.frequency,fire*(p.twoStroke?2:p.cylinders>=8 ? .5:1));
     smooth(nodes.cycle.detune,1200*Math.log2(1+idleDrift),.07);
     smooth(nodes.body.detune,1200*Math.log2(1+idleDrift),.07);
-    smooth(nodes.wobble.gain,(4+voice.edge*16)*(1-rev)+2);
-    smooth(nodes.filtro.frequency,Math.min(5800,220+bright*(165+rev*1080+load*760)),.052);
+    smooth(nodes.wobble.gain,(4+voice.edge*16+wear*36)*(1-rev)+2);
+    smooth(nodes.filtro.frequency,Math.min(5800,220+bright*(165+rev*1080+load*760))*(1-.63*miss),.052);
     smooth(nodes.air.frequency,(p.diesel?1270:440)+rev*(p.twoStroke?2600:1250)+load*430);
     smooth(nodes.breath.gain,(p.diesel ? .33:.035)+voice.air*(load*1.9+rev*.7));
     if(voice.boost){
@@ -366,9 +378,9 @@ export function createEngineAudio() {
       smooth(nodes.whistle.gain,voice.boost*rev*(.18+load),.12);
     }
     const limiter=rev>.975&&throttle>.5&&Math.floor(now/.06)%2===0;
-    const audible=state.paused||document.hidden||muted?0:
+    const audible=state.paused||document.hidden||muted||health===0?0:
       p.volume*userVolume*(.88+.6*rev+1.25*load)*(limiter ? .38:shifting ? .62:1);
-    smooth(nodes.master.gain,Math.min(.14,audible),.028);
+    smooth(nodes.master.gain,Math.min(.14,audible)*(1-.89*miss),miss ? .013 : .028);
   }
 
   return {
