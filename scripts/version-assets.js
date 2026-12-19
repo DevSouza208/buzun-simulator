@@ -1,3 +1,8 @@
+// Regra do projeto: toda atualização do jogo sobe o número da versão
+// (campo "version" do package.json, fonte única) e roda este script
+// (npm run version-assets) para propagar a versão ao index.html e aos
+// imports. É pela versão exibida que o Reginaldo confere se a
+// atualização entrou.
 import { readFileSync, writeFileSync, readdirSync } from 'node:fs';
 
 const { version } = JSON.parse(readFileSync('package.json', 'utf8'));
