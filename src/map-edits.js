@@ -1,14 +1,14 @@
-import {fillFaces,snapEdge} from './walk-tools.js?v=0.0.41';
-import {partsOf,projection} from './paving.js?v=0.0.41';
-import {CITY_MODELS} from './city-models.js?v=0.0.41';
-import {LANDSCAPE_MODELS} from './official-landscape.js?v=0.0.41';
-import {facadeSize} from './city-access.js?v=0.0.41';
-import {rectangle} from './city-layout.js?v=0.0.41';
-import {polyBounds,indexBounds,chunksForBounds,intersectsRoad,createOfficialCityIndex} from './official-city-layout.js?v=0.0.41';
-import {chunkAt,chunkKey} from './chunks.js?v=0.0.41';
-import {isOfficialPaved} from './official-roads.js?v=0.0.41';
-import {isOfficialLand,coastDistance} from './official-map.js?v=0.0.41';
-import {intersectConvex,pointInConvex,subtractConvex} from './road-surface.js?v=0.0.41';
+import {fillFaces,snapEdge} from './walk-tools.js?v=0.0.42';
+import {partsOf,projection} from './paving.js?v=0.0.42';
+import {CITY_MODELS} from './city-models.js?v=0.0.42';
+import {LANDSCAPE_MODELS} from './official-landscape.js?v=0.0.42';
+import {facadeSize} from './city-access.js?v=0.0.42';
+import {rectangle} from './city-layout.js?v=0.0.42';
+import {polyBounds,indexBounds,chunksForBounds,intersectsRoad,createOfficialCityIndex} from './official-city-layout.js?v=0.0.42';
+import {chunkAt,chunkKey} from './chunks.js?v=0.0.42';
+import {isOfficialPaved} from './official-roads.js?v=0.0.42';
+import {isOfficialLand,coastDistance} from './official-map.js?v=0.0.42';
+import {intersectConvex,pointInConvex,subtractConvex} from './road-surface.js?v=0.0.42';
 
 export const storageKey='buzun:official:edits:1';
 export const props=Object.values(LANDSCAPE_MODELS);

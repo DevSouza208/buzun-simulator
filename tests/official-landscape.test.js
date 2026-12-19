@@ -48,7 +48,7 @@ test('south waterfront neighborhood has varied trees across the hillside',()=>{
   assert.ok(new Set(trees.map(t=>Math.floor(t.x/32)+','+Math.floor(t.z/32))).size>=20);
 });
 
-import {attachWalks} from '../src/walk-network.js';
+import {attachWalks,walkContacts} from '../src/walk-network.js';
 import {officialRoadChunk} from '../src/official-roads.js';
 import {officialCityElevation} from '../src/official-city-layout.js';
 test('Orla Sul hillside has supported surfaces and matching heights across neighbouring chunks',()=>{
@@ -79,4 +79,41 @@ test('Orla Sul hillside has supported surfaces and matching heights across neigh
     }
   }
   assert.ok(matched>10);
+});
+
+test('south neighbourhood pedestrian approaches have continuous support across their width',()=>{
+  const chunks=new Map();
+  function floor(x,z){
+    const c=chunkAt(x,z),key=c.x+','+c.z;
+    if(!chunks.has(key)){
+      const data=officialRoadChunk(c.x,c.z,network);
+      chunks.set(key,walkContacts(data.sidewalk));
+    }
+    return chunks.get(key)(x,z);
+  }
+  const local=createOfficialCityIndex(lots,network);
+  local.paving=new Map();
+  attachWalks(network,local,(x,z)=>officialCityTerrainHeight(x,z,local,network),
+    (x,z)=>officialCityElevation(x,z,local,network));
+  let count=0;
+  for(const lot of lots){
+    if(lot.x<96||lot.x>416||lot.z<1312||lot.z>1568)continue;
+    for(const link of local.accessFor(lot)){
+      const start=link.sections[0],end=link.sections.at(-1),steps=Math.ceil(link.run*10);
+      for(const f of [.15,.5,.85]){
+        const across=(pair,k)=>(1-f)*pair[0][k]+f*pair[1][k];
+        let previous;
+        for(let i=0;i<=steps;i++){
+          const t=i/steps;
+          const at=k=>(1-t)*across(start,k)+t*across(end,k);
+          const h=floor(at('x'),at('z'));
+          assert.ok(Number.isFinite(h),lot.id+' missing walk');
+          if(i)assert.ok(Math.abs(h-previous)<.10,lot.id+' abrupt step');
+          previous=h;
+        }
+      }
+      count++;
+    }
+  }
+  assert.ok(count>=218);
 });

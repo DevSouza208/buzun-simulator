@@ -53,3 +53,17 @@ test('snap is local and preserves far points',()=>{
   for(const [x,target] of [[12.42,12],[13,13]])
     assert.equal(snapEdge({x,z:13,y:0},n,{paving:new Map()}).x,target);
 });
+
+import {closeCornerGaps} from '../src/walk-network.js';
+test('corner infill joins only the facing interval, preserving lawns and buildings',()=>{
+  const strip={a:{x:0,z:0},dx:6,dz:0,length:6,width:2};
+  const walk=z=>({polygon:rectangle(3,z,0,4,2)});
+  for(const side of [1,-1]){
+    const near=walk(side*2.5);
+    const patches=closeCornerGaps(strip,[near]);
+    assert.equal(patches.length,1);
+    assert.ok(Math.abs(polygonArea(patches[0].polygon)-2)<1e-6);
+    assert.equal(closeCornerGaps(strip,[walk(side*3.5)]).length,0);
+    assert.equal(closeCornerGaps(strip,[near],[walk(side*1.25)]).length,0);
+  }
+});

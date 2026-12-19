@@ -1,9 +1,9 @@
-import {localToWorld} from './city-access.js?v=0.0.41';
-import {pointInConvex,polygonArea} from './road-surface.js?v=0.0.41';
-import {chunkAt,chunkKey} from './chunks.js?v=0.0.41';
-import {officialDrivingHeight,isOfficialPaved} from './official-roads.js?v=0.0.41';
-import {coastDistance} from './official-map.js?v=0.0.41';
-import {alleyHeight} from './paving.js?v=0.0.41';
+import {localToWorld} from './city-access.js?v=0.0.42';
+import {pointInConvex,polygonArea} from './road-surface.js?v=0.0.42';
+import {chunkAt,chunkKey} from './chunks.js?v=0.0.42';
+import {officialDrivingHeight,isOfficialPaved} from './official-roads.js?v=0.0.42';
+import {coastDistance} from './official-map.js?v=0.0.42';
+import {alleyHeight} from './paving.js?v=0.0.42';
 
 function alleyAt(index,x,z){
   const c=chunkAt(x,z);
@@ -15,18 +15,30 @@ export function doorLink(lot,door,index,network,terrain){
   const sign=door.rear?-1:1,half=door.width/2+.08;
   const front=lot.depth/2+.08;
   const at=(d,offset=0)=>localToWorld(lot,door.x+offset,sign*(front+d));
+  // Dock the entire opening, not just its centre. On a diagonal the
+  // opposite corners can reach the footway at different distances.
+  function surface(p){
+    const c=chunkAt(p.x,p.z),key=chunkKey(c.x,c.z);
+    if(isOfficialPaved(p.x,p.z,network)){
+      if(network.asphalt.get(key)?.some(e=>pointInConvex(e.polygon,p.x,p.z)))return 'road';
+      if(!index.erasers?.get(key)?.some(e=>pointInConvex(e.polygon,p.x,p.z)))return 'street';
+    }
+    return door.kind!=='garage'&&alleyAt(index,p.x,p.z).length?'alley':null;
+  }
   let end=null;
   for(let i=0;i<=60;i++){
     const d=i*.2,p=at(d);
     if(coastDistance(p.x,p.z)<1)break;
-    if(isOfficialPaved(p.x,p.z,network)){
-      const c=chunkAt(p.x,p.z);
-      if(network.asphalt.get(chunkKey(c.x,c.z))?.some(e=>pointInConvex(e.polygon,p.x,p.z)))break;
-      end={d:d+.08,kind:'street'};break;
+    const kind=surface(p);
+    if(kind==='road')break;
+    if(!kind)continue;
+    const span=Math.ceil(2*half/.2);
+    let clear=true;
+    for(let j=0;j<=span;j++){
+      const offset=half*(2*j/span-1);
+      if(surface(at(d+.08,offset))!==kind){clear=false;break;}
     }
-    if(door.kind!=='garage'&&alleyAt(index,p.x,p.z).length){
-      end={d:d+.08,kind:'alley'};break;
-    }
+    if(clear){end={d:d+.08,kind};break;}
   }
   if(!end)return null;
   const dst=at(end.d),start=lot.base+door.sill+.012;

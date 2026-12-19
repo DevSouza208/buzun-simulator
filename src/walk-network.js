@@ -1,9 +1,9 @@
-import {chunkKey,CHUNK_SIZE as N} from './chunks.js?v=0.0.41';
-import {intersectConvex,subtractConvex,polygonArea} from './road-surface.js?v=0.0.41';
-import {rectangle} from './city-layout.js?v=0.0.41';
-import {alleyHeight,projection} from './paving.js?v=0.0.41';
-import {CURB,curbHeight} from './curbs.js?v=0.0.41';
-import {isOfficialPaved,PAVEMENT_LIFT} from './official-roads.js?v=0.0.41';
+import {chunkKey,CHUNK_SIZE as N} from './chunks.js?v=0.0.42';
+import {intersectConvex,subtractConvex,polygonArea} from './road-surface.js?v=0.0.42';
+import {rectangle} from './city-layout.js?v=0.0.42';
+import {alleyHeight,projection} from './paving.js?v=0.0.42';
+import {CURB,curbHeight} from './curbs.js?v=0.0.42';
+import {isOfficialPaved,PAVEMENT_LIFT} from './official-roads.js?v=0.0.42';
 
 const clamp=(v,lo,hi)=>Math.max(lo,Math.min(hi,v));
 const middle=([a,b])=>({x:(a.x+b.x)/2,y:(a.y+b.y)/2,z:(a.z+b.z)/2});
@@ -13,12 +13,50 @@ const middle=([a,b])=>({x:(a.x+b.x)/2,y:(a.y+b.y)/2,z:(a.z+b.z)/2});
 export function entranceStrip(link){
   if(!link.destination||link.sections.length<2)return null;
   const start=link.sections[0],end=link.sections.at(-1);
-  const polygon=[start[0],start[1],end[1],end[0]];
-  if(polygonArea(polygon)<0)polygon.reverse();
   const a=middle(start),b=middle(end),dx=b.x-a.x,dz=b.z-a.z;
   const length=Math.hypot(dx,dz);
   if(length<.05||Math.abs(b.y-a.y)>length*.5)return null;
+  // Seat the paving 4 cm under the sill to cover mesh rounding at doors.
+  const threshold=start.map(p=>({x:p.x-.04*dx/length,z:p.z-.04*dz/length}));
+  const polygon=[...threshold,end[1],end[0]];
+  if(polygonArea(polygon)<0)polygon.reverse();
   return {polygon,a,b,dx,dz,length,width:Math.hypot(start[0].x-start[1].x,start[0].z-start[1].z)};
+}
+
+// At acute corners a strip of grass can be trapped between two walks.
+// Project each nearby street edge onto the side of the approach. Only
+// bridge the longitudinal interval that actually faces the other walk.
+export function closeCornerGaps(strip,streets,blocked=[],reach=.9){
+  const result=[],tx=strip.dx/strip.length,tz=strip.dz/strip.length;
+  for(const side of [-1,1]){
+    const nx=-tz*side,nz=tx*side;
+    const at=(d,w)=>({x:strip.a.x+tx*d+nx*(strip.width/2+w),z:strip.a.z+tz*d+nz*(strip.width/2+w)});
+    const band=[at(0,0),at(strip.length,0),at(strip.length,reach),at(0,reach)];
+    if(side<0)band.reverse();
+    const xs=band.map(p=>p.x),zs=band.map(p=>p.z);
+    const left=Math.min(...xs),right=Math.max(...xs),back=Math.min(...zs),front=Math.max(...zs);
+    for(const {polygon} of streets){
+      if(polygon.every(p=>p.x<left)||polygon.every(p=>p.x>right)||
+         polygon.every(p=>p.z<back)||polygon.every(p=>p.z>front))continue;
+      const contact=intersectConvex(polygon,band);
+      if(!contact.length)continue;
+      for(let i=0;i<contact.length;i++){
+        const a=contact[i],b=contact[(i+1)%contact.length];
+        const u=(a.x-strip.a.x)*tx+(a.z-strip.a.z)*tz;
+        const v=(b.x-strip.a.x)*tx+(b.z-strip.a.z)*tz;
+        // Only the near side of the clipped polygon faces this access.
+        if((v-u)*side<.001)continue;
+        const patch=[at(u,0),at(v,0),b,a].filter((p,i,ring)=>{
+          const q=ring.at(i-1);
+          return Math.hypot(p.x-q.x,p.z-q.z)>1e-6;
+        });
+        if(polygonArea(patch)<.0001)continue;
+        if(blocked.some(l=>intersectConvex(patch,l.polygon).length))continue;
+        result.push({polygon:patch});
+      }
+    }
+  }
+  return result;
 }
 
 function erase(entries,brush){
@@ -80,7 +118,22 @@ export function attachWalks(network,index,terrain,elevation=terrain){
       const polygon=intersectConvex(shape.polygon,box);
       if(polygon.length)list.push({polygon,roadId:'walk'});
     };
-    for(const strip of stripsFor(key))add(generated,strip);
+    const local=stripsFor(key);
+    if(local.length){
+      // Include neighbours before clipping so the same patch is built on
+      // both sides of a chunk boundary, even when the gap spans the seam.
+      const streetsNear=new Set(streets),blocked=new Set();
+      for(let u=cx-1;u<=cx+1;u++)for(let v=cz-1;v<=cz+1;v++){
+        const k=chunkKey(u,v);
+        for(const street of network.sidewalk.get(k)??[])streetsNear.add(street);
+        for(const lot of index.collisionChunks?.get(k)??[])blocked.add(lot);
+      }
+      const obstacles=[...blocked];
+      for(const strip of local){
+        add(generated,strip);
+        for(const patch of closeCornerGaps(strip,streetsNear,obstacles))add(generated,patch);
+      }
+    }
     const sidewalk=erase(generated,index.erasers?.get(key)??[]);
     for(const part of index.paving?.get(key)??[])add(sidewalk,part);
     const ground=deck.slice(),top=new Float64Array(deck.length);

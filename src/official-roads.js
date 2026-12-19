@@ -1,13 +1,13 @@
 // Metric road network digitized from the original hand-drawn zoning map.
 // Independent of WebGL. The index contains only vector geometry, never
 // millions of world cells; fine triangulation is generated per active chunk.
-import {curbHeight,curbWalls} from './curbs.js?v=0.0.41';
-import { ROAD_SOURCE_SIZE, ROAD_NODES, ROAD_EDGES } from './official-road-data.js?v=0.0.41';
-import { CHUNK_SIZE, chunkAt,chunkKey } from './chunks.js?v=0.0.41';
-import { MAP_SIZE, HALF_MAP, SEA_LEVEL, OFFICIAL_SPAWNS, officialElevation, officialTerrainHeight, constrainCoast, coastDistance, isOfficialLand, canDriveOfficial, stopAtOfficialBoundary } from './official-map.js?v=0.0.41';
-import { buildInfillGraph } from './official-infill.js?v=0.0.41';
-import { urbanBaseElevation,officialDistrictAt } from './official-urban.js?v=0.0.41';
-import { ribbonPolygons,isCovered,pointInConvex,indexFootprints,surfaceTiles,meshFromTiles } from './road-surface.js?v=0.0.41';
+import {curbHeight,curbWalls} from './curbs.js?v=0.0.42';
+import { ROAD_SOURCE_SIZE, ROAD_NODES, ROAD_EDGES } from './official-road-data.js?v=0.0.42';
+import { CHUNK_SIZE, chunkAt,chunkKey } from './chunks.js?v=0.0.42';
+import { MAP_SIZE, HALF_MAP, SEA_LEVEL, OFFICIAL_SPAWNS, officialElevation, officialTerrainHeight, constrainCoast, coastDistance, isOfficialLand, canDriveOfficial, stopAtOfficialBoundary } from './official-map.js?v=0.0.42';
+import { buildInfillGraph } from './official-infill.js?v=0.0.42';
+import { urbanBaseElevation,officialDistrictAt } from './official-urban.js?v=0.0.42';
+import { ribbonPolygons,isCovered,pointInConvex,indexFootprints,surfaceTiles,meshFromTiles } from './road-surface.js?v=0.0.42';
 
 export const ROAD_TYPES=Object.freeze({
   avenue:{width:20.4,lanes:3,sidewalk:2.5},
