@@ -4,6 +4,7 @@ export const ACTIONS=Object.freeze([
   {id:'brake',label:'Frear',group:'Direção',held:true},
   {id:'left',label:'Virar à esquerda',group:'Direção',held:true},
   {id:'right',label:'Virar à direita',group:'Direção',held:true},
+  {id:'horn',label:'Buzina',group:'Direção',held:true},
   {id:'gearD',label:'Marcha D',group:'Marchas'},
   {id:'gearN',label:'Marcha N',group:'Marchas'},
   {id:'gearR',label:'Marcha R',group:'Marchas'},
@@ -17,7 +18,6 @@ export const ACTIONS=Object.freeze([
   {id:'reset',label:'Reiniciar veículo',group:'Jogo'},
   {id:'settings',label:'Abrir ajustes',group:'Jogo'},
   {id:'map',label:'Abrir mapa',group:'Jogo'},
-  {id:'horn',label:'Buzina',group:'Direção',held:true},
   {id:'signalLeft',label:'Seta esquerda',group:'Iluminação'},
   {id:'signalRight',label:'Seta direita',group:'Iluminação'},
   {id:'hazard',label:'Pisca-alerta',group:'Iluminação'},
@@ -39,6 +39,7 @@ const rawDefaults={
     cameraDrag:[mouse(0)],camera:[key('KeyC')],reset:[key('KeyR')],map:[key('KeyM')],terminal:[key('Quote'),key('Backquote')],
   },
   gamepad:{
+    horn:[button(10)],
     accelerate:[button(7),button(0)],brake:[button(6)],
     left:[axis(0,'-')],right:[axis(0,'+')],
     gearPrevious:[button(4)],gearNext:[button(5)],
