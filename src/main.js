@@ -385,10 +385,16 @@ function hud() {
   $('speed-bar').style.width=Math.min(100,kph/speedLimit*100)+'%';
   $('speed-bar').parentElement.title='Máxima: '+Math.round(speedLimit)+' km/h';
 }
-function requestGear(gear) {
+function requestGear(gear,requireBrake=true) {
   if(paused||loadingWorld||condition.broken)return false;
   const feedback=$('gear-feedback');
   clearTimeout(gearFeedbackTimer);
+  if(requireBrake&&gear!==player.gear&&!input.brakeHeld()){
+    feedback.textContent='Pressione o freio para trocar de marcha.';
+    feedback.hidden=false;
+    gearFeedbackTimer=setTimeout(()=>{feedback.hidden=true;},2500);
+    return false;
+  }
   if(!selectGear(player,gear)){
     feedback.textContent=gear==='P'?'Pare o veículo para estacionar.':gear==='R'?'Pare o veículo para engatar a ré.':'Pare o veículo para engatar D.';
     feedback.hidden=false;
