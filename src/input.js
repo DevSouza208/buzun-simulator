@@ -1,5 +1,5 @@
 import { createWheelState, normalizeControls, pointerAngle } from './wheel.js?v=0.0.43';
-import { ACTIONS, normalizeBindings, findBinding, gamepadValue, actionValue, activeGamepad } from './bindings.js?v=0.0.45';
+import { ACTIONS, normalizeBindings, findBinding, gamepadValue, actionValue, activeGamepad } from './bindings.js?v=0.0.46';
 const heldActions=new Set(ACTIONS.filter(action=>action.held).map(action=>action.id));
 const tapActions=ACTIONS.filter(action=>!action.held);
 const clamp = value => Math.max(-1, Math.min(1, value));
@@ -216,7 +216,7 @@ export function createInput(root, canDrive = () => true, initialControls, {bindi
         if(pressed)pressedPadActions.add(action.id);else pressedPadActions.delete(action.id);
       }
     }else pressedPadActions.clear();
-    return {throttle,brake,steer:clamp(steer),orbit,gearStep,actions};
+    return {throttle,brake,steer:clamp(steer),orbit,gearStep,actions,horn:Math.max(digital('horn'),padValue('horn'))>.5};
   }
   return { read, releaseAll, setControls, setBindings, isCameraDrag };
 }
