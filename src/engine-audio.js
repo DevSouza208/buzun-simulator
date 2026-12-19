@@ -1,10 +1,5 @@
 // Som de motor procedural do Buzun (Web Audio, sem arquivos de áudio).
 //
-// Receita simples (Web Audio): oscilador dente de serra na frequência de
-// combustão freq = (rpm/60) * (cilindros/2) — os harmônicos da serra são a
-// parte audível do ronco —, triângulo uma oitava abaixo encorpando, e ruído
-// branco filtrado (aspiração/escape) abrindo com o acelerador. LFO lento dá
-// a irregularidade mecânica da marcha lenta.
 // Nada de sample repetido: a rotação acompanha acelerador, velocidade e
 // marcha (D/N/R/P), com quedas de rotação simulando a troca de marchas.
 
@@ -62,12 +57,73 @@ export function engineProfileFor(vehicle) {
   return PROFILES[vehicle?.id] ?? CATEGORY_FALLBACK[vehicle?.category] ?? PROFILES.sedan;
 }
 
+// Afinação artística por veículo, não fichas técnicas de modelos reais.
+// Peso de cada pulso no ciclo, ressonância do escape (Hz), aspereza,
+// admissão, resposta ao acelerador (s) e assobio de sobrealimentação.
+const voices = {
+  sedan:           [[1,.96,1,.93],         175,.18,.14,.16,0],
+  taxi:            [[1,.86,.95,.91],       148,.31,.12,.19,0],
+  suv:             [[1,.94,.83,.95],       126,.27,.15,.21,0],
+  'suv-luxury':    [[1,.98,.96,1,.97,.98],135,.11,.10,.18,0],
+  'sedan-sports':  [[1,.76,.91,.98,.8,.9],245,.47,.26,.10,0],
+  'hatchback-sports':[[1,.8,.94,.76],     275,.56,.30,.09,.048],
+  truck:           [[1,.8,.95,.73,.96,.81],110,.43,.20,.21,0],
+  'truck-flat':    [[1,.74,.9,.7,.96,.86], 98,.51,.18,.23,0],
+  van:             [[1,.87,.98,.82],       138,.36,.18,.20,0],
+  delivery:        [[1,.91,.8,.95,.88,.79],106,.56,.19,.26,.039],
+  'delivery-flat': [[1,.88,.78,.96,.8,.9],119,.62,.22,.24,.043],
+  'garbage-truck': [[1,.81,.86,.97,.73,.9],88,.72,.17,.31,.027],
+  ambulance:       [[1,.95,.91,1,.94,.9], 165,.24,.19,.15,0],
+  police:          [[1,.48,.94,.97,.49,.98,.45,.53],128,.62,.29,.12,0],
+  firetruck:       [[1,.77,.98,.86,.93,.74,1,.85],95,.66,.22,.30,.032],
+  tractor:         [[1,.68,.94,.74],        91,.88,.15,.34,0],
+  'tractor-shovel':[[1,.64,.88,.72],        85,.94,.18,.36,0],
+  'tractor-police':[[1,.77,.89,.82],       112,.76,.21,.27,0],
+  race:            [[1,.74,1,.73,.98,.76,1,.77,.95,.74],480,.57,.35,.065,0],
+  'race-future':   [[1,.84,.97,.86,1,.87,.96,.84],620,.21,.24,.06,.06],
+  'kart-oobi':     [[1],360,.72,.27,.085,0],
+  'kart-oodi':     [[1],410,.79,.29,.080,0],
+  'kart-ooli':     [[1],445,.84,.31,.076,0],
+  'kart-oopi':     [[1],385,.75,.25,.087,0],
+  'kart-oozi':     [[1],485,.91,.32,.070,0],
+};
+const tuning=new Map(Object.entries(voices).map(([id,values])=>[PROFILES[id],values]));
+function voiceFor(p) {
+  const [pulses,resonance,edge,air,response,boost]=tuning.get(p)??voices.sedan;
+  return {pulses,resonance,edge,air,response,boost};
+}
+
+// Uma volta da onda representa o ciclo completo (720° ou 360° no kart).
+// Somamos os pulsos em fase no domínio da frequência só ao trocar de carro.
+// O navegador faz a reprodução contínua e a limitação de banda.
+export function cycleWave(p) {
+  const {pulses,edge}=voiceFor(p);
+  const n=pulses.length;
+  const real=new Float32Array(161),imag=new Float32Array(161);
+  for(let h=1;h<real.length;h++){
+    const order=h/n;
+    const rolloff=1/(1+Math.pow(order/(1.45+edge*4),1.45));
+    const weight=rolloff*Math.min(1,order*2);
+    for(let i=0;i<n;i++){
+      const phase=2*Math.PI*order*i;
+      real[h]+=weight*pulses[i]*Math.cos(phase)/n;
+      imag[h]+=weight*pulses[i]*Math.sin(phase)/n;
+    }
+  }
+  return {real,imag};
+}
+
 // Limites de velocidade (fração da máxima) de cada marcha simulada em D.
+const bands=new Map();
+for(const {gears} of Object.values(PROFILES)){
+  if(bands.has(gears))continue;
+  const edges=[0];
+  for(let i=1;i<gears;i++)edges.push(Math.pow(i/gears,1.35)*.92);
+  bands.set(gears,[...edges,1.01]);
+}
 function gearBand(ratio, gears) {
   if (gears <= 1) return { index: 0, progress: clamp(ratio, 0, 1) };
-  const edges = [0];
-  for (let i = 1; i < gears; i++) edges.push(Math.pow(i / gears, 1.35) * .92);
-  edges.push(1.01);
+  const edges=bands.get(gears);
   let index = gears - 1;
   for (let i = 0; i < gears; i++) {
     if (ratio < edges[i + 1]) { index = i; break; }
@@ -79,6 +135,7 @@ function gearBand(ratio, gears) {
 export function createEngineAudio() {
   let ctx = null, nodes = null, started = false;
   let vehicle = null, profile = PROFILES.sedan;
+  let voice=voiceFor(profile),shiftUntil=0;
   let rpm = profile.idle, lastGearIndex = 0, lastUpdate = 0, muted = false, userVolume = 1;
   let lastUnlockTry = 0, broken = false;
 
@@ -102,25 +159,49 @@ export function createEngineAudio() {
     filtro.type = 'lowpass'; filtro.frequency.value = 320; filtro.Q.value = 3;
     filtro.connect(shaper);
 
-    const idleHz = Math.max(18, (profile.idle / 60) * (profile.twoStroke ? 1 : profile.cylinders / 2));
-    const osc1 = ctx.createOscillator(); osc1.type = 'sawtooth'; osc1.frequency.value = idleHz;
-    const osc2 = ctx.createOscillator(); osc2.type = 'triangle'; osc2.frequency.value = Math.max(12, idleHz * .5);
-    osc1.connect(filtro); osc2.connect(filtro);
+    const cycle=ctx.createOscillator();
+    const body=ctx.createOscillator();
+    body.type='triangle';
+    const low=ctx.createGain();
+    body.connect(low);low.connect(filtro);
+    const exhaust=ctx.createBiquadFilter();
+    exhaust.type='peaking';exhaust.Q.value=1.15;
+    cycle.connect(exhaust);exhaust.connect(filtro);
 
-    // Irregularidade mecânica: LFO lento modulando o detune.
-    const lfo = ctx.createOscillator(); lfo.frequency.value = 6;
-    const lfoGain = ctx.createGain(); lfoGain.gain.value = 6; // cents
-    lfo.connect(lfoGain); lfoGain.connect(osc1.detune); lfoGain.connect(osc2.detune);
+    // O mesmo pulso modula o ruído da combustão. No diesel a batida
+    // mecânica é mais presente, mesmo com o escape mais abafado.
+    const air=ctx.createBiquadFilter();air.type='bandpass';air.Q.value=.85;
+    const pulse=ctx.createGain(),breath=ctx.createGain();
+    pulse.gain.value=.25;
+    cycle.connect(pulse.gain);
+    air.connect(pulse);pulse.connect(breath);breath.connect(shaper);
+    const turbo=ctx.createOscillator(),whistle=ctx.createGain();
+    whistle.gain.value=0;turbo.connect(whistle);whistle.connect(master);
+    const lfo=ctx.createOscillator(),wobble=ctx.createGain();
+    lfo.connect(wobble);wobble.connect(cycle.detune);wobble.connect(body.detune);
 
     const bufferRuido = ctx.createBuffer(1, ctx.sampleRate, ctx.sampleRate);
     const dados = bufferRuido.getChannelData(0);
     for (let i = 0; i < dados.length; i++) dados[i] = Math.random() * 2 - 1;
     const ruido = ctx.createBufferSource();
     ruido.buffer = bufferRuido; ruido.loop = true;
-    const ganhoRuido = ctx.createGain(); ganhoRuido.gain.value = .08;
-    ruido.connect(ganhoRuido); ganhoRuido.connect(filtro);
+    ruido.connect(air);
+    nodes={master,filtro,cycle,body,low,exhaust,lfo,wobble,ruido,air,breath,turbo,whistle};
+    tune();
+  }
 
-    nodes = { master, filtro, osc1, osc2, lfo, ruido, ganhoRuido };
+  function tune(){
+    const {real,imag}=cycleWave(profile);
+    nodes.cycle.setPeriodicWave(ctx.createPeriodicWave(real,imag));
+    nodes.exhaust.frequency.value=voice.resonance;
+    nodes.exhaust.gain.value=profile.diesel?7:5;
+    nodes.low.gain.value=profile.twoStroke ? .12:profile.future ? .18:.32;
+    nodes.lfo.frequency.value=profile.diesel?3.7:4.8+voice.edge;
+    nodes.whistle.gain.cancelScheduledValues(ctx.currentTime);
+    nodes.whistle.gain.setValueAtTime(0,ctx.currentTime);
+    const hz=profile.idle/(profile.twoStroke?60:120);
+    nodes.cycle.frequency.setValueAtTime(hz,ctx.currentTime);
+    nodes.body.frequency.setValueAtTime(hz*profile.cylinders,ctx.currentTime);
   }
 
   // ligar(): chamado dentro de clique/tecla (e tentado pelo gamepad).
@@ -131,7 +212,7 @@ export function createEngineAudio() {
       ctx.resume().catch(() => {});
       if (!started) {
         started = true;
-        nodes.osc1.start(); nodes.osc2.start(); nodes.lfo.start(); nodes.ruido.start();
+        nodes.cycle.start(); nodes.body.start(); nodes.turbo.start(); nodes.lfo.start(); nodes.ruido.start();
       }
     } catch { broken = true; silence(); }
   }
@@ -174,7 +255,12 @@ export function createEngineAudio() {
   function setVehicle(next) {
     vehicle = next ?? vehicle;
     profile = engineProfileFor(vehicle);
-    rpm = clamp(rpm, profile.idle, profile.max);
+    voice=voiceFor(profile);
+    shiftUntil=0;
+    rpm=profile.idle;
+    if(nodes&&!broken){
+      try{tune();}catch{broken=true;silence();}
+    }
     lastGearIndex = 0;
   }
 
@@ -204,47 +290,64 @@ export function createEngineAudio() {
     const gear = state.gear || 'D';
     const p = profile;
 
-    let targetRpm, load;
-    if (gear === 'N' || gear === 'P') {
-      targetRpm = lerp(p.idle, p.max * .78, Math.pow(throttle, 1.25));
-      load = throttle * .8; lastGearIndex = 0;
-    } else if (gear === 'R') {
-      targetRpm = lerp(p.idle, p.max * .48, clamp(ratio * 1.6 + throttle * .45, 0, 1));
-      load = Math.max(throttle, ratio * .6); lastGearIndex = 0;
-    } else {
-      const { index, progress } = gearBand(ratio, p.gears);
-      const shiftedUp = index > lastGearIndex;
-      lastGearIndex = index;
-      if (speedKph < 2 && throttle > 0) targetRpm = lerp(p.idle, p.max * .55, throttle);
-      else if (throttle > .05) targetRpm = p.idle + (p.max - p.idle) * (.30 + .62 * progress) * (.55 + .45 * throttle);
-      else if (brake > .05) targetRpm = p.idle + (p.max - p.idle) * (.20 + .42 * progress);
-      else targetRpm = p.idle + (p.max - p.idle) * (.14 + .34 * progress);
-      load = Math.max(throttle, ratio * .45);
-      if (shiftedUp && throttle > .05) rpm = Math.min(rpm, targetRpm);
+    let targetRpm,load;
+    const revRange=p.max-p.idle;
+    const pedal=throttle*(1-brake);
+    if(gear==='N'||gear==='P'){
+      targetRpm=p.idle+revRange*.88*Math.pow(throttle,1.15);
+      load=throttle*.63;
+      lastGearIndex=0;
+    }else if(gear==='R'){
+      const reverseMax=safe(vehicle?.performance?.reverseKph,1,150,35);
+      targetRpm=p.idle+revRange*Math.min(.68,speedKph/reverseMax*.55+pedal*.13);
+      load=pedal*.85;
+      lastGearIndex=0;
+    }else{
+      const {index,progress}=gearBand(ratio,p.gears);
+      if(index>lastGearIndex && pedal>.1)shiftUntil=now+(p.diesel ? .21:.12);
+      lastGearIndex=index;
+      const base=index===0?0:(p.diesel ? .46:.54);
+      const coupled=lerp(base,index===p.gears-1?1:.96,progress);
+      // Deslizamento da embreagem na saída. A rotação continua ligada
+      // à velocidade ao soltar o pedal, inclusive no freio-motor.
+      const launch=pedal*(p.twoStroke ? .31:.19)*(1-progress);
+      targetRpm=p.idle+revRange*Math.min(1,coupled+launch*(index===0?1:.18));
+      load=pedal;
     }
-    const tau = targetRpm > rpm ? .13 : .28;
-    rpm += (targetRpm - rpm) * (1 - Math.exp(-dt / tau));
-    rpm = safe(rpm, p.idle * .92, p.max, p.idle);
-
-    // atualizarMotor(rpm, acelerador, cilindros) da receita, com o perfil do veículo.
-    const freq = p.twoStroke ? rpm / 60 : (rpm / 60) * (p.cylinders / 2);
-    const bright = clamp(p.brightness / 700, .6, 2.2) * (p.diesel ? .8 : 1);
-    nodes.osc1.frequency.setTargetAtTime(safe(freq, 18, 900, 30), now, .03);
-    nodes.osc2.frequency.setTargetAtTime(safe(freq * .5, 12, 450, 15), now, .03);
-    nodes.filtro.frequency.setTargetAtTime(safe((180 + rpm * .14 + load * 450) * bright, 90, 4500, 320), now, .04);
-    nodes.ganhoRuido.gain.setTargetAtTime(safe(.04 + load * .14, 0, .25, .04), now, .04);
-    // Corte de giro perto do limite, com o pé fundo.
-    const limiter = rpm > p.max * .97 && throttle > .5 && Math.floor(now / .035) % 2 === 0;
-    const volumeScale = clamp(p.volume / .05, .8, 1.4);
-    const audible = state.paused || muted || limiter ? 0
-      : Math.min(.14, (.12 + load * .2) * .4 * volumeScale * userVolume) // -60%: estava alto demais;
-    nodes.master.gain.setTargetAtTime(audible, now, .04);
+    const shifting=gear==='D' && now<shiftUntil;
+    const tau=shifting ? .058:voice.response*(targetRpm>rpm?1:1.45);
+    rpm+=(targetRpm-rpm)*(1-Math.exp(-dt/tau));
+    rpm=safe(rpm,p.idle,p.max,p.idle);
+    const rev=(rpm-p.idle)/revRange;
+    if(shifting)load*=.14;
+    // Variação lenta de marcha lenta sem desafinar o motor em alta.
+    const idleDrift=(1-rev)**4*(.004+voice.edge*.009)*(Math.sin(now*3.1)+.6*Math.sin(now*7.43));
+    const hz=rpm/(p.twoStroke?60:120);
+    const fire=hz*p.cylinders;
+    const bright=clamp(p.brightness/700,.55,2.6);
+    const smooth=(param,value,t=.032)=>param.setTargetAtTime(value,now,t);
+    smooth(nodes.cycle.frequency,hz);
+    smooth(nodes.body.frequency,fire*(p.twoStroke?2:p.cylinders>=8 ? .5:1));
+    smooth(nodes.cycle.detune,1200*Math.log2(1+idleDrift),.07);
+    smooth(nodes.body.detune,1200*Math.log2(1+idleDrift),.07);
+    smooth(nodes.wobble.gain,(4+voice.edge*16)*(1-rev)+2);
+    smooth(nodes.filtro.frequency,Math.min(5800,220+bright*(165+rev*1080+load*760)),.052);
+    smooth(nodes.air.frequency,(p.diesel?1270:440)+rev*(p.twoStroke?2600:1250)+load*430);
+    smooth(nodes.breath.gain,(p.diesel ? .33:.035)+voice.air*(load*1.9+rev*.7));
+    if(voice.boost){
+      smooth(nodes.turbo.frequency,(p.future?420:700)+rev*(p.future?2100:1250),.16);
+      smooth(nodes.whistle.gain,voice.boost*rev*(.18+load),.12);
+    }
+    const limiter=rev>.975&&throttle>.5&&Math.floor(now/.06)%2===0;
+    const audible=state.paused||document.hidden||muted?0:
+      p.volume*userVolume*(.88+.6*rev+1.25*load)*(limiter ? .38:shifting ? .62:1);
+    smooth(nodes.master.gain,Math.min(.14,audible),.028);
   }
 
   return {
     unlock, setVehicle, update,
     setMuted(value) { muted = !!value; },
-    setVolume(value) { userVolume = clamp(value ?? 1, 0, 1); },
+    setVolume(value) { userVolume = safe(value, 0, 1, 1); },
     get profile() { return profile; },
   };
 }
