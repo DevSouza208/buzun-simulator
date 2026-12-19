@@ -36,9 +36,10 @@ export function createFrameMeter(windowSeconds = 1) {
 // Enquadramento dependente da tela, não da escala física de carro e ruas.
 export function chaseFraming(aspect, speed, maxSpeed = 26) {
   const portrait=Math.max(0,Math.min(1,(1-aspect)/.5));
-  const velocity=Math.max(0,Math.min(1,Math.abs(speed)/maxSpeed));
-  // A aproximação em baixa velocidade se desfaz gradualmente.
-  // Na velocidade máxima reencontra o enquadramento anterior.
+  // Câmera travada perto do carro até ~40 km/h no velocímetro: a sensação
+  // de velocidade só abre (afasta + FOV) depois disso, até a máxima.
+  const kph=Math.abs(speed)*3.6, maxKph=Math.max(90,maxSpeed*3.6);
+  const velocity=Math.max(0,Math.min(1,(kph-40)/(maxKph-40)));
   const zoom=velocity*velocity*(3-2*velocity);
   return {
     fov:60+portrait*7+zoom*4,
