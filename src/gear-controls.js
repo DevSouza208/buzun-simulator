@@ -1,6 +1,6 @@
 export function bindGearSelector(root,request) {
   const buttons=[...root.querySelectorAll('[data-gear]')];
-  for(const button of buttons)button.addEventListener('click',()=>request(button.dataset.gear));
+  for(const button of buttons)button.addEventListener('click',event=>request(button.dataset.gear,event.pointerType!=='touch'));
   let selected=null;
   return {
     sync(gear){
