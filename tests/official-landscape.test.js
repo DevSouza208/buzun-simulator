@@ -40,7 +40,7 @@ test('south waterfront neighborhood has varied trees across the hillside',()=>{
   const trees=[];
   for(let x=4;x<=10;x++)for(let z=42;z<=47;z++){
     for(const item of landscapeChunk(x,z,index,network,heightAt)){
-      if(item.model.id!=='landscape/bench')trees.push(item);
+      {assert.notEqual(item.model.id,'landscape/bench');trees.push(item);}
     }
   }
   assert.ok(trees.length>=80,trees.length);

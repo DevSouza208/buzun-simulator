@@ -1,9 +1,9 @@
-import {chunkKey,CHUNK_SIZE as N} from './chunks.js?v=0.0.40';
-import {intersectConvex,subtractConvex,polygonArea} from './road-surface.js?v=0.0.40';
-import {rectangle} from './city-layout.js?v=0.0.40';
-import {alleyHeight,projection} from './paving.js?v=0.0.40';
-import {CURB,curbHeight} from './curbs.js?v=0.0.40';
-import {isOfficialPaved,PAVEMENT_LIFT} from './official-roads.js?v=0.0.40';
+import {chunkKey,CHUNK_SIZE as N} from './chunks.js?v=0.0.41';
+import {intersectConvex,subtractConvex,polygonArea} from './road-surface.js?v=0.0.41';
+import {rectangle} from './city-layout.js?v=0.0.41';
+import {alleyHeight,projection} from './paving.js?v=0.0.41';
+import {CURB,curbHeight} from './curbs.js?v=0.0.41';
+import {isOfficialPaved,PAVEMENT_LIFT} from './official-roads.js?v=0.0.41';
 
 const clamp=(v,lo,hi)=>Math.max(lo,Math.min(hi,v));
 const middle=([a,b])=>({x:(a.x+b.x)/2,y:(a.y+b.y)/2,z:(a.z+b.z)/2});

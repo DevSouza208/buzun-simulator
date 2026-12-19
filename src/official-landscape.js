@@ -1,11 +1,11 @@
 // Deterministic landscaping on the same road, coastal and lot indices.
 // Only the requested chunk creates any geometry or model instances.
-import {CHUNK_SIZE} from './chunks.js?v=0.0.40';
-import {rectangle} from './city-layout.js?v=0.0.40';
-import {intersectConvex} from './road-surface.js?v=0.0.40';
-import {polyBounds,chunksForBounds,intersectsRoad} from './official-city-layout.js?v=0.0.40';
-import {coastDistance,isOfficialLand} from './official-map.js?v=0.0.40';
-import {urbanZoneAt,isBuildingZone,ZONES} from './official-urban.js?v=0.0.40';
+import {CHUNK_SIZE} from './chunks.js?v=0.0.41';
+import {rectangle} from './city-layout.js?v=0.0.41';
+import {intersectConvex} from './road-surface.js?v=0.0.41';
+import {polyBounds,chunksForBounds,intersectsRoad} from './official-city-layout.js?v=0.0.41';
+import {coastDistance,isOfficialLand} from './official-map.js?v=0.0.41';
+import {urbanZoneAt,isBuildingZone,ZONES} from './official-urban.js?v=0.0.41';
 
 // Avalanche each seed so neighboring cells and model/position rolls are independent.
 function hash(x,z,s=0){
@@ -60,11 +60,6 @@ export function landscapeChunk(cx,cz,index,network,heightAt){
     const y=heightAt(x,z);
     if(!poly.every(p=>isOfficialLand(p.x,p.z)&&Math.abs(heightAt(p.x,p.z)-y)<1.2))continue;
     result.push({model,x,z,y,yaw,scale});
-    if(park&&hash(gx,gz,7)<.08){
-      const bx=x+2.8,bz=z,foot=rectangle(bx,bz,0,1.5,.9);
-      if(bx<baseX+CHUNK_SIZE&&clear(foot,index,network,null,1.5)&&foot.every(p=>isOfficialLand(p.x,p.z)&&coastDistance(p.x,p.z)>2))
-        result.push({model:LANDSCAPE_MODELS.bench,x:bx,z:bz,y:heightAt(bx,bz),yaw,scale:LANDSCAPE_MODELS.bench.scale});
-    }
   }
   return result;
 }

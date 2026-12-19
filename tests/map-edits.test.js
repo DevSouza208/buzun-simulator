@@ -104,3 +104,10 @@ test('paving follows a crest and a valley rather than interpolating endpoint hei
   }
   assert.ok(valley);
 });
+
+test('saved manual benches keep their editor slot',async()=>{
+  const {props}=await import('../src/map-edits.js');
+  const bench={id:'user:bench',type:'prop',modelIndex:4,x:210,z:1420,y:0,yaw:0};
+  const state=readEdits(JSON.stringify({...emptyEdits(),items:[bench]}));
+  assert.equal(props[state.items[0].modelIndex].id,'landscape/bench');
+});
