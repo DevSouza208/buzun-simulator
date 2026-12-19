@@ -439,3 +439,13 @@ body.editing #game{cursor:crosshair}
 @media(max-width:600px){
   #damage-notice{top:38%;max-width:65vw;width:max-content}
 }
+
+.touch .pedals button.pressed {
+  color:white;
+  border-color:var(--accent);
+  background:linear-gradient(to top,#cdef8052 var(--pressure),transparent var(--pressure)),var(--panel);
+}
+.touch .pedals [data-drive=brake].pressed {
+  border-color:#ff9989;
+  background:linear-gradient(to top,#ff776055 var(--pressure),transparent var(--pressure)),var(--panel);
+}

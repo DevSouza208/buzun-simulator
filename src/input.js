@@ -1,12 +1,30 @@
-import { createWheelState, normalizeControls, pointerAngle } from './wheel.js?v=0.0.83';
-import { ACTIONS, normalizeBindings, findBinding, gamepadValue, actionValue, activeGamepad } from './bindings.js?v=0.0.83';
+import { createWheelState, normalizeControls, pointerAngle } from './wheel.js?v=0.0.84';
+import { ACTIONS, normalizeBindings, findBinding, gamepadValue, actionValue, activeGamepad } from './bindings.js?v=0.0.84';
 const heldActions=new Set(ACTIONS.filter(action=>action.held).map(action=>action.id));
 const tapActions=ACTIONS.filter(action=>!action.held);
 const clamp = value => Math.max(-1, Math.min(1, value));
 
+// Distância até a borda do retângulo, com uma área central de curso máximo.
+export function touchPedal(x,y,rect) {
+  if(!rect.width||!rect.height)return 0;
+  const dx=Math.abs(2*(x-rect.left)/rect.width-1);
+  const dy=Math.abs(2*(y-rect.top)/rect.height-1);
+  const radius=Math.max(dx,dy);
+  if(radius>1)return 0;
+  return Math.min(1,.1+.9*(1-radius)/.85);
+}
+
 export function createInput(root, canDrive = () => true, initialControls, {bindings,canvas,onAction}={}) {
   const keys = new Set();
   const pointers = new Map();
+  const pedalTouches=new Map();
+  function pressure(action){
+    let value=0;
+    for(const [id,level] of pedalTouches){
+      if(pointers.get(id)===action)value=Math.max(value,level);
+    }
+    return value;
+  }
   const buttons = [...root.querySelectorAll('[data-drive]')];
   const arrows = root.querySelector('#steering-arrows');
   const wheelControl = root.querySelector('#steering-wheel');
@@ -41,6 +59,12 @@ export function createInput(root, canDrive = () => true, initialControls, {bindi
   function sync() {
     const active = new Set(pointers.values());
     for (const button of buttons) {
+      const action=button.dataset.drive;
+      if(action==='accelerate'||action==='brake'){
+        const level=pressure(action);
+        button.style.setProperty('--pressure',Math.round(100*level)+'%');
+        if(!level)active.delete(action);
+      }
       button.classList.toggle('pressed', active.has(button.dataset.drive));
       button.setAttribute('aria-pressed', String(active.has(button.dataset.drive)));
     }
@@ -56,6 +80,7 @@ export function createInput(root, canDrive = () => true, initialControls, {bindi
       if(actionValue(mappings.gamepad,action.id,token=>gamepadValue(pad,token))>.5)pressedPadActions.add(action.id);
     }
     pointers.clear();
+    pedalTouches.clear();
     wheelPointer=null;
     wheelBounds=null;
     wheel.reset();
@@ -116,6 +141,15 @@ export function createInput(root, canDrive = () => true, initialControls, {bindi
     if (document.hidden) releaseAll();
   });
   for (const button of buttons) {
+    const pedal=['accelerate','brake'].includes(button.dataset.drive);
+    function measure(event){
+      pedalTouches.set(event.pointerId,touchPedal(event.clientX,event.clientY,button.getBoundingClientRect()));
+    }
+    if(pedal)button.addEventListener('pointermove',event=>{
+      if(pointers.get(event.pointerId)!==button.dataset.drive)return;
+      measure(event);
+      sync();
+    });
     // O toque prolongado não deve selecionar o rótulo nem abrir a lupa do iOS.
     button.addEventListener('touchstart', event => event.preventDefault(), { passive: false });
     button.addEventListener('touchmove', event => event.preventDefault(), { passive: false });
@@ -125,10 +159,12 @@ export function createInput(root, canDrive = () => true, initialControls, {bindi
       event.preventDefault();
       button.setPointerCapture(event.pointerId);
       pointers.set(event.pointerId, button.dataset.drive);
+      if(pedal)measure(event);
       sync();
     });
     for (const type of ['pointerup', 'pointercancel', 'lostpointercapture']) {
       button.addEventListener(type, event => {
+        pedalTouches.delete(event.pointerId);
         if (pointers.delete(event.pointerId)) sync();
       });
     }
@@ -186,8 +222,8 @@ export function createInput(root, canDrive = () => true, initialControls, {bindi
     if (!canDrive() || document.hidden || !document.hasFocus()) return { throttle: 0, brake: 0, steer: 0, orbit: 0 };
     const active = new Set(pointers.values());
     const digital=action=>actionValue(mappings.keyboard,action,token=>Number(keys.has(token)));
-    let throttle=Math.max(Number(active.has('accelerate')),digital('accelerate'));
-    let brake=Math.max(Number(active.has('brake')),digital('brake'));
+    let throttle=Math.max(pressure('accelerate'),digital('accelerate'));
+    let brake=Math.max(pressure('brake'),digital('brake'));
     const keyboard=digital('right')-digital('left');
     const previousWheelAngle=wheel.angle;
     wheel.tick(dt);
@@ -198,7 +234,7 @@ export function createInput(root, canDrive = () => true, initialControls, {bindi
     let gearStep=0;
     const actions=[];
     const pad=activeGamepad();
-    const padValue=action=>actionValue(mappings.gamepad,action,token=>gamepadValue(pad,token));
+    const padValue=action=>actionValue(mappings.gamepad,action,token=>gamepadValue(pad,token,action));
     if(pad){
       const axis=padValue('right')-padValue('left');
       if(Math.abs(axis)>Math.abs(steer))steer=axis;

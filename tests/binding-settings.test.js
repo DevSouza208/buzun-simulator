@@ -57,8 +57,8 @@ test('menu separa dispositivos e cadastra, recusa conflito, limpa e restaura por
     fire(tabs[1],'click');
     const gamepadRow=elements['gamepad-bindings'].children.find(el=>el.children[0]?.textContent==='Acelerar');
     fire(gamepadRow.children[1],'click');assert.ok(raf);
-    pad.buttons[10].value=1;raf();
-    assert.equal(saved.gamepad.accelerate[0],'button:10');
+    pad.buttons[12].value=1;raf();
+    assert.equal(saved.gamepad.accelerate[0],'button:12');
     assert.equal(elements['binding-capture'].hidden,true);
     settings.resetDevice();
     assert.equal(saved.gamepad.accelerate[0],'button:7');

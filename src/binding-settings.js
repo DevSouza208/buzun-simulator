@@ -1,4 +1,4 @@
-import { ACTIONS, SLOT_COUNT, supportsAction, normalizeBindings, assignBinding, bindingLabel, activeGamepad, padSnapshot, capturePadInput } from './bindings.js?v=0.0.47';
+import { ACTIONS, SLOT_COUNT, supportsAction, normalizeBindings, assignBinding, bindingLabel, activeGamepad, padSnapshot, capturePadInput } from './bindings.js?v=0.0.84';
 
 export function bindBindingSettings({dialog,initial,onChange}){
   const $=id=>dialog.querySelector('#'+id);
@@ -54,7 +54,7 @@ export function bindBindingSettings({dialog,initial,onChange}){
         capture.base=now;
         captureMessage.textContent='Controle detectado. Solte os botões e mova o comando desejado.';
       }else{
-        const token=capturePadInput(capture.base,pad);
+        const token=capturePadInput(capture.base,pad,capture.id);
         if(token){
           apply(token);
           if(!capture)return;

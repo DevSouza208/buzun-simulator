@@ -242,3 +242,16 @@ test('P engata com velocidade residual sem deslocamento posterior',()=>{
   for(let i=0;i<100;i++)stepVehicle(car,{},FIXED_STEP,-.18);
   assert.equal(car.speed,0);assert.equal(car.distance,0);
 });
+
+test('pedal parcial equilibra resistência no plano e responde à inclinação',()=>{
+  function run(throttle,grade=0){
+    const car=createVehicleState({speed:40/3.6});
+    for(let i=0;i<1200;i++)stepVehicle(car,{throttle},FIXED_STEP,grade);
+    return car.speed*3.6;
+  }
+  assert(Math.abs(run(.26)-40)<1);
+  assert(run(.1)<35);
+  assert(run(.5)>50);
+  assert(run(.26,.04)<35);
+  assert(run(.26,-.04)>45);
+});

@@ -132,8 +132,11 @@ export function stepVehicle(state, input, dt, grade = 0) {
     acceleration -= 9.81 * grade / Math.hypot(1, grade);
   }
   state.speed += acceleration * dt;
-  if (coasting) {
-    const drag = (.55 + .0035 * state.speed ** 2) * dt;
+  if (coasting || (!brake && motorThrottle>0 && motorThrottle<1)) {
+    // A aceleração do catálogo já é líquida a pleno pedal. Em carga parcial,
+    // desconta a resistência restante, aliviando a saída em baixa velocidade.
+    const rolling=coasting ? .55 : .55*Math.min(1,Math.abs(state.speed)/9);
+    const drag = (rolling + .0035 * state.speed ** 2) * (1-motorThrottle) * dt;
     state.speed = Math.sign(state.speed) * Math.max(0, Math.abs(state.speed) - drag);
   }
   if (brake && (previousSpeed===0 || previousSpeed*state.speed<=0)) {

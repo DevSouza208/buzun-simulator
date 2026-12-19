@@ -105,3 +105,54 @@ test('controle remapeado conserva intensidade do analógico e dispara marcha ape
   pad.buttons[11].pressed=false;input.read();
   pad.buttons[11].pressed=true;assert.deepEqual(input.read().actions,['gearP']);
 }));
+
+test('gatilhos e pedais de curso completo nos dois sentidos',()=>mockInput(({root,pad})=>{
+  const input=createInput(root);
+  pad.buttons[7].value=.28;pad.buttons[6].value=.46;
+  assert.equal(input.read().throttle,.28);
+  assert.equal(input.read().brake,.46);
+  pad.axes.push(-1,1);
+  const base=padSnapshot(pad);
+  pad.axes[4]=-.3;
+  const accel=capturePadInput(base,pad,'accelerate');
+  pad.axes[4]=-1;pad.axes[5]=.3;
+  const brake=capturePadInput(base,pad,'brake');
+  input.setBindings({gamepad:{accelerate:[accel],brake:[brake]}});
+  for(const level of [0,.125,.5,1,0]){
+    pad.axes[4]=2*level-1;pad.axes[5]=-pad.axes[4];
+    assert.equal(input.read().throttle,level);
+    assert.equal(input.read().brake,level);
+  }
+  pad.axes.length=4;
+  assert.equal(input.read().throttle,0);
+  assert.equal(input.read().brake,0);
+}));
+
+test('deslize, multitoque e cancelamento liberam os pedais',()=>mockInput(({root})=>{
+  const buttons=['accelerate','brake'].map(drive=>Object.assign(new EventTarget(),{
+    dataset:{drive},classList:{toggle(){}},style:{setProperty(){}},setAttribute(){},
+    setPointerCapture(){},getBoundingClientRect:()=>({left:0,top:0,width:100,height:60})
+  }));
+  root.querySelectorAll=()=>buttons;
+  const input=createInput(root);
+  const touch=(i,type,pointerId,clientX)=>buttons[i].dispatchEvent(Object.assign(new Event(type),{pointerId,clientX,clientY:30,pointerType:'touch'}));
+  touch(0,'pointerdown',1,0);
+  assert.equal(input.read().throttle,.1);
+  touch(0,'pointermove',1,20);
+  const partial=input.read().throttle;
+  assert(partial>.1&&partial<1);
+  touch(1,'pointerdown',2,50);
+  assert.equal(input.read().brake,1);
+  touch(0,'pointerdown',3,50);
+  assert.equal(input.read().throttle,1);
+  touch(0,'pointercancel',3,50);
+  assert.equal(input.read().throttle,partial);
+  touch(1,'lostpointercapture',2,50);
+  assert.equal(input.read().brake,0);
+  touch(0,'pointermove',1,105);
+  assert.equal(input.read().throttle,0);
+  touch(0,'pointermove',1,50);
+  assert.equal(input.read().throttle,1);
+  window.dispatchEvent(new Event('blur'));
+  assert.equal(input.read().throttle,0);
+}));

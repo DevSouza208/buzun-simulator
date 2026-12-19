@@ -61,6 +61,9 @@ export function validToken(device,action,token){
     // Escape está sempre disponível para cancelar a captura/abrir ajustes.
     return !['Escape','Tab','ControlLeft','ControlRight','AltLeft','AltRight','MetaLeft','MetaRight','OSLeft','OSRight'].includes(code);
   }
+  if(action.id==='accelerate'||action.id==='brake'){
+    if(/^pedal:\d{1,2}:[+-]$/.test(token))return true;
+  }
   return /^button:\d{1,2}$/.test(token)||/^axis:\d{1,2}:[+-]$/.test(token);
 }
 export function normalizeBindings(value={}){
@@ -111,6 +114,7 @@ const padLabels=['A / ×','B / ○','X / □','Y / △','LB / L1','RB / R1','LT 
 export function bindingLabel(token){
   if(!token)return '—';
   const [type,n,sign]=token.split(':');
+  if(type==='pedal')return 'Pedal '+n+(sign==='-'?' (invertido)':'');
   if(type==='key')return keyLabels[n]??n.replace(/^Key/,'').replace(/^Digit/,'').replace(/^Numpad/,'Num ');
   if(type==='mouse')return ['Mouse E','Mouse meio','Mouse D','Mouse 4','Mouse 5'][Number(n)]??'Mouse '+n;
   if(type==='button')return padLabels[Number(n)]??'Botão '+n;
@@ -121,15 +125,24 @@ export function bindingLabel(token){
   }
   return token;
 }
-export function gamepadValue(pad,token){
+export function gamepadValue(pad,token,action){
   if(!pad||!token)return 0;
   const [type,index,sign]=token.split(':');
   const i=Number(index);
+  const pedal=action==='accelerate'||action==='brake';
+  const level=v=>pedal&&v<.02?0:Math.max(0,Math.min(1,v));
+  if(type==='pedal'){
+    const raw=pad.axes?.[i];
+    if(!Number.isFinite(raw))return 0;
+    const travel=(1+raw*(sign==='-'?-1:1))/2;
+    return travel<.02?0:Math.min(1,travel);
+  }
   if(type==='button'){
-    const b=pad.buttons?.[i];return Math.max(0,Math.min(1,b?.value||Number(!!b?.pressed)));
+    const b=pad.buttons?.[i];return level(b?.value||Number(!!b?.pressed));
   }
   if(type==='axis'){
     const value=(pad.axes?.[i]||0)*(sign==='-'?-1:1);
+    if(pedal)return level(value);
     return value>.15?Math.min(value,1):0;
   }
   return 0;
@@ -148,13 +161,17 @@ export function padSnapshot(pad){
   if(!pad)return null;
   return {id:pad.id??'',index:pad.index??0,buttons:Array.from(pad.buttons??[],b=>b.value||Number(!!b.pressed)),axes:Array.from(pad.axes??[])};
 }
-export function capturePadInput(base,pad){
+export function capturePadInput(base,pad,action){
   const current=padSnapshot(pad);
   if(!base||!current||base.id!==current.id||base.index!==current.index)return null;
   for(let i=0;i<current.buttons.length;i++)
     if(current.buttons[i]>.5&&(base.buttons[i]??0)<.4)return button(i);
   for(let i=0;i<current.axes.length;i++){
     const v=current.axes[i],delta=v-(base.axes[i]??0);
+    // Pedal separado com repouso em -1 ou +1 usa as duas metades do eixo.
+    if((action==='accelerate'||action==='brake')&&Math.abs(base.axes[i])>.85&&Math.abs(delta)>.55){
+      return 'pedal:'+i+':'+(delta>0?'+':'-');
+    }
     if(v>.55&&delta>.45)return axis(i,'+');
     if(v<-.55&&delta<-.45)return axis(i,'-');
   }
