@@ -17,6 +17,9 @@ export const ACTIONS=Object.freeze([
   {id:'reset',label:'Reiniciar veículo',group:'Jogo'},
   {id:'settings',label:'Abrir ajustes',group:'Jogo'},
   {id:'map',label:'Abrir mapa',group:'Jogo'},
+  {id:'signalLeft',label:'Seta esquerda',group:'Iluminação'},
+  {id:'signalRight',label:'Seta direita',group:'Iluminação'},
+  {id:'hazard',label:'Pisca-alerta',group:'Iluminação'},
   {id:'terminal',label:'Abrir terminal',group:'Jogo'},
 ]);
 export const DEVICES=['keyboard','gamepad'];
@@ -31,6 +34,7 @@ const rawDefaults={
     left:[key('KeyA'),key('ArrowLeft')],right:[key('KeyD'),key('ArrowRight')],
     gearD:[key('Digit1'),key('Numpad1')],gearN:[key('Digit2'),key('Numpad2')],
     gearR:[key('Digit3'),key('Numpad3')],gearP:[key('KeyP'),key('Digit4')],
+    signalLeft:[key('KeyZ')],signalRight:[key('KeyV')],hazard:[key('KeyX')],
     cameraDrag:[mouse(0)],camera:[key('KeyC')],reset:[key('KeyR')],map:[key('KeyM')],terminal:[key('Quote'),key('Backquote')],
   },
   gamepad:{
