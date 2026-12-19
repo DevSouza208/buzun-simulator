@@ -237,7 +237,7 @@ export function createEngineAudio() {
     const limiter = rpm > p.max * .97 && throttle > .5 && Math.floor(now / .035) % 2 === 0;
     const volumeScale = clamp(p.volume / .05, .8, 1.4);
     const audible = state.paused || muted || limiter ? 0
-      : Math.min(.34, (.12 + load * .2) * volumeScale * userVolume);
+      : Math.min(.14, (.12 + load * .2) * .4 * volumeScale * userVolume) // -60%: estava alto demais;
     nodes.master.gain.setTargetAtTime(audible, now, .04);
   }
 
