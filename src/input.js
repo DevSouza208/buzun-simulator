@@ -4,14 +4,11 @@ const heldActions=new Set(ACTIONS.filter(action=>action.held).map(action=>action
 const tapActions=ACTIONS.filter(action=>!action.held);
 const clamp = value => Math.max(-1, Math.min(1, value));
 
-// Distância até a borda do retângulo, com uma área central de curso máximo.
-export function touchPedal(x,y,rect) {
+// Curso vertical: acelerador linear e freio com zona superior de força máxima.
+export function touchPedal(x,y,rect,action='accelerate') {
   if(!rect.width||!rect.height)return 0;
-  const dx=Math.abs(2*(x-rect.left)/rect.width-1);
-  const dy=Math.abs(2*(y-rect.top)/rect.height-1);
-  const radius=Math.max(dx,dy);
-  if(radius>1)return 0;
-  return Math.min(1,.1+.9*(1-radius)/.85);
+  const level=Math.max(0,Math.min(1,(rect.top+rect.height-y)/rect.height));
+  return action==='brake'?Math.min(1,level/.7):level;
 }
 
 export function createInput(root, canDrive = () => true, initialControls, {bindings,canvas,onAction}={}) {
@@ -143,7 +140,7 @@ export function createInput(root, canDrive = () => true, initialControls, {bindi
   for (const button of buttons) {
     const pedal=['accelerate','brake'].includes(button.dataset.drive);
     function measure(event){
-      pedalTouches.set(event.pointerId,touchPedal(event.clientX,event.clientY,button.getBoundingClientRect()));
+      pedalTouches.set(event.pointerId,touchPedal(event.clientX,event.clientY,button.getBoundingClientRect(),button.dataset.drive));
     }
     if(pedal)button.addEventListener('pointermove',event=>{
       if(pointers.get(event.pointerId)!==button.dataset.drive)return;
