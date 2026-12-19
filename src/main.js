@@ -4,7 +4,7 @@ import { createKitCar, disposeCar } from './kit-car.js?v=0.0.43';
 import { DEFAULT_VEHICLE, PROTOTYPE_VEHICLE } from './vehicle-catalog.js?v=0.0.43';
 import { bindGarage } from './garage.js?v=0.0.43';
 import { createCar } from './car.js?v=0.0.43';
-import { createInput } from './input.js?v=0.0.63';
+import { createInput } from './input.js?v=0.0.64';
 import { createTerrain } from './terrain.js?v=0.0.43';
 import { createTrafficLayout } from './traffic.js?v=0.0.43';
 import { createCityLayout, indexCity, stopAtBuilding, cityGroundHeight, collidesWithCity } from './city-layout.js?v=0.0.43';
@@ -15,10 +15,10 @@ import { sampleVehicleGround } from './vehicle-ground.js?v=0.0.43';
 import { CHUNK_SIZE,chunkAt,pumpChunkStreams } from './chunks.js?v=0.0.43';
 import { bindSettings, getRenderDistance, getControls, getAudioSettings, getInvertCameraX } from './settings.js?v=0.0.56';
 import { createVehicleState, stepVehicle, MAX_FORWARD_SPEED, forwardSpeedLimit, reverseSpeedLimit, FIXED_STEP, worldKphToGameKph, gameKphToWorldKph, selectGear, GEARS } from './driving.js?v=0.0.43';
-import { getBindings,bindingLabel,findBinding,activeGamepad,actionValue,gamepadValue } from './bindings.js?v=0.0.63';
+import { getBindings,bindingLabel,findBinding,activeGamepad,actionValue,gamepadValue } from './bindings.js?v=0.0.64';
 import { bindGearSelector } from './gear-controls.js?v=0.0.43';
-import { createEngineAudio } from './engine-audio.js?v=0.0.63';
-import { createFixedClock, createFrameMeter, chaseFraming, createTravelMeter } from './frame-timing.js?v=0.0.63';
+import { createEngineAudio } from './engine-audio.js?v=0.0.64';
+import { createFixedClock, createFrameMeter, chaseFraming, createTravelMeter } from './frame-timing.js?v=0.0.64';
 
 import { SEA_LEVEL, officialColorAt, readMapSelection } from './official-map.js?v=0.0.43';
 import { getOfficialNetwork, getRoadMapSpawn, canDriveRoadMap, stopAtRoadMapBoundary } from './official-roads.js?v=0.0.43';
@@ -118,23 +118,20 @@ let cockpitNeedle = null;
     mesh.position.set(x,y,z); mesh.rotation.x = rx; mesh.rotation.z = rz;
     cockpit.add(mesh); return mesh;
   };
-  box(1.7,.24,.55, 0,.7,-.82);                  // painel
-  box(1.7,.06,.62, 0,.85,-.84, trim, -.14);     // topo do painel
+  box(1.7,.3,.55, 0,.58,-.82);                  // painel
+  box(1.7,.06,.62, 0,.75,-.84, trim, -.14);     // topo do painel
   box(.54,.22,.08, -.38,.88,-.62, trim, -.25);  // quadro de instrumentos
-  box(.4,.26,.04, .1,.78,-.6, trim, -.12);       // moldura da tela
-  box(.36,.22,.02, .1,.78,-.58, new THREE.MeshStandardMaterial({color:0x1a4a7a,emissive:0x2a7ac8,emissiveIntensity:.9,roughness:.3}), -.12); // tela acesa
+  box(.48,.3,.04, .38,.66,-.6, trim, -.1);       // moldura da tela
+  box(.44,.26,.02, .38,.66,-.58, new THREE.MeshStandardMaterial({color:0x1a4a7a,emissive:0x2a7ac8,emissiveIntensity:.9,roughness:.3}), -.12); // tela acesa
   box(.5,.34,.5, 0,.42,-.35);                   // console central
-  box(.09,.75,.09, -.82,1.18,-.72, dark, -.5, .18);  // coluna A esquerda
-  box(.09,.75,.09,  .82,1.18,-.72, dark, -.5,-.18);  // coluna A direita
-  box(1.7,.09,.09, 0,1.52,-.5);                 // topo do para-brisa
-  box(.38,.14,.03, 0,1.42,-.55);                // carcaça do retrovisor interno
+  box(.3,.11,.03, .05,1.38,-.6);                // carcaça do retrovisor interno
   const mirrorPlane = (w,h,x,y,z,ry,target) => {
     const tex = target.texture; tex.wrapS = THREE.RepeatWrapping; tex.repeat.x = -1;
     const p = new THREE.Mesh(new THREE.PlaneGeometry(w,h),
       new THREE.MeshBasicMaterial({ map: tex }));
     p.position.set(x,y,z); p.rotation.y = ry; cockpit.add(p); return p;
   };
-  mirrorPlane(.34,.11, 0,1.42,-.53, 0, mirrorTargets[0]);       // interno
+  mirrorPlane(.27,.09, .05,1.38,-.58, 0, mirrorTargets[0]);       // interno
   box(.05,.16,.24, -.95,1.05,-.62);                              // carcaça esq.
   box(.05,.16,.24,  .95,1.05,-.62);                              // carcaça dir.
   mirrorPlane(.2,.13, -.92,1.05,-.62, Math.PI/2-.5, mirrorTargets[1]);
@@ -157,12 +154,11 @@ let cockpitNeedle = null;
   box(.08,.85,1.9,  .86,.62,-.1);               // porta direita
   box(.06,.18,.5, -.8,.78,-.25, trim);          // apoio de braço esquerdo
   box(.06,.18,.5,  .8,.78,-.25, trim);          // apoio de braço direito
-  box(1.78,.07,2.1, 0,1.56,.05);                // teto
   box(1.72,.06,2.2, 0,.16,-.05);                // chão
   box(.55,.5,.14, .4,.62,.52, trim, -.18);      // encosto do banco do passageiro
   box(.55,.14,.55, .4,.38,.28, trim);           // assento do passageiro
   box(1.66,.1,1.1, 0,.72,-1.55, trim, .06);     // capô visto pelo para-brisa
-  box(1.66,.03,.03, 0,.82,-.56, accent);        // faixa decorativa do painel
+  box(1.66,.025,.03, 0,.72,-.56, accent);        // faixa decorativa do painel
   for (const vx of [-.7,-.02,.24,.7])         // saídas de ar
     box(.17,.06,.03, vx,.76,-.56, dark);
   for (let i=0;i<5;i++)                          // botões do console
