@@ -1,37 +1,38 @@
-import {attachWalks} from './walk-network.js?v=0.0.76';
+import { attachVehicleLights } from './vehicle-lights.js?v=0.0.77';
+import {attachWalks} from './walk-network.js?v=0.0.77';
 import * as THREE from 'https://cdn.jsdelivr.net/npm/three@0.180.0/build/three.module.js';
-import { createKitCar, disposeCar } from './kit-car.js?v=0.0.76';
-import { DEFAULT_VEHICLE, PROTOTYPE_VEHICLE } from './vehicle-catalog.js?v=0.0.76';
-import { bindGarage } from './garage.js?v=0.0.76';
-import { createCar } from './car.js?v=0.0.76';
-import { createInput } from './input.js?v=0.0.76';
-import { createTerrain } from './terrain.js?v=0.0.76';
-import { createTrafficLayout } from './traffic.js?v=0.0.76';
-import { createCityLayout, indexCity, stopAtBuilding, cityGroundHeight, collidesWithCity } from './city-layout.js?v=0.0.76';
-import { createCity } from './city.js?v=0.0.76';
-import { createRoads } from './roads.js?v=0.0.76';
-import { SPAWN as TEST_SPAWN, elevation as testElevation, terrainHeight as testTerrainHeight, drivingHeight as testDrivingHeight } from './world.js?v=0.0.76';
-import { sampleVehicleGround } from './vehicle-ground.js?v=0.0.76';
-import { CHUNK_SIZE,chunkAt,pumpChunkStreams } from './chunks.js?v=0.0.76';
-import { bindSettings, getRenderDistance, getControls, getAudioSettings, getInvertCameraX } from './settings.js?v=0.0.76';
-import { createVehicleState, stepVehicle, MAX_FORWARD_SPEED, forwardSpeedLimit, reverseSpeedLimit, FIXED_STEP, worldKphToGameKph, gameKphToWorldKph, selectGear, GEARS } from './driving.js?v=0.0.76';
-import { getBindings,bindingLabel,findBinding,activeGamepad,actionValue,gamepadValue } from './bindings.js?v=0.0.76';
-import { bindGearSelector } from './gear-controls.js?v=0.0.76';
-import { createEngineAudio } from './engine-audio.js?v=0.0.76';
-import { createFixedClock, createFrameMeter, chaseFraming, createTravelMeter } from './frame-timing.js?v=0.0.76';
+import { createKitCar, disposeCar } from './kit-car.js?v=0.0.77';
+import { DEFAULT_VEHICLE, PROTOTYPE_VEHICLE } from './vehicle-catalog.js?v=0.0.77';
+import { bindGarage } from './garage.js?v=0.0.77';
+import { createCar } from './car.js?v=0.0.77';
+import { createInput } from './input.js?v=0.0.77';
+import { createTerrain } from './terrain.js?v=0.0.77';
+import { createTrafficLayout } from './traffic.js?v=0.0.77';
+import { createCityLayout, indexCity, stopAtBuilding, cityGroundHeight, collidesWithCity } from './city-layout.js?v=0.0.77';
+import { createCity } from './city.js?v=0.0.77';
+import { createRoads } from './roads.js?v=0.0.77';
+import { SPAWN as TEST_SPAWN, elevation as testElevation, terrainHeight as testTerrainHeight, drivingHeight as testDrivingHeight } from './world.js?v=0.0.77';
+import { sampleVehicleGround } from './vehicle-ground.js?v=0.0.77';
+import { CHUNK_SIZE,chunkAt,pumpChunkStreams } from './chunks.js?v=0.0.77';
+import { bindSettings, getRenderDistance, getControls, getAudioSettings, getInvertCameraX } from './settings.js?v=0.0.77';
+import { createVehicleState, stepVehicle, MAX_FORWARD_SPEED, forwardSpeedLimit, reverseSpeedLimit, FIXED_STEP, worldKphToGameKph, gameKphToWorldKph, selectGear, GEARS } from './driving.js?v=0.0.77';
+import { getBindings,bindingLabel,findBinding,activeGamepad,actionValue,gamepadValue } from './bindings.js?v=0.0.77';
+import { bindGearSelector } from './gear-controls.js?v=0.0.77';
+import { createEngineAudio } from './engine-audio.js?v=0.0.77';
+import { createFixedClock, createFrameMeter, chaseFraming, createTravelMeter } from './frame-timing.js?v=0.0.77';
 
-import { SEA_LEVEL, officialColorAt, readMapSelection } from './official-map.js?v=0.0.76';
-import { getOfficialNetwork, getRoadMapSpawn, canDriveRoadMap, stopAtRoadMapBoundary } from './official-roads.js?v=0.0.76';
-import {createEdits,readEdits,emptyEdits,storageKey} from './map-edits.js?v=0.0.76';
-import {bindEditor} from './editor.js?v=0.0.76';
-import {decodeOfficialLots,officialCityElevation,officialCityTerrainHeight} from './official-city-layout.js?v=0.0.76';
-import {LOT_PARTS} from './official-lots-data.js?v=0.0.76';
-import { createOfficialRoadRender } from './official-road-render.js?v=0.0.76';
-import { bindNavigationMap } from './navigation-map.js?v=0.0.76';
-import { bindMapPicker } from './map-picker.js?v=0.0.76';
-import { createDayClock } from './day-night.js?v=0.0.76';
-import { createSkyRenderer } from './sky-render.js?v=0.0.76';
-import { bindDebugTerminal } from './debug-terminal.js?v=0.0.76';
+import { SEA_LEVEL, officialColorAt, readMapSelection } from './official-map.js?v=0.0.77';
+import { getOfficialNetwork, getRoadMapSpawn, canDriveRoadMap, stopAtRoadMapBoundary } from './official-roads.js?v=0.0.77';
+import {createEdits,readEdits,emptyEdits,storageKey} from './map-edits.js?v=0.0.77';
+import {bindEditor} from './editor.js?v=0.0.77';
+import {decodeOfficialLots,officialCityElevation,officialCityTerrainHeight} from './official-city-layout.js?v=0.0.77';
+import {LOT_PARTS} from './official-lots-data.js?v=0.0.77';
+import { createOfficialRoadRender } from './official-road-render.js?v=0.0.77';
+import { bindNavigationMap } from './navigation-map.js?v=0.0.77';
+import { bindMapPicker } from './map-picker.js?v=0.0.77';
+import { createDayClock } from './day-night.js?v=0.0.77';
+import { createSkyRenderer } from './sky-render.js?v=0.0.77';
+import { bindDebugTerminal } from './debug-terminal.js?v=0.0.77';
 
 const selection=readMapSelection(location.search);
 const official=selection.id==='official';
@@ -83,15 +84,12 @@ renderer.shadowMap.type = THREE.PCFSoftShadowMap;
 
 const camera = new THREE.PerspectiveCamera(60, 1, .1, 400);
 const dayClock=createDayClock();
-// One non-shadow-casting spotlight simulates the pair of headlights.
-// All streetlight meshes reuse the existing emissive lamp material.
-const headlight=new THREE.SpotLight('#fff0ca',0,65,Math.PI/5,.45,2);
-scene.add(headlight,headlight.target);
+let lightAmount=0,braking=false;
 let nightAmount=0,manualLight=null;
 const lightButton=document.querySelector('[data-vehicle="headlight"]');
 function syncHeadlight(){
-  headlight.intensity=450*(manualLight===null?nightAmount:Number(manualLight));
-  lightButton.setAttribute('aria-pressed',String(headlight.intensity>0));
+  lightAmount=(manualLight===null?nightAmount:Number(manualLight));
+  lightButton.setAttribute('aria-pressed',String(lightAmount>0));
 }
 let vehicle=DEFAULT_VEHICLE,car;
 try{car=await createKitCar(vehicle);}
@@ -99,6 +97,7 @@ catch(error){
   console.warn('Buzun: veículo padrão indisponível, usando protótipo',error);
   vehicle=PROTOTYPE_VEHICLE;car=createCar();
 }
+let updateLamps=attachVehicleLights(car,vehicle.id);
 scene.add(car);
 
 // Cockpit simples da câmera interna: painel, volante que gira com a direção,
@@ -213,7 +212,7 @@ const settings = bindSettings({
 });
 
 function pauseGame(){
-  paused=true;input.releaseAll();pointer=null;
+  braking=false;paused=true;input.releaseAll();pointer=null;
   clock.reset();frameMeter.reset();travelMeter.reset();
 }
 function resumeGame(){
@@ -230,6 +229,7 @@ bindGarage({
     const pose=invalid?SPAWN:player;
     const distance=player.distance;
     scene.remove(car);disposeCar(car);car=replacement;vehicle=next;engineAudio.setVehicle(vehicle);
+    updateLamps=attachVehicleLights(car,vehicle.id);
     scene.add(car);
     player=createVehicleState({x:pose.x,z:pose.z,yaw:pose.yaw,vehicle,gear:'D'});
     player.distance=distance;measuredKph=0;clock.reset();travelMeter.reset();
@@ -320,12 +320,7 @@ function updateLighting(){
   if($('clock-icon').textContent!==icon)$('clock-icon').textContent=icon;
   const clockTitle='Horário '+dayClock.text+' · '+state.phase+' · abrir terminal';
   if($('clock-button').title!==clockTitle)$('clock-button').title=clockTitle;
-  if(headlight.intensity>0){
-    const fx=Math.sin(player.yaw),fz=-Math.cos(player.yaw),frontDistance=vehicle.length/2;
-    const y=groundPose.height+Math.max(.55,vehicle.height*.48);
-    headlight.position.set(player.x+fx*frontDistance,y,player.z+fz*frontDistance);
-    headlight.target.position.set(player.x+fx*27,groundPose.height+groundPose.grade*27+.2,player.z+fz*27);
-  }
+  updateLamps(lightAmount,braking,player.gear==='R',signalPhase?signalMode:null);
   terminal.sync();
 }
 
@@ -414,7 +409,7 @@ function bindPanelButton(button,activate){
 for(const button of signals)bindPanelButton(button,()=>performAction(button.dataset.vehicle));
 bindPanelButton(lightButton,()=>{
   if(paused||loadingWorld)return;
-  manualLight=headlight.intensity===0;
+  manualLight=lightAmount===0;
   syncHeadlight();
 });
 $('touch').querySelector('[data-drive=horn]').addEventListener('pointerdown',event=>{
@@ -526,7 +521,7 @@ function syncBindingHints(){
 }
 function reset() {
   signalMode=null;syncSignals();setHorn(false);
-  manualLight=null;syncHeadlight();
+  braking=false;manualLight=null;syncHeadlight();
   player = createVehicleState({...SPAWN,vehicle});
   clearTimeout(gearFeedbackTimer);
   $('gear-feedback').hidden=true;
@@ -656,6 +651,7 @@ function frame(now) {
     return;
   }
   const ctrl=input.read(dt);
+  braking=ctrl.brake>.02;
   setHorn(!!ctrl.horn);
   if(ctrl.gearStep)shiftGear(ctrl.gearStep);
   for(const action of ctrl.actions??[])performAction(action);
