@@ -375,6 +375,7 @@ export function createEngineAudio() {
     unlock, setVehicle, update,
     setMuted(value) { muted = !!value; },
     setVolume(value) { userVolume = safe(value, 0, 1, 1); },
+    get context() { return ctx; },
     get profile() { return profile; },
   };
 }
