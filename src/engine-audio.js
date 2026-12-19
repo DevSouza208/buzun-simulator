@@ -1,21 +1,16 @@
 // Som de motor procedural do Buzun (Web Audio, sem arquivos de áudio).
 //
-// Um perfil de timbre para cada veículo do catálogo. O som é gerado por
-// poucos osciladores filtrados: fundamental da explosão + virabrequim (peso)
-// e uma pilha simples de harmônicos das explosões (2x/3x/4x/6x) — é neles,
-// entre ~100 e 800 Hz, que o ouvido reconhece o motor; a fundamental sozinha
-// (~27 Hz no sedã em marcha lenta) é subgrave inaudível em fone/caixa comum.
-// Ruído de escape/rodagem bem baixo e separado.
+// Receita simples (Web Audio): oscilador dente de serra na frequência de
+// combustão freq = (rpm/60) * (cilindros/2) — os harmônicos da serra são a
+// parte audível do ronco —, triângulo uma oitava abaixo encorpando, e ruído
+// branco filtrado (aspiração/escape) abrindo com o acelerador. LFO lento dá
+// a irregularidade mecânica da marcha lenta.
 // Nada de sample repetido: a rotação acompanha acelerador, velocidade e
 // marcha (D/N/R/P), com quedas de rotação simulando a troca de marchas.
 
 const clamp = (x, min, max) => Math.max(min, Math.min(max, x));
 const lerp = (a, b, t) => a + (b - a) * t;
 
-// Ganho geral: os volumes por perfil são baixos de propósito (timbre limpo),
-// então o master multiplica tudo para o motor ser audível em caixa de PC e
-// celular. O compressor na saída segura os picos.
-const MASTER_GAIN = 3.2;
 
 // Áudio nunca pode derrubar o jogo: qualquer valor não finito vira o padrão.
 const finite = (x, fallback) => Number.isFinite(x) ? x : fallback;
@@ -82,11 +77,13 @@ function gearBand(ratio, gears) {
 }
 
 export function createEngineAudio() {
-  let ctx = null, nodes = null, unlocked = false;
+  let ctx = null, nodes = null, started = false;
   let vehicle = null, profile = PROFILES.sedan;
   let rpm = profile.idle, lastGearIndex = 0, lastUpdate = 0, muted = false, userVolume = 1;
   let lastUnlockTry = 0, broken = false;
 
+  // Monta o grafo mas NÃO dá start: quem liga é o gesto do usuário (ligar),
+  // igual ao exemplo: ctx.resume() + start() dentro do clique/tecla.
   function build() {
     ctx = new (window.AudioContext || window.webkitAudioContext)();
     const master = ctx.createGain(); master.gain.value = 0;
@@ -94,103 +91,76 @@ export function createEngineAudio() {
     comp.threshold.value = -18; comp.ratio.value = 6;
     master.connect(comp); comp.connect(ctx.destination);
 
-    const filter = ctx.createBiquadFilter();
-    filter.type = 'lowpass'; filter.frequency.value = profile.brightness * .4; filter.Q.value = .4;
-    filter.connect(master);
+    // Distorção leve (rasgado de escape) entre o filtro e o master.
+    const shaper = ctx.createWaveShaper();
+    const curve = new Float32Array(256);
+    for (let i = 0; i < 256; i++) { const x = i / 127.5 - 1; curve[i] = Math.tanh(1.6 * x); }
+    shaper.curve = curve;
+    shaper.connect(master);
 
-    // Frequências iniciais seguras (marcha lenta do perfil), nunca o padrão
-    // de 440 Hz do oscilador: se algo travar, não vira apito/alarme.
+    const filtro = ctx.createBiquadFilter();
+    filtro.type = 'lowpass'; filtro.frequency.value = 320; filtro.Q.value = 3;
+    filtro.connect(shaper);
+
     const idleHz = Math.max(18, (profile.idle / 60) * (profile.twoStroke ? 1 : profile.cylinders / 2));
-    // Fundamental das explosões: triângulo (ronco suave, sem a aspereza da serra).
-    const firing = ctx.createOscillator(); firing.type = 'triangle'; firing.frequency.value = idleHz;
-    const firingGain = ctx.createGain(); firingGain.gain.value = .30;
-    firing.connect(firingGain); firingGain.connect(filter);
-    // Giro do virabrequim (metade da frequência, seno macio = peso do motor).
-    const crank = ctx.createOscillator(); crank.type = 'sine'; crank.frequency.value = Math.max(12, idleHz / 2);
-    const crankGain = ctx.createGain(); crankGain.gain.value = .45;
-    crank.connect(crankGain); crankGain.connect(filter);
-    // Pilha de harmônicos das explosões (senos, ganhos decrescentes): é a
-    // parte audível do ronco. Simples de propósito — sem serra, sem alarme.
-    const harmonics = [[2, .45], [3, .34], [4, .24], [6, .12]].map(([mult, base]) => {
-      const osc = ctx.createOscillator(); osc.type = 'sine';
-      osc.frequency.value = Math.min(2400, idleHz * mult);
-      const gain = ctx.createGain(); gain.gain.value = base * .65;
-      osc.connect(gain); gain.connect(filter);
-      return { osc, gain, mult, base };
-    });
+    const osc1 = ctx.createOscillator(); osc1.type = 'sawtooth'; osc1.frequency.value = idleHz;
+    const osc2 = ctx.createOscillator(); osc2.type = 'triangle'; osc2.frequency.value = Math.max(12, idleHz * .5);
+    osc1.connect(filtro); osc2.connect(filtro);
 
-    // Leve oscilação da marcha lenta, para não soar como tom puro.
-    const wobble = ctx.createOscillator(); wobble.frequency.value = 7;
-    const wobbleGain = ctx.createGain(); wobbleGain.gain.value = 5; // cents
-    wobble.connect(wobbleGain);
-    wobbleGain.connect(firing.detune); wobbleGain.connect(crank.detune);
-    for (const h of harmonics) wobbleGain.connect(h.osc.detune);
+    // Irregularidade mecânica: LFO lento modulando o detune.
+    const lfo = ctx.createOscillator(); lfo.frequency.value = 6;
+    const lfoGain = ctx.createGain(); lfoGain.gain.value = 6; // cents
+    lfo.connect(lfoGain); lfoGain.connect(osc1.detune); lfoGain.connect(osc2.detune);
 
-    // Ruído: escape (segue a rotação) e rodagem (segue a velocidade), baixos.
-    const noiseBuffer = ctx.createBuffer(1, ctx.sampleRate * 2, ctx.sampleRate);
-    const data = noiseBuffer.getChannelData(0);
-    let lastSample = 0;
-    for (let i = 0; i < data.length; i++) {
-      const white = Math.random() * 2 - 1;
-      lastSample = (lastSample + .02 * white) / 1.02; // ruído marrom suave
-      data[i] = lastSample * 1.6;
-    }
-    const makeNoise = (type, freq) => {
-      const src = ctx.createBufferSource();
-      src.buffer = noiseBuffer; src.loop = true;
-      const f = ctx.createBiquadFilter(); f.type = type; f.frequency.value = freq;
-      const g = ctx.createGain(); g.gain.value = 0;
-      src.connect(f); f.connect(g); g.connect(master);
-      src.start();
-      return { src, filter: f, gain: g };
-    };
-    const exhaust = makeNoise('bandpass', 300);
-    const road = makeNoise('lowpass', 420);
+    const bufferRuido = ctx.createBuffer(1, ctx.sampleRate, ctx.sampleRate);
+    const dados = bufferRuido.getChannelData(0);
+    for (let i = 0; i < dados.length; i++) dados[i] = Math.random() * 2 - 1;
+    const ruido = ctx.createBufferSource();
+    ruido.buffer = bufferRuido; ruido.loop = true;
+    const ganhoRuido = ctx.createGain(); ganhoRuido.gain.value = .08;
+    ruido.connect(ganhoRuido); ganhoRuido.connect(filtro);
 
-    firing.start(); crank.start(); wobble.start();
-    for (const h of harmonics) h.osc.start();
-    nodes = { master, filter, firing, firingGain, crank, crankGain, harmonics, exhaust, road };
+    nodes = { master, filtro, osc1, osc2, lfo, ruido, ganhoRuido };
   }
 
+  // ligar(): chamado dentro de clique/tecla (e tentado pelo gamepad).
   function unlock() {
     if (broken) return;
     try {
       if (!ctx) build();
-      unlocked = true;
       ctx.resume().catch(() => {});
-    } catch { broken = true; silence(); /* sem áudio: o jogo segue mudo, sem crash */ }
+      if (!started) {
+        started = true;
+        nodes.osc1.start(); nodes.osc2.start(); nodes.lfo.start(); nodes.ruido.start();
+      }
+    } catch { broken = true; silence(); }
   }
 
-  // Silencia o master na hora (usado se qualquer erro acontecer).
   function silence() {
     try {
       if (nodes && ctx) {
         nodes.master.gain.cancelScheduledValues(ctx.currentTime);
         nodes.master.gain.setValueAtTime(0, ctx.currentTime);
       }
-    } catch { /* já era: nada mais a fazer */ }
+    } catch { /* nada mais a fazer */ }
   }
-  // Política de autoplay: só liga depois de um gesto do usuário.
   for (const event of ['pointerdown', 'pointerup', 'mousedown', 'click', 'keydown', 'touchstart']) {
     window.addEventListener(event, unlock, { passive: true });
   }
 
-  // Quem joga de gamepad não dispara pointerdown/keydown, então o contexto
-  // pode ficar suspenso para sempre. Aqui tentamos destravar (resume) quando
-  // há botão do controle apertado ou acelerador/freio acionados, no máximo
-  // duas vezes por segundo. É só uma tentativa: se o navegador ainda exigir
-  // um clique/tecla, ele recusa e tentamos de novo depois, sem spam.
+  // Gamepad não dispara clique/tecla: tenta ligar quando há botão/acelerador,
+  // no máximo 2x/s. Se o navegador recusar, tenta de novo depois, sem spam.
   function tryUnlockFromInput(state) {
-    if (unlocked && ctx?.state === 'running') return;
+    if (started && ctx?.state === 'running') return;
     const nowMs = performance.now();
     if (nowMs - lastUnlockTry < 500) return;
     let active = finite(state.throttle, 0) > .05 || finite(state.brake, 0) > .05;
     if (!active) {
       try {
         for (const pad of navigator.getGamepads?.() ?? []) {
-          if (pad?.buttons?.some(button => button.pressed || button.value > .25)) { active = true; break; }
+          if (pad?.buttons?.some(b => b.pressed || b.value > .25)) { active = true; break; }
         }
-      } catch { /* sem gamepad acessível: segue só com teclado/mouse */ }
+      } catch { /* sem gamepad: segue só com teclado/mouse */ }
     }
     if (!active) return;
     lastUnlockTry = nowMs;
@@ -198,8 +168,7 @@ export function createEngineAudio() {
   }
   document.addEventListener('visibilitychange', () => {
     if (!nodes) return;
-    const t = ctx.currentTime;
-    if (document.hidden) nodes.master.gain.setTargetAtTime(0, t, .05);
+    if (document.hidden) nodes.master.gain.setTargetAtTime(0, ctx.currentTime, .05);
   });
 
   function setVehicle(next) {
@@ -209,14 +178,11 @@ export function createEngineAudio() {
     lastGearIndex = 0;
   }
 
-  // state: { vehicle, gear: 'D'|'N'|'R'|'P', speedKph, maxKph, throttle, brake, paused }
   function update(state = {}) {
     if (broken) return;
     try { updateInner(state); }
     catch (error) {
-      // Qualquer erro de áudio desliga o motor em silêncio; o jogo continua.
-      broken = true;
-      silence();
+      broken = true; silence();
       console.warn('Som de motor desativado por erro:', error);
     }
   }
@@ -224,9 +190,9 @@ export function createEngineAudio() {
   function updateInner(state = {}) {
     if (state.vehicle && state.vehicle !== vehicle) setVehicle(state.vehicle);
     tryUnlockFromInput(state);
-    if (!unlocked || !nodes || ctx.state !== 'running') return;
+    if (!started || !nodes || ctx.state !== 'running') return;
     const now = ctx.currentTime;
-    if (now - lastUpdate < .03) return; // ~33 atualizações/s bastam
+    if (now - lastUpdate < .03) return;
     const dt = Math.min(.25, Math.max(.001, now - (lastUpdate || now - .033)));
     lastUpdate = now;
 
@@ -240,69 +206,43 @@ export function createEngineAudio() {
 
     let targetRpm, load;
     if (gear === 'N' || gear === 'P') {
-      // Parado/neutro: marcha lenta, mas responde ao acelerador (giro livre).
       targetRpm = lerp(p.idle, p.max * .78, Math.pow(throttle, 1.25));
-      load = throttle * .8;
-      lastGearIndex = 0;
+      load = throttle * .8; lastGearIndex = 0;
     } else if (gear === 'R') {
-      // Ré: rotação contida, sem trocas de marcha.
       targetRpm = lerp(p.idle, p.max * .48, clamp(ratio * 1.6 + throttle * .45, 0, 1));
-      load = Math.max(throttle, ratio * .6);
-      lastGearIndex = 0;
+      load = Math.max(throttle, ratio * .6); lastGearIndex = 0;
     } else {
       const { index, progress } = gearBand(ratio, p.gears);
       const shiftedUp = index > lastGearIndex;
       lastGearIndex = index;
-      if (speedKph < 2 && throttle > 0) {
-        // Arrancada: rotação sobe antes de o carro ganhar velocidade.
-        targetRpm = lerp(p.idle, p.max * .55, throttle);
-      } else if (throttle > .05) {
-        targetRpm = p.idle + (p.max - p.idle) * (.30 + .62 * progress) * (.55 + .45 * throttle);
-      } else if (brake > .05) {
-        // Freio de motor: segura rotação um pouco acima do embalo e desce com a velocidade.
-        targetRpm = p.idle + (p.max - p.idle) * (.20 + .42 * progress);
-      } else {
-        // Embalo (soltou o acelerador): rotação cai em direção à lenta.
-        targetRpm = p.idle + (p.max - p.idle) * (.14 + .34 * progress);
-      }
+      if (speedKph < 2 && throttle > 0) targetRpm = lerp(p.idle, p.max * .55, throttle);
+      else if (throttle > .05) targetRpm = p.idle + (p.max - p.idle) * (.30 + .62 * progress) * (.55 + .45 * throttle);
+      else if (brake > .05) targetRpm = p.idle + (p.max - p.idle) * (.20 + .42 * progress);
+      else targetRpm = p.idle + (p.max - p.idle) * (.14 + .34 * progress);
       load = Math.max(throttle, ratio * .45);
-      if (shiftedUp && throttle > .05) rpm = Math.min(rpm, targetRpm); // queda da troca
+      if (shiftedUp && throttle > .05) rpm = Math.min(rpm, targetRpm);
     }
-
-    // Suavização: sobe rápido, desce um pouco mais devagar.
     const tau = targetRpm > rpm ? .13 : .28;
     rpm += (targetRpm - rpm) * (1 - Math.exp(-dt / tau));
     rpm = safe(rpm, p.idle * .92, p.max, p.idle);
 
-    const firingHz = p.twoStroke ? rpm / 60 : (rpm / 60) * (p.cylinders / 2);
-    const rpmRatio = clamp((rpm - p.idle) / (p.max - p.idle), 0, 1);
-    const t = now;
-    nodes.firing.frequency.setTargetAtTime(safe(firingHz, 18, 600, 30), t, .04);
-    nodes.crank.frequency.setTargetAtTime(safe(firingHz / 2, 12, 300, 15), t, .04);
-    // Harmônicos sobem junto com a rotação e abrem um pouco com a carga;
-    // diesel segura os mais altos, futurista realça. Ganhos conferidos em
-    // medição offline: banda 80–1000 Hz presente já na marcha lenta, sem pico.
-    for (const h of nodes.harmonics) {
-      h.osc.frequency.setTargetAtTime(safe(firingHz * h.mult, 24, 2400, 60 * h.mult), t, .04);
-      const tone = (p.future ? 1.2 : 1) * (p.diesel && h.mult >= 4 ? .75 : 1);
-      h.gain.gain.setTargetAtTime(safe(h.base * (.65 + .55 * load) * tone, 0, .7, h.base * .65), t, .06);
-    }
-    nodes.filter.frequency.setTargetAtTime(safe(p.brightness * (.55 + rpmRatio * 1.0 + load * .35), 80, 4000, 300), t, .06);
-
-    // Marcha lenta já audível (antes: volume * .38 ≈ .019 no sedã, sumia);
-    // teto de .32 para não estourar nos perfis mais altos.
-    const audible = state.paused || muted ? 0 : Math.min(.32,
-      p.volume * MASTER_GAIN * userVolume * (.55 + .45 * Math.max(load, rpmRatio * .7)));
-    nodes.master.gain.setTargetAtTime(audible, t, .07);
-    nodes.exhaust.filter.frequency.setTargetAtTime(safe(140 + firingHz * 1.6, 80, 1200, 200), t, .06);
-    nodes.exhaust.gain.setTargetAtTime(state.paused || muted ? 0 : safe(.012 + load * .045, 0, .08, 0), t, .07);
-    nodes.road.gain.setTargetAtTime(state.paused || muted ? 0 : safe(Math.min(.04, ratio * .045), 0, .05, 0), t, .1);
+    // atualizarMotor(rpm, acelerador, cilindros) da receita, com o perfil do veículo.
+    const freq = p.twoStroke ? rpm / 60 : (rpm / 60) * (p.cylinders / 2);
+    const bright = clamp(p.brightness / 700, .6, 2.2) * (p.diesel ? .8 : 1);
+    nodes.osc1.frequency.setTargetAtTime(safe(freq, 18, 900, 30), now, .03);
+    nodes.osc2.frequency.setTargetAtTime(safe(freq * .5, 12, 450, 15), now, .03);
+    nodes.filtro.frequency.setTargetAtTime(safe((180 + rpm * .14 + load * 450) * bright, 90, 4500, 320), now, .04);
+    nodes.ganhoRuido.gain.setTargetAtTime(safe(.04 + load * .14, 0, .25, .04), now, .04);
+    // Corte de giro perto do limite, com o pé fundo.
+    const limiter = rpm > p.max * .97 && throttle > .5 && Math.floor(now / .035) % 2 === 0;
+    const volumeScale = clamp(p.volume / .05, .8, 1.4);
+    const audible = state.paused || muted || limiter ? 0
+      : Math.min(.34, (.12 + load * .2) * volumeScale * userVolume);
+    nodes.master.gain.setTargetAtTime(audible, now, .04);
   }
 
   return {
-    unlock,
-    setVehicle,
-    update,
+    unlock, setVehicle, update,
     setMuted(value) { muted = !!value; },
     setVolume(value) { userVolume = clamp(value ?? 1, 0, 1); },
     get profile() { return profile; },
