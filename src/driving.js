@@ -53,7 +53,7 @@ const DEG = Math.PI / 180;
 const clamp = (x, min, max) => Math.max(min, Math.min(max, x));
 
 export function createVehicleState(initial = {}) {
-  const gear=GEARS.includes(initial.gear) ? initial.gear : 'D';
+  const gear=GEARS.includes(initial.gear) ? initial.gear : 'P';
   return { x: 0, z: 0, yaw: 0, ...initial, gear,
     speed: gear==='P' ? 0 : (initial.speed??0),
     steerAngle: 0, yawRate: 0, distance: 0, driveAcceleration: 0, longitudinalAcceleration: 0 };
@@ -108,12 +108,16 @@ export function stepVehicle(state, input, dt, grade = 0) {
   const previousSpeed = state.speed;
   const motorDirection=state.gear==='R'?-1:state.gear==='D'?1:0;
   const motorThrottle=throttle*Math.abs(motorDirection);
+  // Tração de marcha lenta: força limitada, sem impor velocidade mínima.
+  const creepSpeed=(motorDirection<0?3:5)/3.6;
+  const creep=motorDirection&&!brake&&!motorThrottle
+    ? 1.2*clamp(1-previousSpeed*motorDirection/creepSpeed,0,1):0;
   // O pedal de freio sempre resiste ao movimento; nunca engata ré.
   const targetAcceleration=brake ? -Math.sign(previousSpeed)*performance.braking*brake :
-    motorDirection* (motorDirection<0 ? performance.reverseAcceleration : performance.acceleration)*motorThrottle;
+    motorDirection* (motorDirection<0 ? performance.reverseAcceleration : performance.acceleration)*motorThrottle+motorDirection*creep;
 
   // Mantém a resposta progressiva do motor e o freio mais rápido.
-  const coasting = !motorThrottle && !brake;
+  const coasting = !motorThrottle && !brake && !creep;
   let actuator = state.driveAcceleration || 0;
   if (coasting || targetAcceleration===0) actuator = 0;
   else {
@@ -125,17 +129,15 @@ export function stepVehicle(state, input, dt, grade = 0) {
   state.driveAcceleration = actuator;
   let acceleration = actuator;
 
-  // Neutro desacopla o motor, inclusive nas ladeiras. Conservamos a
-  // retenção de baixa velocidade das marchas D/R e o freio parado.
-  if (!(brake && previousSpeed===0) &&
-      (state.gear==='N' || Math.abs(previousSpeed)>.45 || motorThrottle || brake)) {
+  // Gravidade atua em todas as marchas livres, inclusive a partir do repouso.
+  if(state.gear!=='P' && !(brake && previousSpeed===0)){
     acceleration -= 9.81 * grade / Math.hypot(1, grade);
   }
   state.speed += acceleration * dt;
-  if (coasting || (!brake && motorThrottle>0 && motorThrottle<1)) {
+  if (coasting || creep || (!brake && motorThrottle>0 && motorThrottle<1)) {
     // A aceleração do catálogo já é líquida a pleno pedal. Em carga parcial,
     // desconta a resistência restante, aliviando a saída em baixa velocidade.
-    const rolling=coasting ? .55 : .55*Math.min(1,Math.abs(state.speed)/9);
+    const rolling=creep ? .15 : coasting ? .55 : .55*Math.min(1,Math.abs(state.speed)/9);
     const drag = (rolling + .0035 * state.speed ** 2) * (1-motorThrottle) * dt;
     state.speed = Math.sign(state.speed) * Math.max(0, Math.abs(state.speed) - drag);
   }
@@ -146,7 +148,7 @@ export function stepVehicle(state, input, dt, grade = 0) {
   // Sem marcha motriz, um aclive pode parar o carro; a descida em N
   // permite retomada pelo peso no passo seguinte.
   if (coasting && previousSpeed*state.speed<0)state.speed=0;
-  state.speed = clamp(state.speed, -maxReverse, maxForward);
+  state.speed = state.gear==='P'?0:clamp(state.speed, -maxReverse, maxForward);
   state.longitudinalAcceleration = (state.speed-previousSpeed)/dt;
 
   const angleLimit = steeringLimit(state.speed);
