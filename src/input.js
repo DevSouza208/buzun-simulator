@@ -251,5 +251,11 @@ export function createInput(root, canDrive = () => true, initialControls, {bindi
     }else pressedPadActions.clear();
     return {throttle,brake,steer:clamp(steer),orbit,gearStep,actions,horn:active.has('horn')||Math.max(digital('horn'),padValue('horn'))>.5};
   }
-  return { read, releaseAll, setControls, setBindings, isCameraDrag };
+  function brakeHeld(){
+    const keyboard=actionValue(mappings.keyboard,'brake',token=>Number(keys.has(token)));
+    const pad=activeGamepad();
+    const gamepad=pad?actionValue(mappings.gamepad,'brake',token=>gamepadValue(pad,token,'brake')):0;
+    return Math.max(keyboard,gamepad)>.02;
+  }
+  return { read, releaseAll, setControls, setBindings, isCameraDrag, brakeHeld };
 }
