@@ -4,7 +4,7 @@ import { createKitCar, disposeCar } from './kit-car.js?v=0.0.43';
 import { DEFAULT_VEHICLE, PROTOTYPE_VEHICLE } from './vehicle-catalog.js?v=0.0.43';
 import { bindGarage } from './garage.js?v=0.0.43';
 import { createCar } from './car.js?v=0.0.43';
-import { createInput } from './input.js?v=0.0.53';
+import { createInput } from './input.js?v=0.0.54';
 import { createTerrain } from './terrain.js?v=0.0.43';
 import { createTrafficLayout } from './traffic.js?v=0.0.43';
 import { createCityLayout, indexCity, stopAtBuilding, cityGroundHeight, collidesWithCity } from './city-layout.js?v=0.0.43';
@@ -13,11 +13,11 @@ import { createRoads } from './roads.js?v=0.0.43';
 import { SPAWN as TEST_SPAWN, elevation as testElevation, terrainHeight as testTerrainHeight, drivingHeight as testDrivingHeight } from './world.js?v=0.0.43';
 import { sampleVehicleGround } from './vehicle-ground.js?v=0.0.43';
 import { CHUNK_SIZE,chunkAt,pumpChunkStreams } from './chunks.js?v=0.0.43';
-import { bindSettings, getRenderDistance, getControls } from './settings.js?v=0.0.53';
+import { bindSettings, getRenderDistance, getControls, getAudioSettings } from './settings.js?v=0.0.54';
 import { createVehicleState, stepVehicle, MAX_FORWARD_SPEED, forwardSpeedLimit, reverseSpeedLimit, FIXED_STEP, worldKphToGameKph, gameKphToWorldKph, selectGear, GEARS } from './driving.js?v=0.0.43';
-import { getBindings,bindingLabel,findBinding,activeGamepad,actionValue,gamepadValue } from './bindings.js?v=0.0.53';
+import { getBindings,bindingLabel,findBinding,activeGamepad,actionValue,gamepadValue } from './bindings.js?v=0.0.54';
 import { bindGearSelector } from './gear-controls.js?v=0.0.43';
-import { createEngineAudio } from './engine-audio.js?v=0.0.53';
+import { createEngineAudio } from './engine-audio.js?v=0.0.54';
 import { createFixedClock, createFrameMeter, chaseFraming, createTravelMeter } from './frame-timing.js?v=0.0.43';
 
 import { SEA_LEVEL, officialColorAt, readMapSelection } from './official-map.js?v=0.0.43';
@@ -130,6 +130,17 @@ let renderDistance = getRenderDistance();
 let player = createVehicleState({...SPAWN,vehicle});
 const engineAudio = createEngineAudio();
 engineAudio.setVehicle(vehicle);
+let audioSettings = getAudioSettings();
+function applyAudioSettings(next) {
+  audioSettings = next;
+  engineAudio.setVolume(next.engine / 100);
+  const radioVolume = document.getElementById('radio-volume');
+  if (radioVolume && Number(radioVolume.value) !== next.music) {
+    radioVolume.value = String(next.music);
+    radioVolume.dispatchEvent(new Event('input'));
+  }
+}
+applyAudioSettings(audioSettings);
 let paused=false,loadingWorld=true,mapPadDown=false;
 let gearFeedbackTimer;
 const gearControls=bindGearSelector($('gear-selector'),requestGear);
@@ -170,6 +181,8 @@ const settings = bindSettings({
   initial: renderDistance,
   initialControls: controls,
   initialBindings: bindings,
+  initialAudio: audioSettings,
+  onAudioChange: applyAudioSettings,
   onBindingsChange(next) {
     bindings=next;
     input.setBindings(next);
@@ -380,7 +393,7 @@ function tickSignal(){
   const osc=signalAudio.createOscillator(),gain=signalAudio.createGain();
   osc.type='triangle';osc.frequency.setValueAtTime(signalPhase?1050:780,now);
   osc.frequency.exponentialRampToValueAtTime(240,now+.025);
-  gain.gain.setValueAtTime(.045,now);gain.gain.exponentialRampToValueAtTime(.001,now+.045);
+  gain.gain.setValueAtTime(Math.max(.0001,.045*audioSettings.car/100),now);gain.gain.exponentialRampToValueAtTime(.001,now+.045);
   osc.connect(gain);gain.connect(signalAudio.destination);osc.start(now);osc.stop(now+.05);
   osc.onended=()=>{osc.disconnect();gain.disconnect();};
 }
@@ -400,7 +413,7 @@ function setHorn(active){
     signalAudio??=new (window.AudioContext||window.webkitAudioContext)();
     signalAudio.resume().catch(()=>{});
     const t=signalAudio.currentTime,g=signalAudio.createGain();
-    g.gain.setValueAtTime(.0001,t);g.gain.exponentialRampToValueAtTime(.075,t+.035);
+    g.gain.setValueAtTime(.0001,t);g.gain.exponentialRampToValueAtTime(Math.max(.0001,.075*audioSettings.car/100),t+.035);
     g.connect(signalAudio.destination);
     const osc=[180,225].map(f=>{const o=signalAudio.createOscillator();o.type='sawtooth';o.frequency.value=f;const filter=signalAudio.createBiquadFilter();filter.type='lowpass';filter.frequency.value=850;o.connect(filter);filter.connect(g);o.start(t);return o;});
     hornVoice={g,osc};

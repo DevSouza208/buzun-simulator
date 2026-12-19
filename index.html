@@ -4,13 +4,13 @@
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
   <meta name="theme-color" content="#182624">
-  <title>Buzun Simulator — v0.0.53</title>
-  <link rel="stylesheet" href="./src/styles.css?v=0.0.53">
+  <title>Buzun Simulator — v0.0.54</title>
+  <link rel="stylesheet" href="./src/styles.css?v=0.0.54">
 </head>
 <body>
   <canvas id="game" aria-label="Área 3D de direção livre"></canvas>
   <header class="topbar">
-    <div class="brand"><strong>BUZUN<span>.</span></strong><small>SIMULATOR / 0.0.53</small><small id="map-current">Zona de teste</small></div>
+    <div class="brand"><strong>BUZUN<span>.</span></strong><small>SIMULATOR / 0.0.54</small><small id="map-current">Zona de teste</small></div>
     <div class="actions">
       <button type="button" id="camera" title="Alternar câmera (C)" aria-label="Alternar câmera">Câmera</button>
       <button type="button" id="reset" title="Reposicionar (R)">Reiniciar</button>
@@ -75,6 +75,7 @@
     <div class="settings-tabs" role="tablist" aria-label="Categorias de ajustes">
       <button type="button" role="tab" id="video-tab" aria-selected="true" aria-controls="video-panel">Vídeo</button>
       <button type="button" role="tab" id="controls-tab" aria-selected="false" aria-controls="controls-panel" tabindex="-1">Controles</button>
+      <button type="button" role="tab" id="audio-tab" aria-selected="false" aria-controls="audio-panel" tabindex="-1">Áudio</button>
     </div>
     <section role="tabpanel" id="video-panel" aria-labelledby="video-tab">
       <div class="setting-label">
@@ -120,6 +121,17 @@
         <div class="binding-row binding-head"><span>Comando</span><span>Principal</span><span>Alternativo</span></div>
         <div id="keyboard-bindings"></div>
       </div>
+    </section>
+    <section role="tabpanel" id="audio-panel" aria-labelledby="audio-tab" hidden>
+      <div class="setting-label"><label for="audio-engine">Volume do motor</label><output for="audio-engine" id="audio-engine-value">100%</output></div>
+      <input type="range" id="audio-engine" data-audio-volume="engine" min="0" max="100" step="1" value="100">
+      <div class="setting-label"><label for="audio-music">Volume da música (rádio)</label><output for="audio-music" id="audio-music-value">50%</output></div>
+      <input type="range" id="audio-music" data-audio-volume="music" min="0" max="100" step="1" value="50">
+      <div class="setting-label"><label for="audio-car">Efeitos do carro (buzina e seta)</label><output for="audio-car" id="audio-car-value">100%</output></div>
+      <input type="range" id="audio-car" data-audio-volume="car" min="0" max="100" step="1" value="100">
+      <div class="setting-label"><label for="audio-world">Efeitos do mundo</label><output for="audio-world" id="audio-world-value">100%</output></div>
+      <input type="range" id="audio-world" data-audio-volume="world" min="0" max="100" step="1" value="100">
+      <p class="setting-note">Os efeitos do mundo valem para os sons do ambiente conforme eles forem entrando no jogo.</p>
     </section>
     <div id="binding-capture" class="binding-capture" hidden>
       <div class="capture-card" id="capture-focus" tabindex="-1">
@@ -218,7 +230,7 @@
     {"imports":{"three":"https://cdn.jsdelivr.net/npm/three@0.180.0/build/three.module.js"}}
   </script>
   <script type="module">
-    import('./src/main.js?v=0.0.53').catch(error => {
+    import('./src/main.js?v=0.0.54').catch(error => {
       const status = document.getElementById('status');
       status.textContent = 'Não foi possível iniciar a cena 3D. Recarregue a página; se persistir, informe o erro abaixo.';
       const detail = document.createElement('small');
@@ -273,6 +285,6 @@
 <div class="setting-note" id="radio-folder-name">Trilha original do Buzun</div>
 <p class="setting-note" style="margin:0">A rádio usa internet. Os arquivos da pasta local ficam no seu dispositivo.</p>
 </div></dialog>
-<script type="module" src="./src/radio.js?v=0.0.53"></script>
+<script type="module" src="./src/radio.js?v=0.0.54"></script>
 </body>
 </html>

@@ -1,6 +1,6 @@
 import { normalizeRenderDistance, DEFAULT_RENDER_DISTANCE, CHUNK_SIZE, chunkCount } from './chunks.js?v=0.0.43';
-import { bindBindingSettings } from './binding-settings.js?v=0.0.53';
-import { getBindings,saveBindings } from './bindings.js?v=0.0.53';
+import { bindBindingSettings } from './binding-settings.js?v=0.0.54';
+import { getBindings,saveBindings } from './bindings.js?v=0.0.54';
 import { normalizeControls, DEFAULT_CONTROLS } from './wheel.js?v=0.0.43';
 
 export const CONTROLS_STORAGE_KEY = 'buzun.controls';
@@ -33,7 +33,34 @@ export function getRenderDistance() {
   try { return loadRenderDistance(window.localStorage); }
   catch { return DEFAULT_RENDER_DISTANCE; }
 }
-export function bindSettings({ initial, initialControls, initialBindings, onChange, onControlsChange, onBindingsChange, onOpen, onClose }) {
+export const AUDIO_STORAGE_KEY = 'buzun.audio';
+export const DEFAULT_AUDIO = { engine: 100, music: 50, car: 100, world: 100 };
+export function normalizeAudio(value) {
+  const out = { ...DEFAULT_AUDIO };
+  for (const key of Object.keys(DEFAULT_AUDIO)) {
+    const n = Number(value?.[key]);
+    if (Number.isFinite(n)) out[key] = Math.max(0, Math.min(100, Math.round(n)));
+  }
+  return out;
+}
+export function loadAudio(storage) {
+  try {
+    const saved = storage.getItem(AUDIO_STORAGE_KEY);
+    if (saved) return normalizeAudio(JSON.parse(saved));
+    // Primeira vez: a música herda o volume que a rádio já tinha.
+    return normalizeAudio({ music: Number(storage.getItem('buzun-radio-volume') ?? DEFAULT_AUDIO.music) });
+  } catch { return { ...DEFAULT_AUDIO }; }
+}
+export function saveAudio(storage, value) {
+  const audio = normalizeAudio(value);
+  try { storage.setItem(AUDIO_STORAGE_KEY, JSON.stringify(audio)); } catch {}
+  return audio;
+}
+export function getAudioSettings() {
+  try { return loadAudio(window.localStorage); }
+  catch { return { ...DEFAULT_AUDIO }; }
+}
+export function bindSettings({ initial, initialControls, initialBindings, initialAudio, onChange, onControlsChange, onBindingsChange, onAudioChange, onOpen, onClose }) {
   const dialog = document.getElementById('settings-dialog');
   const openButton = document.getElementById('settings-button');
   const slider = document.getElementById('render-distance');
@@ -42,6 +69,7 @@ export function bindSettings({ initial, initialControls, initialBindings, onChan
   const reset = document.getElementById('settings-default');
   let distance = normalizeRenderDistance(initial);
   let controls=normalizeControls(initialControls);
+  let audio=normalizeAudio(initialAudio);
   const modes=[...dialog.querySelectorAll('input[name="steering-mode"]')];
   const rotations=[...dialog.querySelectorAll('input[name="steering-rotation"]')];
   const rotationGroup=document.getElementById('rotation-group');
@@ -90,6 +118,22 @@ export function bindSettings({ initial, initialControls, initialBindings, onChan
   for(const el of modes) el.addEventListener('change',()=>{if(el.checked)changeControls({...controls,mode:el.value});});
   for(const el of rotations) el.addEventListener('change',()=>{if(el.checked)changeControls({...controls,rotation:Number(el.value)});});
   syncControls();
+  const audioSliders=[...dialog.querySelectorAll('[data-audio-volume]')];
+  function syncAudio(){
+    for(const el of audioSliders){
+      el.value=String(audio[el.dataset.audioVolume]);
+      const out=document.getElementById(el.id+'-value');
+      if(out) out.textContent=audio[el.dataset.audioVolume]+'%';
+    }
+  }
+  function changeAudio(value){
+    audio=normalizeAudio(value);
+    try { saveAudio(window.localStorage,audio); } catch {}
+    syncAudio();
+    onAudioChange?.(audio);
+  }
+  for(const el of audioSliders) el.addEventListener('input',()=>changeAudio({...audio,[el.dataset.audioVolume]:Number(el.value)}));
+  syncAudio();
   selectTab(selectedTab);
   function sync() {
     slider.value = String(distance);
@@ -106,6 +150,7 @@ export function bindSettings({ initial, initialControls, initialBindings, onChan
   slider.addEventListener('input', () => change(slider.value));
   reset.addEventListener('click', () => {
     if (selectedTab==='controls-tab') { if(!bindingSettings.resetDevice())changeControls(DEFAULT_CONTROLS); }
+    else if (selectedTab==='audio-tab') changeAudio(DEFAULT_AUDIO);
     else change(DEFAULT_RENDER_DISTANCE);
   });
   function open() {
@@ -113,6 +158,7 @@ export function bindSettings({ initial, initialControls, initialBindings, onChan
     onOpen();
     dialog.showModal();
     if(selectedTab==='controls-tab') bindingSettings.focus();
+    else if(selectedTab==='audio-tab') audioSliders[0]?.focus();
     else slider.focus();
   }
   function close() { bindingSettings.cancel(false);if (dialog.open) dialog.close(); }
