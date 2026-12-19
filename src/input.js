@@ -1,5 +1,5 @@
-import { createWheelState, normalizeControls, pointerAngle } from './wheel.js?v=0.0.70';
-import { ACTIONS, normalizeBindings, findBinding, gamepadValue, actionValue, activeGamepad } from './bindings.js?v=0.0.70';
+import { createWheelState, normalizeControls, pointerAngle } from './wheel.js?v=0.0.71';
+import { ACTIONS, normalizeBindings, findBinding, gamepadValue, actionValue, activeGamepad } from './bindings.js?v=0.0.71';
 const heldActions=new Set(ACTIONS.filter(action=>action.held).map(action=>action.id));
 const tapActions=ACTIONS.filter(action=>!action.held);
 const clamp = value => Math.max(-1, Math.min(1, value));

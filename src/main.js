@@ -1,37 +1,37 @@
-import {attachWalks} from './walk-network.js?v=0.0.70';
+import {attachWalks} from './walk-network.js?v=0.0.71';
 import * as THREE from 'https://cdn.jsdelivr.net/npm/three@0.180.0/build/three.module.js';
-import { createKitCar, disposeCar } from './kit-car.js?v=0.0.70';
-import { DEFAULT_VEHICLE, PROTOTYPE_VEHICLE } from './vehicle-catalog.js?v=0.0.70';
-import { bindGarage } from './garage.js?v=0.0.70';
-import { createCar } from './car.js?v=0.0.70';
-import { createInput } from './input.js?v=0.0.70';
-import { createTerrain } from './terrain.js?v=0.0.70';
-import { createTrafficLayout } from './traffic.js?v=0.0.70';
-import { createCityLayout, indexCity, stopAtBuilding, cityGroundHeight, collidesWithCity } from './city-layout.js?v=0.0.70';
-import { createCity } from './city.js?v=0.0.70';
-import { createRoads } from './roads.js?v=0.0.70';
-import { SPAWN as TEST_SPAWN, elevation as testElevation, terrainHeight as testTerrainHeight, drivingHeight as testDrivingHeight } from './world.js?v=0.0.70';
-import { sampleVehicleGround } from './vehicle-ground.js?v=0.0.70';
-import { CHUNK_SIZE,chunkAt,pumpChunkStreams } from './chunks.js?v=0.0.70';
-import { bindSettings, getRenderDistance, getControls, getAudioSettings, getInvertCameraX } from './settings.js?v=0.0.70';
-import { createVehicleState, stepVehicle, MAX_FORWARD_SPEED, forwardSpeedLimit, reverseSpeedLimit, FIXED_STEP, worldKphToGameKph, gameKphToWorldKph, selectGear, GEARS } from './driving.js?v=0.0.70';
-import { getBindings,bindingLabel,findBinding,activeGamepad,actionValue,gamepadValue } from './bindings.js?v=0.0.70';
-import { bindGearSelector } from './gear-controls.js?v=0.0.70';
-import { createEngineAudio } from './engine-audio.js?v=0.0.70';
-import { createFixedClock, createFrameMeter, chaseFraming, createTravelMeter } from './frame-timing.js?v=0.0.70';
+import { createKitCar, disposeCar } from './kit-car.js?v=0.0.71';
+import { DEFAULT_VEHICLE, PROTOTYPE_VEHICLE } from './vehicle-catalog.js?v=0.0.71';
+import { bindGarage } from './garage.js?v=0.0.71';
+import { createCar } from './car.js?v=0.0.71';
+import { createInput } from './input.js?v=0.0.71';
+import { createTerrain } from './terrain.js?v=0.0.71';
+import { createTrafficLayout } from './traffic.js?v=0.0.71';
+import { createCityLayout, indexCity, stopAtBuilding, cityGroundHeight, collidesWithCity } from './city-layout.js?v=0.0.71';
+import { createCity } from './city.js?v=0.0.71';
+import { createRoads } from './roads.js?v=0.0.71';
+import { SPAWN as TEST_SPAWN, elevation as testElevation, terrainHeight as testTerrainHeight, drivingHeight as testDrivingHeight } from './world.js?v=0.0.71';
+import { sampleVehicleGround } from './vehicle-ground.js?v=0.0.71';
+import { CHUNK_SIZE,chunkAt,pumpChunkStreams } from './chunks.js?v=0.0.71';
+import { bindSettings, getRenderDistance, getControls, getAudioSettings, getInvertCameraX } from './settings.js?v=0.0.71';
+import { createVehicleState, stepVehicle, MAX_FORWARD_SPEED, forwardSpeedLimit, reverseSpeedLimit, FIXED_STEP, worldKphToGameKph, gameKphToWorldKph, selectGear, GEARS } from './driving.js?v=0.0.71';
+import { getBindings,bindingLabel,findBinding,activeGamepad,actionValue,gamepadValue } from './bindings.js?v=0.0.71';
+import { bindGearSelector } from './gear-controls.js?v=0.0.71';
+import { createEngineAudio } from './engine-audio.js?v=0.0.71';
+import { createFixedClock, createFrameMeter, chaseFraming, createTravelMeter } from './frame-timing.js?v=0.0.71';
 
-import { SEA_LEVEL, officialColorAt, readMapSelection } from './official-map.js?v=0.0.70';
-import { getOfficialNetwork, getRoadMapSpawn, canDriveRoadMap, stopAtRoadMapBoundary } from './official-roads.js?v=0.0.70';
-import {createEdits,readEdits,emptyEdits,storageKey} from './map-edits.js?v=0.0.70';
-import {bindEditor} from './editor.js?v=0.0.70';
-import {decodeOfficialLots,officialCityElevation,officialCityTerrainHeight} from './official-city-layout.js?v=0.0.70';
-import {LOT_PARTS} from './official-lots-data.js?v=0.0.70';
-import { createOfficialRoadRender } from './official-road-render.js?v=0.0.70';
-import { bindNavigationMap } from './navigation-map.js?v=0.0.70';
-import { bindMapPicker } from './map-picker.js?v=0.0.70';
-import { createDayClock } from './day-night.js?v=0.0.70';
-import { createSkyRenderer } from './sky-render.js?v=0.0.70';
-import { bindDebugTerminal } from './debug-terminal.js?v=0.0.70';
+import { SEA_LEVEL, officialColorAt, readMapSelection } from './official-map.js?v=0.0.71';
+import { getOfficialNetwork, getRoadMapSpawn, canDriveRoadMap, stopAtRoadMapBoundary } from './official-roads.js?v=0.0.71';
+import {createEdits,readEdits,emptyEdits,storageKey} from './map-edits.js?v=0.0.71';
+import {bindEditor} from './editor.js?v=0.0.71';
+import {decodeOfficialLots,officialCityElevation,officialCityTerrainHeight} from './official-city-layout.js?v=0.0.71';
+import {LOT_PARTS} from './official-lots-data.js?v=0.0.71';
+import { createOfficialRoadRender } from './official-road-render.js?v=0.0.71';
+import { bindNavigationMap } from './navigation-map.js?v=0.0.71';
+import { bindMapPicker } from './map-picker.js?v=0.0.71';
+import { createDayClock } from './day-night.js?v=0.0.71';
+import { createSkyRenderer } from './sky-render.js?v=0.0.71';
+import { bindDebugTerminal } from './debug-terminal.js?v=0.0.71';
 
 const selection=readMapSelection(location.search);
 const official=selection.id==='official';
@@ -481,7 +481,6 @@ function syncBindingHints(){
   $('minimap-button').title='Abrir mapa ('+hint('map')+')';
   $('minimap-key').textContent=hint('map');
   $('clock-button').setAttribute('aria-label','Horário do jogo · abrir terminal ('+hint('terminal')+')');
-  $('camera').title='Alternar câmera ('+hint('camera')+')';
   $('reset').title='Reposicionar ('+hint('reset')+')';
   for(const button of document.querySelectorAll('[data-gear]')){
     const name={D:'Avanço',N:'Neutro',R:'Ré',P:'Estacionamento'}[button.dataset.gear];
@@ -510,7 +509,6 @@ function reset() {
 }
 function toggleCamera() { /* troca de câmera removida por enquanto */ }
 $('reset').addEventListener('click', reset);
-$('camera').addEventListener('click', toggleCamera);
 window.addEventListener('keydown', event => {
   if(event.repeat||event.defaultPrevented||event.ctrlKey||event.metaKey||event.altKey)return;
   if(terminal.isOpen){
