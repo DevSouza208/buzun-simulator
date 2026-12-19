@@ -418,3 +418,15 @@ body.editing #game{cursor:crosshair}
 .vehicle-panel .lit[data-vehicle]{color:#192d23;background:var(--accent)}
 .vehicle-panel [data-vehicle=hazard][aria-pressed=true]{background:#cc4037;color:white}
 .vehicle-panel [data-vehicle=headlight][aria-pressed=true]{background:#b6dff7;color:#18374a}
+
+#check-update{margin:0 8px 0 auto;font-size:12px;padding:8px 10px;color:var(--accent)}
+#update-dialog .update-body{padding:0 20px 20px;overflow:auto}
+#update-current{color:#b3c9be}
+#update-status{font-size:16px;font-weight:650;margin:12px 0}
+#update-action{margin-top:16px;width:100%;min-height:44px;background:var(--accent);color:#203529}
+#update-action:disabled{opacity:.5}
+@media(max-width:370px){
+  #settings-dialog .settings-header{padding:10px}
+  #settings-title{font-size:19px}
+  #check-update{padding:6px;font-size:11px}
+}
