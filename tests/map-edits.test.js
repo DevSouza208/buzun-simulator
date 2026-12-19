@@ -85,7 +85,7 @@ test('paving follows a crest and a valley rather than interpolating endpoint hei
   let valley=false;
   for(let i=0;i<positions.length;i+=3){
     const [x,y,z]=positions.slice(i,i+3);
-    assert.ok(Math.abs(y-h(x,z)-.04)<1e-6||Math.abs(y-h(x,z))<1e-6);
+    assert.ok(Math.abs(y-h(x,z)-.15)<1e-6||Math.abs(y-h(x,z))<1e-6);
     if(x===6&&z===5)valley=true;
   }
   assert.ok(valley);

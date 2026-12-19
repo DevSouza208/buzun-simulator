@@ -1,12 +1,12 @@
 // Deterministic landscaping on the same road, coastal and lot indices.
 // Only the requested chunk creates any geometry or model instances.
-import {CHUNK_SIZE} from './chunks.js?v=0.0.33';
-import {localToWorld} from './city-access.js?v=0.0.33';
-import {rectangle} from './city-layout.js?v=0.0.33';
-import {intersectConvex,polygonArea} from './road-surface.js?v=0.0.33';
-import {polyBounds,chunksForBounds,intersectsRoad} from './official-city-layout.js?v=0.0.33';
-import {coastDistance,isOfficialLand} from './official-map.js?v=0.0.33';
-import {urbanZoneAt,isBuildingZone,ZONES} from './official-urban.js?v=0.0.33';
+import {CHUNK_SIZE} from './chunks.js?v=0.0.38';
+import {localToWorld} from './city-access.js?v=0.0.38';
+import {rectangle} from './city-layout.js?v=0.0.38';
+import {intersectConvex,polygonArea} from './road-surface.js?v=0.0.38';
+import {polyBounds,chunksForBounds,intersectsRoad} from './official-city-layout.js?v=0.0.38';
+import {coastDistance,isOfficialLand} from './official-map.js?v=0.0.38';
+import {urbanZoneAt,isBuildingZone,ZONES} from './official-urban.js?v=0.0.38';
 
 // Avalanche each seed so neighboring cells and model/position rolls are independent.
 function hash(x,z,s=0){
@@ -28,7 +28,7 @@ function clear(poly,index,network,own=null,margin=0){
 }
 // Individual paved rear passage and side paths around houses. The strips
 // follow the ground triangle mesh, leaving the raised entrance ramps intact.
-export function rearWalkways(lot,index,network,heightAt){
+export function rearWalkways(lot,index,network,heightAt,outlineOnly=false){
   if(lot.model.category!=='residential')return [];
   const w=1.05,g=.12,half=lot.width/2,depth=lot.depth/2;
   const strips=[
@@ -41,6 +41,7 @@ export function rearWalkways(lot,index,network,heightAt){
   for(const [x0,z0,x1,z1] of strips){
     const poly=[[x0,z0],[x1,z0],[x1,z1],[x0,z1]].map(([x,z])=>localToWorld(lot,x,z));
     if(!poly.every(zoneForPath)||!clear(poly,index,network,lot))continue;
+    if(outlineOnly){result.push({polygons:[poly]});continue;}
     const longX=x1-x0>z1-z0,n=Math.ceil(Math.max(x1-x0,z1-z0)),sections=[],triangles=[];
     for(let i=0;i<=n;i++){
       const t=i/n,points=longX?[[x0+(x1-x0)*t,z0],[x0+(x1-x0)*t,z1]]:[[x0,z0+(z1-z0)*t],[x1,z0+(z1-z0)*t]];

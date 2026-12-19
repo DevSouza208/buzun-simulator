@@ -1,10 +1,9 @@
 import * as THREE from 'https://cdn.jsdelivr.net/npm/three@0.180.0/build/three.module.js';
-import {pavingMesh,drape} from './paving.js?v=0.0.33';
-import {props,keyOf} from './map-edits.js?v=0.0.33';
-import { accessGeometry } from './city-access.js?v=0.0.33';
-import { terrainHeight } from './world.js?v=0.0.33';
-import { rearWalkways,landscapeChunk } from './official-landscape.js?v=0.0.33';
-import { createChunkStream, chunkKey } from './chunks.js?v=0.0.33';
+import {props,keyOf} from './map-edits.js?v=0.0.38';
+import { accessGeometry } from './city-access.js?v=0.0.38';
+import { terrainHeight } from './world.js?v=0.0.38';
+import { landscapeChunk } from './official-landscape.js?v=0.0.38';
+import { createChunkStream, chunkKey } from './chunks.js?v=0.0.38';
 
 // Modelos GLB são carregados uma vez por tipo; cada chunk usa instâncias
 // que compartilham geometria e materiais. A direção não depende da rede.
@@ -94,33 +93,20 @@ export function createCity(scene,index,{shadows=true,heightAt=terrainHeight,netw
         landscape.push({...o,model,scale:model.scale,y:heightAt(o.x,o.z)});
       }
 
-      const strokes=index.paving?.get(chunkKey(cx,cz))??[];
-      if(!lots.length&&!landscape.length&&!strokes.length)return null;
+      if(!lots.length&&!landscape.length)return null;
       const chunk=new THREE.Group();chunk.name='city:'+cx+','+cz;group.add(chunk);
-      if(strokes.length){
-        const data=pavingMesh(strokes,cx,cz,network,heightAt);
-        if(data.indices.length){
-          const g=new THREE.BufferGeometry();
-          g.setAttribute('position',new THREE.Float32BufferAttribute(data.positions,3));
-          g.setIndex(data.indices);g.computeVertexNormals();
-          const mesh=new THREE.Mesh(g,accessMaterial);mesh.receiveShadow=true;
-          mesh.userData.paving=strokes;chunk.add(mesh);
-        }
-      }
       if(lots.length)instance(chunk,unitBox,foundationMaterial,lots,l=>({
         position:[l.x,(l.base+l.bottom)/2,l.z],scale:[l.width,l.base-l.bottom,l.depth]
       }),false);
-      const paths=lots.flatMap(l=>index.accessFor?index.accessFor(l):l.accesses);
-      if(network)for(const lot of lots){
-        const strips=rearWalkways(lot,index,network,heightAt);
-        if(strips.length)paths.push({sections:[],triangles:drape(strips.flatMap(p=>p.polygons),heightAt,.028)});
+      if(!network){
+        const paths=lots.flatMap(l=>index.accessFor?index.accessFor(l):l.accesses);
+        const data=accessGeometry(paths,heightAt);
+        const geometry=new THREE.BufferGeometry();
+        geometry.setAttribute('position',new THREE.Float32BufferAttribute(data.positions,3));
+        geometry.setIndex(data.indices);geometry.computeVertexNormals();
+        const accesses=new THREE.Mesh(geometry,accessMaterial);accesses.name='entrance-ramps';
+        accesses.receiveShadow=true;chunk.add(accesses);
       }
-      const data=accessGeometry(paths,heightAt);
-      const geometry=new THREE.BufferGeometry();
-      geometry.setAttribute('position',new THREE.Float32BufferAttribute(data.positions,3));
-      geometry.setIndex(data.indices);geometry.computeVertexNormals();
-      const accesses=new THREE.Mesh(geometry,accessMaterial);accesses.name='entrance-ramps';
-      accesses.receiveShadow=true;chunk.add(accesses);
       const models=new Map();
       for(const lot of lots){
         if(!models.has(lot.model.id))models.set(lot.model.id,[]);

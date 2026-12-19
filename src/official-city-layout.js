@@ -1,15 +1,15 @@
-import {doorLink} from './door-links.js?v=0.0.33';
-import {alleyHeight} from './paving.js?v=0.0.33';
-import {drape} from './paving.js?v=0.0.33';
-import {coastDistance,constrainCoast} from './official-map.js?v=0.0.33';
+import {doorLink} from './door-links.js?v=0.0.38';
+import {alleyHeight,projection} from './paving.js?v=0.0.38';
+import {drape} from './paving.js?v=0.0.38';
+import {coastDistance,constrainCoast} from './official-map.js?v=0.0.38';
 // Fixed metric lots for the authored road network. Low-cost CPU descriptors;
 // buildings, pads and entrances are rendered only in the active chunks.
-import {CITY_MODELS} from './city-models.js?v=0.0.33';
-import {rectangle,indexCity} from './city-layout.js?v=0.0.33';
-import {facadeSize,buildAccesses,localToWorld} from './city-access.js?v=0.0.33';
-import {addCurbCut,pointAtRoad,roadTerrainElevation,roadTerrainHeight,isOfficialPaved,officialDrivingHeight} from './official-roads.js?v=0.0.33';
-import {chunkAt,chunkKey,CHUNK_SIZE} from './chunks.js?v=0.0.33';
-import {intersectConvex,pointInConvex} from './road-surface.js?v=0.0.33';
+import {CITY_MODELS} from './city-models.js?v=0.0.38';
+import {rectangle,indexCity} from './city-layout.js?v=0.0.38';
+import {facadeSize,buildAccesses,localToWorld} from './city-access.js?v=0.0.38';
+import {addCurbCut,pointAtRoad,roadTerrainElevation,roadTerrainHeight,isOfficialPaved,officialDrivingHeight} from './official-roads.js?v=0.0.38';
+import {chunkAt,chunkKey,CHUNK_SIZE} from './chunks.js?v=0.0.38';
+import {intersectConvex,pointInConvex} from './road-surface.js?v=0.0.38';
 
 export const LOT_RECORD_BYTES=9;
 const PAD_MARGIN=.75,PAD_BLEND=4.5;
@@ -59,7 +59,21 @@ export function decodeOfficialLots(encoded,network){
 function insideBounds(p,b){return p.x>=b.minX&&p.x<=b.maxX&&p.z>=b.minZ&&p.z<=b.maxZ;}
 export function officialCityElevation(x,z,index,network){
   const h=lotElevation(x,z,index,network);
-  return index.grade?index.grade(x,z,h):h;
+  const base=index.grade?index.grade(x,z,h):h;
+  if(!index.pathHalo?.size||!network.walkLayer)return base;
+  const c=chunkAt(x,z),key=chunkKey(c.x,c.z),paths=index.pathHalo.get(key);
+  if(!paths||isOfficialPaved(x,z,network)||coastDistance(x,z)<2)return base;
+  // Smooth the low shoulder only. Never grade an existing building pad.
+  if(index.padChunks.get(key)?.some(l=>insideBounds({x,z},l.bounds)))return base;
+  let best=Infinity,chosen;
+  for(const part of paths){
+    const d=projection(part,x,z).distance-part.width/2;
+    if(d<best){best=d;chosen=part;}
+  }
+  if(best>=2)return base;
+  const raw=(u,v)=>lotElevation(u,v,index,network);
+  const target=alleyHeight([chosen],x,z,raw)-.15;
+  return base+Math.min(.45,Math.max(0,target-base-.04))*(1-smooth(Math.max(0,best)/2));
 }
 function lotElevation(x,z,index,network){
   const base=roadTerrainElevation(x,z,network),c=chunkAt(x,z),lots=index.padChunks.get(chunkKey(c.x,c.z));

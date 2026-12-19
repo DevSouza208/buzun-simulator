@@ -1,9 +1,11 @@
+import {walkContacts} from './walk-network.js?v=0.0.38';
+import {pointInConvex} from './road-surface.js?v=0.0.38';
 import * as THREE from 'https://cdn.jsdelivr.net/npm/three@0.180.0/build/three.module.js';
-import { createChunkStream } from './chunks.js?v=0.0.33';
-import { officialRoadChunk,officialDrivingHeight,officialRoadBase,PAVEMENT_LIFT } from './official-roads.js?v=0.0.33';
-import { createRoadWorker } from './road-worker-client.js?v=0.0.33';
-import { createTrafficSignals } from './traffic-signals.js?v=0.0.33';
-import { officialTerrainHeight } from './official-map.js?v=0.0.33';
+import { createChunkStream,chunkAt,chunkKey } from './chunks.js?v=0.0.38';
+import { officialRoadChunk,officialDrivingHeight,officialRoadBase,PAVEMENT_LIFT } from './official-roads.js?v=0.0.38';
+import { createRoadWorker } from './road-worker-client.js?v=0.0.38';
+import { createTrafficSignals } from './traffic-signals.js?v=0.0.38';
+import { officialTerrainHeight } from './official-map.js?v=0.0.38';
 
 // The same material/geometry resources are reused by every active chunk.
 // Only the tiny visible section of the 115 km network is triangulated.
@@ -71,6 +73,7 @@ export function createOfficialRoadRender(scene,network){
     instances(parent,'bridge-fascia',box,concrete,fascias);
     instances(parent,'bridge-piers',cylinder,concrete,piers);
   }
+  const contacts=new Map();
   const worker=createRoadWorker(network);
   const stream=createChunkStream({
     deferred:true,prepare:worker.prepare,
@@ -87,10 +90,13 @@ export function createOfficialRoadRender(scene,network){
         signals=createTrafficSignals(root,layout,{heightAt:(x,z)=>officialDrivingHeight(x,z,network),initialTime:time});
         activeSignals.add(signals);
       }
-      return {root,signals};
+      const key=chunkKey(cx,cz);
+      contacts.set(key,walkContacts(data.sidewalk));
+      return {root,signals,key};
     },
     dispose(chunk){
       if(!chunk)return;
+      contacts.delete(chunk.key);
       if(chunk.signals)activeSignals.delete(chunk.signals);
       group.remove(chunk.root);
       chunk.root.traverse(obj=>{
@@ -102,6 +108,13 @@ export function createOfficialRoadRender(scene,network){
     },
   });
   return {
+    ground(x,z,terrain){
+      const c=chunkAt(x,z),key=chunkKey(c.x,c.z);
+      if(network.asphalt.get(key)?.some(e=>pointInConvex(e.polygon,x,z)))return officialDrivingHeight(x,z,network);
+      const y=contacts.get(key)?.(x,z);
+      if(Number.isFinite(y))return y;
+      return y===undefined?Math.max(terrain(x,z),officialDrivingHeight(x,z,network)):terrain(x,z);
+    },
     invalidate:stream.invalidate,
     update(x,z,radius){return stream.update(x,z,radius);},pump:stream.pump,
     get remaining(){return stream.remaining;},get targetSize(){return stream.targetSize;},get size(){return stream.size;},

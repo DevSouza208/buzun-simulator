@@ -1,7 +1,8 @@
 import * as THREE from 'https://cdn.jsdelivr.net/npm/three@0.180.0/build/three.module.js';
-import {partsOf,projection} from './paving.js?v=0.0.33';
-import {CITY_MODELS} from './city-models.js?v=0.0.33';
-import {dimensions,keyOf,props,storageKey} from './map-edits.js?v=0.0.33';
+import {pointInConvex} from './road-surface.js?v=0.0.38';
+import {partsOf} from './paving.js?v=0.0.38';
+import {CITY_MODELS} from './city-models.js?v=0.0.38';
+import {dimensions,keyOf,props,storageKey} from './map-edits.js?v=0.0.38';
 
 export function bindEditor({canvas,scene,edits,player,heightAt,pause,resume,refresh,focus,canOpen}){
   const button=document.getElementById('edit-map'),panel=document.createElement('aside');
@@ -10,7 +11,7 @@ export function bindEditor({canvas,scene,edits,player,heightAt,pause,resume,refr
   const names=['Casa térrea A','Casa térrea H','Sobrado K','Casa com garagem','Comércio A','Comércio C','Comércio E','Torre A','Torre E','Galpão G','Galpão H','Galpão P'];
   panel.innerHTML=`
     <div class="ed-row"><strong>Editar cidade</strong><button id="leave">Voltar ao jogo</button></div>
-    <select aria-label="Ferramenta" id="tool"><option value="pick">Selecionar e mover</option><option value="path">Desenhar viela / calçada</option><option value="walk" hidden>Calçada antiga</option>
+    <select aria-label="Ferramenta" id="tool"><option value="pick">Selecionar e mover</option><option value="path">Desenhar viela / calçada</option><option value="fill">Preencher área</option><option value="erase">Apagar calçada automática</option><option value="walk" hidden>Calçada antiga</option>
     <optgroup label="Construções">${names.map((name,i)=>'<option value="house:'+i+'">'+name+'</option>').join('')}</optgroup>
     <optgroup label="Árvores e objetos">${['Árvore pequena','Árvore grande','Pinheiro','Pinheiro curvo','Banco'].map((name,i)=>'<option value="prop:'+i+'">'+name+'</option>').join('')}</optgroup></select>
     <div class="ed-row"><button id="minus" aria-label="Afastar">−</button><button id="plus" aria-label="Aproximar">+</button><button id="center">Ir ao carro</button></div>
@@ -46,36 +47,44 @@ export function bindEditor({canvas,scene,edits,player,heightAt,pause,resume,refr
   }
   function strokePreview(o,hover){
     const points=hover?[...o.points,hover]:o.points;
+    const fill=o.mode==='fill',erase=o.mode==='erase';
     const coords=[];
-    for(const part of partsOf({...o,points})){
-      const poly=part.polygon;
+    for(const poly of edits.previewParts({...o,points})){
       for(let i=2;i<poly.length;i++)for(const p of [poly[0],poly[i-1],poly[i]]){
-        coords.push(p.x,heightAt(p.x,p.z)+.07,p.z);
+        coords.push(p.x,heightAt(p.x,p.z)+.15,p.z);
       }
+    }
+    if(fill)for(const p of points){
+      const y=p.y+.18;
+      coords.push(p.x-.22,y,p.z-.22,p.x+.22,y,p.z-.22,p.x,y,p.z+.22);
     }
     preview.geometry.dispose();preview.geometry=new THREE.BufferGeometry();
     preview.geometry.setAttribute('position',new THREE.Float32BufferAttribute(coords,3));
     preview.visible=coords.length>0;
     const error=points.length>=2?edits.check({...o,points},player()):'';
-    preview.material.color.set(error?0xff614b:0xb7f46b);
+    preview.material.color.set(error?0xff614b:erase?0xffaa36:0xb7f46b);
     const length=points.reduce((s,p,i)=>i?s+Math.hypot(p.x-points[i-1].x,p.z-points[i-1].z):0,0);
     $('metres').textContent=length.toFixed(1)+' m · '+o.points.length+' pontos';
     $('backPoint').disabled=!o.points.length;
     if(!hover)$('apply').disabled=o.points.length<2||!!error;
-    hint(error||'Arraste para desenhar ou clique ponto a ponto. Aplicar conecta as portas próximas.');
+    hint(fill&&points.length<3?'Toque nos cantos da área. O contorno fecha sozinho.':
+      error||(erase?'Arraste sobre o piso automático. Desfazer restaura o trecho.':
+      fill?'Toque nos cantos e confirme em Aplicar.':'Arraste ou marque pontos. Encaixe automático a até 65 cm da borda.'));
   }
   function ground(e){
     mouse.set(e.clientX/innerWidth*2-1,1-e.clientY/innerHeight*2);ray.setFromCamera(mouse,camera);
     const hit=ray.intersectObject(scene.getObjectByName('terrain-chunks'),true)[0];
     if(!hit)return null;
     const x=Math.round(hit.point.x*10)/10,z=Math.round(hit.point.z*10)/10;
-    return {x,z,y:heightAt(x,z)};
+    const point={x,z,y:heightAt(x,z)};
+    return draft?.type==='path'&&draft.mode!=='erase'&&!e.shiftKey?edits.snap(point,draft.id):point;
   }
   function addPoint(e,min){
     const p=ground(e);if(!p)return;
     const last=draft.points.at(-1);
     if(last&&Math.hypot(last.x-p.x,last.z-p.z)<min)return;
     if(!last){draft.x=p.x;draft.z=p.z;}
+    if(draft.mode==='fill'&&draft.points.length>=3&&Math.hypot(p.x-draft.x,p.z-draft.z)<.25)return;
     draft.points.push(p);draw();
   }
   const undo=[];
@@ -121,7 +130,7 @@ export function bindEditor({canvas,scene,edits,player,heightAt,pause,resume,refr
     if(path)o.points=o.points.slice();
     $('turn').value=Math.atan2(Math.sin(o.yaw),Math.cos(o.yaw))*180/Math.PI;
     $('rise').value=0;$('work').hidden=false;$('remove').hidden=!original;
-    $('level').hidden=o.type!=='house';$('paving').hidden=!path&&o.type!=='walk';if(path)$('width').value=o.width;
+    $('level').hidden=o.type!=='house';$('paving').hidden=o.mode==='fill'||(!path&&o.type!=='walk');if(path)$('width').value=o.width;
     if(o.type==='walk'){$('width').value=o.width;$('depth').value=o.depth;}
     draw();
   }
@@ -130,7 +139,7 @@ export function bindEditor({canvas,scene,edits,player,heightAt,pause,resume,refr
     const type=item.roadId?'house':'prop';
     const modelIndex=type==='house'?item.modelIndex:props.findIndex(m=>m.id===item.model?.id);
     const o=saved?{...saved}:{id,type,modelIndex,x:item.x,z:item.z,y:item.pad??item.y,yaw:item.yaw};
-    tool.value=['walk','path'].includes(o.type)?o.type:o.type+':'+o.modelIndex;
+    tool.value=o.mode??(['walk','path'].includes(o.type)?o.type:o.type+':'+o.modelIndex);
     prepare(o,{...o});
   }
   function save(next,affected){
@@ -140,6 +149,12 @@ export function bindEditor({canvas,scene,edits,player,heightAt,pause,resume,refr
     const dirty=new Set();
     for(const o of affected){
       if(o.type!=='path'){refresh(o.x,o.z);continue;}
+      if(o.mode==='fill'){
+        const xs=o.points.map(p=>p.x),zs=o.points.map(p=>p.z);
+        for(let x=Math.min(...xs);x<=Math.max(...xs)+16;x+=32)
+          for(let z=Math.min(...zs);z<=Math.max(...zs)+16;z+=32)refresh(x,z);
+        continue;
+      }
       for(const part of partsOf(o)){
         const p=part.polygon[0],key=Math.floor(p.x/16)+','+Math.floor(p.z/16);
         if(!dirty.has(key)){refresh(p.x,p.z);dirty.add(key);}
@@ -159,7 +174,7 @@ export function bindEditor({canvas,scene,edits,player,heightAt,pause,resume,refr
   tool.onchange=()=>{
     if(tool.value==='pick')return reset();
     const [type,i]=tool.value.split(':');
-    if(type==='path')return prepare({id:'user:'+crypto.randomUUID(),type,x,z,y:0,yaw:0,width:Number($('width').value),points:[]});
+    if(['path','fill','erase'].includes(type))return prepare({id:'user:'+crypto.randomUUID(),type:'path',mode:type==='path'?undefined:type,x,z,y:0,yaw:0,width:Number($('width').value),points:[]});
     prepare({id:'user:'+crypto.randomUUID(),type,modelIndex:Number(i??0),x,z,y:heightAt(x,z),yaw:0,width:2,depth:6});
   };
   $('pan').onclick=()=>setPan(!pan);
@@ -196,7 +211,7 @@ export function bindEditor({canvas,scene,edits,player,heightAt,pause,resume,refr
       const p=ground(e);if(p)strokePreview(draft,p);return;
     }
     if(!drag||drag.id!==e.pointerId)return;
-    if(drag.drawing){if(draft?.type==='path')addPoint(e,1.5);return;}
+    if(drag.drawing){if(draft?.type==='path'&&draft.mode!=='fill')addPoint(e,1.5);return;}
     const dx=e.clientX-drag.u,dz=e.clientY-drag.v;
     if(Math.hypot(dx,dz)<5&&!drag.moved)return;
     drag.moved=true;
@@ -207,17 +222,18 @@ export function bindEditor({canvas,scene,edits,player,heightAt,pause,resume,refr
   canvas.addEventListener('pointercancel',()=>drag=null);
   canvas.addEventListener('pointerup',e=>{
     if(!drag||e.pointerId!==drag.id||panel.hidden)return;
-    if(drag.drawing){drag=null;if(draft?.type==='path'){addPoint(e,.25);draw();}return;}
+    if(drag.drawing){drag=null;if(draft?.type==='path'){if(draft.mode!=='fill')addPoint(e,.25);draw();}return;}
     const moved=drag.moved;drag=null;if(moved)return;
     mouse.set(e.clientX/innerWidth*2-1,1-e.clientY/innerHeight*2);ray.setFromCamera(mouse,camera);
     if(draft?.type==='path')return;
     if(!draft){
-      const hit=ray.intersectObject(scene.getObjectByName('city-chunks'),true).find(h=>h.object.userData.items||h.object.userData.paving);
-      if(hit?.object.userData.paving){
-        const {x,z}=hit.point;
-        const part=hit.object.userData.paving.reduce((a,b)=>projection(a,x,z).distance<projection(b,x,z).distance?a:b);
-        const item=edits.state.items.find(o=>o.id===part.roadId);
-        if(item)select(item);return;
+      const hit=ray.intersectObject(scene.getObjectByName('city-chunks'),true).find(h=>h.object.userData.items);
+      const floor=ray.intersectObject(scene.getObjectByName('official-road-chunks'),true).find(h=>h.object.name==='sidewalk');
+      if(floor&&(!hit||floor.distance<hit.distance)){
+        const {x,z}=floor.point;
+        const item=edits.state.items.findLast(o=>['walk','path'].includes(o.type)&&o.mode!=='erase'&&
+          partsOf(o).some(part=>pointInConvex(part.polygon,x,z)));
+        if(item){select(item);return;}
       }
       if(hit)select(hit.object.userData.items[hit.instanceId]);
       else hint('Selecione uma casa, árvore, banco ou calçada criada no editor.');
