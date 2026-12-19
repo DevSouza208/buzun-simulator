@@ -4,7 +4,7 @@ import { createKitCar, disposeCar } from './kit-car.js?v=0.0.43';
 import { DEFAULT_VEHICLE, PROTOTYPE_VEHICLE } from './vehicle-catalog.js?v=0.0.43';
 import { bindGarage } from './garage.js?v=0.0.43';
 import { createCar } from './car.js?v=0.0.43';
-import { createInput } from './input.js?v=0.0.44';
+import { createInput } from './input.js?v=0.0.45';
 import { createTerrain } from './terrain.js?v=0.0.43';
 import { createTrafficLayout } from './traffic.js?v=0.0.43';
 import { createCityLayout, indexCity, stopAtBuilding, cityGroundHeight, collidesWithCity } from './city-layout.js?v=0.0.43';
@@ -15,7 +15,7 @@ import { sampleVehicleGround } from './vehicle-ground.js?v=0.0.43';
 import { CHUNK_SIZE,chunkAt,pumpChunkStreams } from './chunks.js?v=0.0.43';
 import { bindSettings, getRenderDistance, getControls } from './settings.js?v=0.0.43';
 import { createVehicleState, stepVehicle, MAX_FORWARD_SPEED, forwardSpeedLimit, reverseSpeedLimit, FIXED_STEP, worldKphToGameKph, gameKphToWorldKph, selectGear, GEARS } from './driving.js?v=0.0.43';
-import { getBindings,bindingLabel,findBinding,activeGamepad,actionValue,gamepadValue } from './bindings.js?v=0.0.44';
+import { getBindings,bindingLabel,findBinding,activeGamepad,actionValue,gamepadValue } from './bindings.js?v=0.0.45';
 import { bindGearSelector } from './gear-controls.js?v=0.0.43';
 import { createFixedClock, createFrameMeter, chaseFraming, createTravelMeter } from './frame-timing.js?v=0.0.43';
 
@@ -381,9 +381,23 @@ function tickSignal(){
   osc.connect(gain);gain.connect(signalAudio.destination);osc.start(now);osc.stop(now+.05);
   osc.onended=()=>{osc.disconnect();gain.disconnect();};
 }
+function playHorn(){
+  try{
+    signalAudio??=new (window.AudioContext||window.webkitAudioContext)();
+    signalAudio.resume().catch(()=>{});
+    const t=signalAudio.currentTime,g=signalAudio.createGain();
+    g.gain.setValueAtTime(.001,t);g.gain.exponentialRampToValueAtTime(.09,t+.025);
+    g.gain.setValueAtTime(.09,t+.28);g.gain.exponentialRampToValueAtTime(.001,t+.36);
+    g.connect(signalAudio.destination);
+    for(const f of [370,440]){const o=signalAudio.createOscillator();o.type='triangle';o.frequency.value=f;o.connect(g);o.start(t);o.stop(t+.37);o.onended=()=>o.disconnect();}
+    const end=signalAudio.createOscillator();end.connect(g);end.start(t);end.stop(t);end.onended=()=>{ /* envelope remains connected until horn finishes */ };
+    setTimeout(()=>{g.disconnect();end.disconnect();},500);
+  }catch{}
+}
 function performAction(action){
   if(paused||loadingWorld)return;
-  if(['signalLeft','signalRight','hazard'].includes(action))toggleSignal(action);
+  if(action==='horn')playHorn();
+  else if(['signalLeft','signalRight','hazard'].includes(action))toggleSignal(action);
   else if(action==='camera')toggleCamera();
   else if(action==='reset')reset();
   else if(action==='settings')settings.open();
