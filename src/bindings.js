@@ -17,7 +17,7 @@ export const ACTIONS=Object.freeze([
   {id:'reset',label:'Reiniciar veículo',group:'Jogo'},
   {id:'settings',label:'Abrir ajustes',group:'Jogo'},
   {id:'map',label:'Abrir mapa',group:'Jogo'},
-  {id:'horn',label:'Buzina',group:'Direção'},
+  {id:'horn',label:'Buzina',group:'Direção',held:true},
   {id:'signalLeft',label:'Seta esquerda',group:'Iluminação'},
   {id:'signalRight',label:'Seta direita',group:'Iluminação'},
   {id:'hazard',label:'Pisca-alerta',group:'Iluminação'},
