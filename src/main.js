@@ -4,7 +4,7 @@ import { createKitCar, disposeCar } from './kit-car.js?v=0.0.43';
 import { DEFAULT_VEHICLE, PROTOTYPE_VEHICLE } from './vehicle-catalog.js?v=0.0.43';
 import { bindGarage } from './garage.js?v=0.0.43';
 import { createCar } from './car.js?v=0.0.43';
-import { createInput } from './input.js?v=0.0.61';
+import { createInput } from './input.js?v=0.0.62';
 import { createTerrain } from './terrain.js?v=0.0.43';
 import { createTrafficLayout } from './traffic.js?v=0.0.43';
 import { createCityLayout, indexCity, stopAtBuilding, cityGroundHeight, collidesWithCity } from './city-layout.js?v=0.0.43';
@@ -15,10 +15,10 @@ import { sampleVehicleGround } from './vehicle-ground.js?v=0.0.43';
 import { CHUNK_SIZE,chunkAt,pumpChunkStreams } from './chunks.js?v=0.0.43';
 import { bindSettings, getRenderDistance, getControls, getAudioSettings, getInvertCameraX } from './settings.js?v=0.0.56';
 import { createVehicleState, stepVehicle, MAX_FORWARD_SPEED, forwardSpeedLimit, reverseSpeedLimit, FIXED_STEP, worldKphToGameKph, gameKphToWorldKph, selectGear, GEARS } from './driving.js?v=0.0.43';
-import { getBindings,bindingLabel,findBinding,activeGamepad,actionValue,gamepadValue } from './bindings.js?v=0.0.61';
+import { getBindings,bindingLabel,findBinding,activeGamepad,actionValue,gamepadValue } from './bindings.js?v=0.0.62';
 import { bindGearSelector } from './gear-controls.js?v=0.0.43';
-import { createEngineAudio } from './engine-audio.js?v=0.0.61';
-import { createFixedClock, createFrameMeter, chaseFraming, createTravelMeter } from './frame-timing.js?v=0.0.61';
+import { createEngineAudio } from './engine-audio.js?v=0.0.62';
+import { createFixedClock, createFrameMeter, chaseFraming, createTravelMeter } from './frame-timing.js?v=0.0.62';
 
 import { SEA_LEVEL, officialColorAt, readMapSelection } from './official-map.js?v=0.0.43';
 import { getOfficialNetwork, getRoadMapSpawn, canDriveRoadMap, stopAtRoadMapBoundary } from './official-roads.js?v=0.0.43';
@@ -138,7 +138,7 @@ let cockpitNeedle = null;
   box(.05,.16,.24,  .95,1.05,-.62);                              // carcaça dir.
   mirrorPlane(.2,.13, -.92,1.05,-.62, Math.PI/2-.5, mirrorTargets[1]);
   mirrorPlane(.2,.13,  .92,1.05,-.62, -Math.PI/2+.5, mirrorTargets[2]);
-  const rim = new THREE.Mesh(new THREE.TorusGeometry(.21,.028,10,32), dark);
+  const rim = new THREE.Mesh(new THREE.TorusGeometry(.165,.024,10,32), dark);
   cockpitWheel.add(rim);
   const spoke = new THREE.Mesh(new THREE.BoxGeometry(.4,.045,.03), trim);
   cockpitWheel.add(spoke);
@@ -146,7 +146,7 @@ let cockpitNeedle = null;
   spoke2.position.y = -.1; cockpitWheel.add(spoke2);
   const hub = new THREE.Mesh(new THREE.CylinderGeometry(.07,.07,.05,20), trim);
   hub.rotation.x = Math.PI/2; cockpitWheel.add(hub);
-  cockpitWheel.position.set(-.38,.84,-.48);
+  cockpitWheel.position.set(-.38,.8,-.52);
   cockpitWheel.rotation.x = -.32;
   cockpit.add(cockpitWheel);
   const column = new THREE.Mesh(new THREE.CylinderGeometry(.035,.035,.3,10), dark);
@@ -169,15 +169,15 @@ let cockpitNeedle = null;
   box(.07,.2,.03, 0,.55,-.3, trim, -.4);         // alavanca de câmbio
   const knob = new THREE.Mesh(new THREE.SphereGeometry(.045,16,12), dark);
   knob.position.set(0,.66,-.34); cockpit.add(knob);
-  for (const gx of [-.52,-.24]) {                 // mostradores
-    const ring = new THREE.Mesh(new THREE.TorusGeometry(.09,.014,8,28), trim);
-    ring.position.set(gx,.99,-.58); ring.rotation.x = -.25; cockpit.add(ring);
-    const face = new THREE.Mesh(new THREE.CircleGeometry(.087,28), dial);
-    face.position.set(gx,.99,-.585); face.rotation.x = -.25; cockpit.add(face);
+  for (const gx of [-.5,-.26]) {                 // mostradores
+    const ring = new THREE.Mesh(new THREE.TorusGeometry(.062,.01,8,28), trim);
+    ring.position.set(gx,.93,-.6); ring.rotation.x = -.25; cockpit.add(ring);
+    const face = new THREE.Mesh(new THREE.CircleGeometry(.06,28), dial);
+    face.position.set(gx,.93,-.605); face.rotation.x = -.25; cockpit.add(face);
   }
   cockpitNeedle = new THREE.Mesh(new THREE.BoxGeometry(.008,.06,.005), accent);
   cockpitNeedle.geometry.translate(0,.025,0);
-  cockpitNeedle.position.set(-.52,.99,-.575); cockpitNeedle.rotation.x = -.25;
+  cockpitNeedle.position.set(-.52,.93,-.595); cockpitNeedle.rotation.x = -.25;
   cockpit.add(cockpitNeedle);
   box(.5,.34,.12, -.4,.62,.55, fabric, -.18);    // encosto do motorista (atrás da câmera)
   box(.55,.5,.14, .4,.62,.52, fabric, -.18);     // banco passageiro tecido
@@ -432,7 +432,7 @@ function updateCamera(dt, instant = false) {
     // Câmera interna: sentado no banco do motorista, vendo painel e volante.
     if (camera.fov!==68) { camera.fov=68; applyRenderDistance(); }
     const rx = Math.cos(player.yaw), rz = Math.sin(player.yaw);
-    const seatX = -.38, seatZ = .12, eyeY = Math.max(1.02, vehicle.height * .72);
+    const seatX = -.38, seatZ = .48, eyeY = Math.max(1.08, vehicle.height * .76);
     desired.set(
       player.x + rx * seatX - Math.sin(player.yaw) * seatZ,
       groundPose.height + eyeY,
