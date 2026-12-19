@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import {engineProfileFor,cycleWave,createEngineAudio} from '../src/engine-audio.js';
+import {createSoundGearbox,engineProfileFor,cycleWave,createEngineAudio} from '../src/engine-audio.js';
 import {VEHICLE_CATALOG} from '../src/vehicle-catalog.js';
 
 test('cada motor tem pulsos no ritmo do número de cilindros',()=>{
@@ -58,4 +58,35 @@ test('troca de carro, rotação e pausa reutilizam o grafo',()=>{
     assert(params.every(p=>Number.isFinite(p.value)));
     assert.equal(params.length,count);
   }
+});
+
+test('câmbio não caça marchas perto dos limites nem troca ao aliviar o pé',()=>{
+  const box=createSoundGearbox(engineProfileFor({id:'sedan'}));
+  const drive=(v,pedal=1)=>box.step(v/94,pedal,0,.04);
+  drive(0);
+  for(let i=0;i<120;i++)assert.equal(drive(i%2?31:28),0);
+  for(let i=0;i<30;i++)drive(32);
+  assert.equal(box.index,1);
+  for(let i=0;i<160;i++)assert.equal(drive(i%2?24:26),0);
+  for(let i=0;i<60;i++)assert.equal(drive(35,0),0);
+  for(let i=0;i<30;i++)drive(7,0);
+  assert.equal(box.index,0);
+  box.reset();
+  assert.equal(drive(83),0);
+  assert.equal(box.index,3);
+});
+
+test('troca mais tarde com carga e subida, sem duplicar marchas',()=>{
+  function shifts(pedal,grade){
+    const box=createSoundGearbox(engineProfileFor({id:'sedan'}));
+    const result=[];
+    for(let i=0;i<=470;i++){
+      const v=i/5;
+      if(box.step(v/94,pedal,grade,.04))result.push(v);
+    }
+    return result;
+  }
+  const gentle=shifts(.25,0),full=shifts(1,0),hill=shifts(1,.08);
+  for(const events of [gentle,full,hill])assert.equal(events.length,4);
+  assert(full.every((v,i)=>v>gentle[i]&&v<hill[i]));
 });

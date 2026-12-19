@@ -113,30 +113,58 @@ export function cycleWave(p) {
   return {real,imag};
 }
 
-// Limites de velocidade (fração da máxima) de cada marcha simulada em D.
-const bands=new Map();
-for(const {gears} of Object.values(PROFILES)){
-  if(bands.has(gears))continue;
-  const edges=[0];
-  for(let i=1;i<gears;i++)edges.push(Math.pow(i/gears,1.35)*.92);
-  bands.set(gears,[...edges,1.01]);
-}
-function gearBand(ratio, gears) {
-  if (gears <= 1) return { index: 0, progress: clamp(ratio, 0, 1) };
-  const edges=bands.get(gears);
-  let index = gears - 1;
-  for (let i = 0; i < gears; i++) {
-    if (ratio < edges[i + 1]) { index = i; break; }
+// Velocidade no limite de giro de cada relação / máxima do veículo.
+// A última marcha é de cruzeiro. Só afeta o áudio, não a tração.
+const ratios={
+  1:[1],
+  4:[.42,.71,1.02,1.28],
+  5:[.36,.60,.82,1.04,1.29],
+  6:[.30,.49,.68,.86,1.04,1.26],
+  7:[.26,.43,.58,.73,.87,1.03,1.18]
+};
+
+export function createSoundGearbox(profile){
+  const limits=ratios[profile.gears];
+  let index=0,requested=0,held=0,lock=0,engaged=false;
+  function reset(){
+    index=requested=held=lock=0;
+    engaged=false;
   }
-  const progress = clamp((ratio - edges[index]) / (edges[index + 1] - edges[index]), 0, 1);
-  return { index, progress };
+  function step(speed,pedal,grade,dt){
+    const hill=clamp(grade,0,.10);
+    const up=.48+.39*pedal+.62*hill;
+    const down=.28+.14*pedal+.35*hill;
+    if(!engaged || speed<.015){
+      reset();
+      engaged=true;
+      // Ao voltar de N em movimento, engatar direto a relação adequada.
+      while(index<limits.length-1 && speed>limits[index]*up)index++;
+    }
+    lock=Math.max(0,lock-dt);
+    const raise=index<limits.length-1 && pedal>.035 && speed>=limits[index]*up;
+    const lower=index>0 && speed<limits[index-1]*down;
+    const direction=raise?1:lower?-1:0;
+    if(direction!==requested || lock>0)held=0;
+    requested=direction;
+    if(!direction || lock>0)return 0;
+    held+=dt;
+    if(held<(raise ? .16 : .21))return 0;
+    index+=direction;
+    // Freada forte pode pedir mais de uma redução de uma vez.
+    while(direction<0 && index>0 && speed<limits[index-1]*down)index--;
+    lock=profile.gears===7 ? .55 : .85;
+    held=0;
+    return direction;
+  }
+  return {step,reset,get index(){return index},get limit(){return limits[index]}};
 }
 
 export function createEngineAudio() {
   let ctx = null, nodes = null, started = false;
   let vehicle = null, profile = PROFILES.sedan;
   let voice=voiceFor(profile),shiftUntil=0;
-  let rpm = profile.idle, lastGearIndex = 0, lastUpdate = 0, muted = false, userVolume = 1;
+  let gearbox=createSoundGearbox(profile);
+  let rpm = profile.idle, lastUpdate = 0, muted = false, userVolume = 1;
   let lastUnlockTry = 0, broken = false;
 
   // Monta o grafo mas NÃO dá start: quem liga é o gesto do usuário (ligar),
@@ -261,7 +289,7 @@ export function createEngineAudio() {
     if(nodes&&!broken){
       try{tune();}catch{broken=true;silence();}
     }
-    lastGearIndex = 0;
+    gearbox=createSoundGearbox(profile);
   }
 
   function update(state = {}) {
@@ -293,25 +321,24 @@ export function createEngineAudio() {
     let targetRpm,load;
     const revRange=p.max-p.idle;
     const pedal=throttle*(1-brake);
+    if(gear!=='D'||state.paused){
+      gearbox.reset();
+      shiftUntil=0;
+    }
     if(gear==='N'||gear==='P'){
       targetRpm=p.idle+revRange*.88*Math.pow(throttle,1.15);
       load=throttle*.63;
-      lastGearIndex=0;
     }else if(gear==='R'){
       const reverseMax=safe(vehicle?.performance?.reverseKph,1,150,35);
       targetRpm=p.idle+revRange*Math.min(.68,speedKph/reverseMax*.55+pedal*.13);
       load=pedal*.85;
-      lastGearIndex=0;
     }else{
-      const {index,progress}=gearBand(ratio,p.gears);
-      if(index>lastGearIndex && pedal>.1)shiftUntil=now+(p.diesel ? .21:.12);
-      lastGearIndex=index;
-      const base=index===0?0:(p.diesel ? .46:.54);
-      const coupled=lerp(base,index===p.gears-1?1:.96,progress);
-      // Deslizamento da embreagem na saída. A rotação continua ligada
-      // à velocidade ao soltar o pedal, inclusive no freio-motor.
-      const launch=pedal*(p.twoStroke ? .31:.19)*(1-progress);
-      targetRpm=p.idle+revRange*Math.min(1,coupled+launch*(index===0?1:.18));
+      const change=state.paused?0:gearbox.step(ratio,pedal,safe(state.grade,-1,1,0),dt);
+      if(change>0)shiftUntil=now+(p.diesel ? .21:.12);
+      const coupled=p.max*ratio/gearbox.limit;
+      const launch=p.idle+revRange*pedal*(p.twoStroke ? .31:.19);
+      const slip=gearbox.index===0 ? launch*(1-coupled/p.max)**2 : 0;
+      targetRpm=clamp(coupled+slip,p.idle,p.max);
       load=pedal;
     }
     const shifting=gear==='D' && now<shiftUntil;
