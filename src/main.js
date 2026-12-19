@@ -242,7 +242,7 @@ bindGarage({
     scene.remove(car);disposeCar(car);car=replacement;vehicle=next;engineAudio.setVehicle(vehicle);
     updateLamps=attachVehicleLights(car,vehicle.id);
     scene.add(car);
-    player=createVehicleState({x:pose.x,z:pose.z,yaw:pose.yaw,vehicle,gear:'D'});
+    player=createVehicleState({x:pose.x,z:pose.z,yaw:pose.yaw,vehicle,gear:'P'});
     condition=conditionFor(vehicle);
     if(condition.broken)immobilize(player);
     player.distance=distance;measuredKph=0;clock.reset();travelMeter.reset();
@@ -292,7 +292,7 @@ function pumpWorld(){
 function teleport(pose){
   // Debug-only move: discard momentum, preserve odometer and current model.
   const distance=player.distance;
-  player=createVehicleState({...pose,vehicle,gear:'D',speed:0});player.distance=distance;
+  player=createVehicleState({...pose,vehicle,gear:'P',speed:0});player.distance=distance;
   if(condition.broken)immobilize(player);
   clearTimeout(gearFeedbackTimer);$('gear-feedback').hidden=true;
   measuredKph=0;yawOrbit=0;pitchOrbit=.15;
