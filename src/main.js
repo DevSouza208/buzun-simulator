@@ -17,6 +17,7 @@ import { bindSettings, getRenderDistance, getControls } from './settings.js?v=0.
 import { createVehicleState, stepVehicle, MAX_FORWARD_SPEED, forwardSpeedLimit, reverseSpeedLimit, FIXED_STEP, worldKphToGameKph, gameKphToWorldKph, selectGear, GEARS } from './driving.js?v=0.0.43';
 import { getBindings,bindingLabel,findBinding,activeGamepad,actionValue,gamepadValue } from './bindings.js?v=0.0.47';
 import { bindGearSelector } from './gear-controls.js?v=0.0.43';
+import { createEngineAudio } from './engine-audio.js?v=0.0.47';
 import { createFixedClock, createFrameMeter, chaseFraming, createTravelMeter } from './frame-timing.js?v=0.0.43';
 
 import { SEA_LEVEL, officialColorAt, readMapSelection } from './official-map.js?v=0.0.43';
@@ -127,6 +128,8 @@ const cityDrivingHeight=official?((x,z)=>officialRoadRender.ground(x,z,terrainHe
 const cityTerrainHeight=official?cityDrivingHeight:(x,z)=>cityGroundHeight(cityIndex,x,z,testTerrainHeight);
 let renderDistance = getRenderDistance();
 let player = createVehicleState({...SPAWN,vehicle});
+const engineAudio = createEngineAudio();
+engineAudio.setVehicle(vehicle);
 let paused=false,loadingWorld=true,mapPadDown=false;
 let gearFeedbackTimer;
 const gearControls=bindGearSelector($('gear-selector'),requestGear);
@@ -200,7 +203,7 @@ bindGarage({
     const invalid=(official&&!canDriveRoadMap(player,next,officialNetwork))||collidesWithCity(cityIndex,player.x,player.z,player.yaw,next);
     const pose=invalid?SPAWN:player;
     const distance=player.distance;
-    scene.remove(car);disposeCar(car);car=replacement;vehicle=next;
+    scene.remove(car);disposeCar(car);car=replacement;vehicle=next;engineAudio.setVehicle(vehicle);
     scene.add(car);
     player=createVehicleState({x:pose.x,z:pose.z,yaw:pose.yaw,vehicle,gear:'D'});
     player.distance=distance;measuredKph=0;clock.reset();travelMeter.reset();
@@ -560,6 +563,7 @@ function frame(now) {
   }
   if (paused||loadingWorld) {
     setHorn(false);
+    engineAudio.update({vehicle,gear:player.gear,speedKph:0,throttle:0,brake:0,paused:true});
     if(navigationMap.isOpen){const pressed=mapPadPressed();if(pressed&&!mapPadDown)navigationMap.close();mapPadDown=pressed;}
     pumpWorld();
     renderScene();
@@ -590,6 +594,7 @@ function frame(now) {
   testRoadRender?.tick(dt);
   officialRoadRender?.tick(dt);
   tickSignal();
+  engineAudio.update({vehicle,gear:player.gear,speedKph:Math.abs(player.speed*3.6),maxKph:vehicle.performance?.maxKph,throttle:ctrl.throttle,brake:ctrl.brake});
   dayClock.advance(elapsed);
   monitorRendering(elapsed);
   updateScene(dt);
