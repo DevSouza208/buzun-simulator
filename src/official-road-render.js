@@ -21,7 +21,15 @@ export function createOfficialRoadRender(scene,network){
   const sharedMaterials=new Set([...Object.values(materials),metal,concrete,lampMaterial]),sharedGeometries=new Set([box,cylinder]);
   const helper=new THREE.Object3D();
   const activeSignals=new Set();
-  let time=0;
+  let time=0,night=0;
+  const lampChunks=new Map();
+  const lightPool=Array.from({length:4},()=>{const l=new THREE.SpotLight('#ffe8b0',0,24,Math.PI/3.2,.85,2);scene.add(l,l.target);return l;});
+  function updateLamps(x,z){
+    const nearby=[];
+    if(night>.001)for(const lamps of lampChunks.values())for(const p of lamps){const d=(p[0]-x)**2+(p[2]-z)**2;if(d<65**2)nearby.push({p,d});}
+    nearby.sort((a,b)=>a.d-b.d);
+    lightPool.forEach((l,i)=>{const p=nearby[i]?.p;l.intensity=p?480*night:0;if(p){l.position.set(p[0],p[1]-.12,p[2]);l.target.position.set(p[0],p[1]-6,p[2]);}});
+  }
   function mesh(parent,name,data){
     if(!data.indices.length)return;
     const geometry=new THREE.BufferGeometry();
@@ -66,6 +74,7 @@ export function createOfficialRoadRender(scene,network){
         if(deck-bottom>1)piers.push({pos:[x,(deck+bottom)/2,z],scale:[2.2,deck-bottom,2.2]});
       }
     }
+    lampChunks.set(parent,heads.map(h=>h.pos));
     instances(parent,'streetlight-poles',cylinder,metal,poles);
     instances(parent,'streetlight-arms',box,metal,arms);
     instances(parent,'streetlight-heads',box,lampMaterial,heads);
@@ -97,6 +106,7 @@ export function createOfficialRoadRender(scene,network){
     dispose(chunk){
       if(!chunk)return;
       contacts.delete(chunk.key);
+      lampChunks.delete(chunk.root);
       if(chunk.signals)activeSignals.delete(chunk.signals);
       group.remove(chunk.root);
       chunk.root.traverse(obj=>{
@@ -116,10 +126,10 @@ export function createOfficialRoadRender(scene,network){
       return y===undefined?Math.max(terrain(x,z),officialDrivingHeight(x,z,network)):terrain(x,z);
     },
     invalidate:stream.invalidate,
-    update(x,z,radius){return stream.update(x,z,radius);},pump:stream.pump,
+    update(x,z,radius){updateLamps(x,z);return stream.update(x,z,radius);},pump:stream.pump,
     get remaining(){return stream.remaining;},get targetSize(){return stream.targetSize;},get size(){return stream.size;},
-    setNight(amount){lampMaterial.emissive.set('#ffe8b0');lampMaterial.emissiveIntensity=2.2*amount;},
+    setNight(amount){night=amount;lampMaterial.emissive.set('#ffe8b0');lampMaterial.emissiveIntensity=2.2*amount;},
     tick(dt){if(dt>0){time+=dt;for(const s of activeSignals)s.update(dt);}},
-    dispose(){stream.clear();worker.dispose();scene.remove(group);for(const g of sharedGeometries)g.dispose();for(const m of sharedMaterials)m.dispose();},
+    dispose(){for(const l of lightPool){scene.remove(l,l.target);l.dispose();}lampChunks.clear();stream.clear();worker.dispose();scene.remove(group);for(const g of sharedGeometries)g.dispose();for(const m of sharedMaterials)m.dispose();},
   };
 }
