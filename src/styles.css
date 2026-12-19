@@ -333,3 +333,64 @@ body.editing #game{cursor:crosshair}
 #urban-editor small{color:#aec7be}
 #urban-editor output{color:var(--accent)}
 @media(max-width:600px){#urban-editor{top:auto;bottom:6px;left:6px;width:calc(100% - 12px);max-height:43dvh;padding:8px 12px}}
+
+#mobile-menu,#mobile-version{display:none}
+@media (pointer:coarse),(max-width:760px){
+  body{
+    --hud-top:max(8px,env(safe-area-inset-top));
+    --hud-right:max(10px,env(safe-area-inset-right));
+    --hud-bottom:max(10px,env(safe-area-inset-bottom));
+    --pedal-height:clamp(56px,17dvh,80px);
+    --drive-width:clamp(158px,23vw,196px);
+  }
+  .brand,.minimap-caption,.clock-terminal,.speed-top>span:first-child{display:none}
+  .map-hud{grid-template-columns:minmax(0,1fr);top:var(--hud-top);bottom:auto;width:clamp(88px,min(25dvh,30vw),122px);gap:0}
+  .map-hud .clock-button{justify-content:center;gap:7px;min-height:32px;border-radius:12px 12px 0 0;border-bottom:none;padding:4px}
+  .map-hud #game-clock{font-size:14px}
+  .map-hud #clock-icon{font-size:14px}
+  .map-hud .minimap-button{grid-template-columns:minmax(0,1fr);border-radius:0 0 12px 12px;border-top:0;padding:0 4px 4px}
+  #mobile-version{display:block;text-align:center;font:700 10px/18px system-ui;color:#fff;opacity:.82;text-shadow:0 1px 3px #000,0 0 2px #000;pointer-events:none}
+  .topbar{top:var(--hud-top);right:var(--hud-right);left:auto;z-index:5;display:block}
+  #mobile-menu{display:grid;place-items:center;pointer-events:auto;padding:0;width:46px;height:46px;border:1px solid #ffffff38;background:var(--panel);border-radius:13px}
+  #mobile-menu[aria-expanded=true]{background:var(--accent);color:#142422}
+  #mobile-menu[aria-expanded=false] path+path,#mobile-menu[aria-expanded=true] path:first-child{display:none}
+  .topbar .actions{display:none}
+  .topbar .actions.expanded{
+    display:grid;position:absolute;right:0;top:52px;width:min(270px,calc(100vw - 24px));
+    max-height:calc(100dvh - var(--hud-top) - var(--hud-bottom) - 54px);
+    grid-template-columns:repeat(2,minmax(0,1fr));gap:6px;padding:9px;border-radius:14px;
+    overflow:auto;overscroll-behavior:contain;box-shadow:0 8px 32px #0005;background:#152724fa
+  }
+  .topbar .actions.expanded>button{font-size:13px;min-height:44px;padding:8px}
+  .actions.expanded :is(.telemetry,#radio-mini){grid-column:1/-1;margin:2px 0 0}
+  .actions.expanded .telemetry{font-size:11px;padding:2px}
+  .actions.expanded .radio-mini-controls button{min-height:40px}
+  .dashboard{
+    top:var(--hud-top);right:calc(var(--hud-right) + 52px);bottom:auto;
+    display:flex;align-items:center;justify-content:space-between;gap:8px;
+    padding:3px 10px 6px;width:auto;min-width:111px;height:46px;border-radius:13px;border-color:#ffffff38
+  }
+  .speed-top{order:1}
+  #gear{font-size:15px;letter-spacing:0}
+  .speed{margin:0;gap:4px}
+  .speed strong{font-size:26px}
+  .speed span{font-size:10px}
+  .track{position:absolute;left:11px;right:11px;height:2px;bottom:5px}
+  .dashboard .gear-selector{
+    position:fixed;right:var(--hud-right);bottom:calc(var(--hud-bottom) + var(--pedal-height) + 7px);
+    width:var(--drive-width);grid-template-columns:repeat(4,1fr);gap:3px;
+    padding:3px;margin:0;background:var(--panel);border-radius:12px
+  }
+  .gear-selector button{min-height:40px;padding:0;font-size:14px}
+  .gear-feedback{position:fixed;right:var(--hud-right);top:calc(var(--hud-top) + 52px);bottom:auto}
+  .touch{bottom:var(--hud-bottom);right:var(--hud-right)}
+  .steering-wheel{width:clamp(104px,min(35vw,37dvh),158px)}
+  .pedals{width:var(--drive-width);gap:6px}
+  .touch .pedals button{height:var(--pedal-height);min-height:0;flex:1;border-radius:13px;font-size:13px}
+  .pedals [data-drive=accelerate]:not(.pressed){border-color:#cdef80aa;color:var(--accent)}
+}
+@media (max-height:315px) and (pointer:coarse), (max-height:315px) and (max-width:760px){
+  .map-hud{width:76px}
+  .map-hud .clock-button{min-height:26px}
+  .steering-wheel{width:95px}
+}

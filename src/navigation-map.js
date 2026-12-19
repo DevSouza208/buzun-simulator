@@ -1,8 +1,8 @@
-import {mapView,zoomMap,chooseTeleport} from './map-navigation.js?v=0.0.74';
-import {MAP_SIZE,HALF_MAP,officialColorAt} from './official-map.js?v=0.0.74';
-import {urbanBaseElevation,urbanZoneAt,ZONES} from './official-urban.js?v=0.0.74';
-import {CHUNK_SIZE,chunkAt,chunkKey} from './chunks.js?v=0.0.74';
-import {ROADS,roadLength,sampleRoadRange} from './world.js?v=0.0.74';
+import {mapView,zoomMap,chooseTeleport} from './map-navigation.js?v=0.0.75';
+import {MAP_SIZE,HALF_MAP,officialColorAt} from './official-map.js?v=0.0.75';
+import {urbanBaseElevation,urbanZoneAt,ZONES} from './official-urban.js?v=0.0.75';
+import {CHUNK_SIZE,chunkAt,chunkKey} from './chunks.js?v=0.0.75';
+import {ROADS,roadLength,sampleRoadRange} from './world.js?v=0.0.75';
 
 const clamp=(v,a,b)=>Math.max(a,Math.min(b,v));
 const cssSize=canvas=>{
