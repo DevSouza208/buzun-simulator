@@ -4,7 +4,7 @@ import { createKitCar, disposeCar } from './kit-car.js?v=0.0.43';
 import { DEFAULT_VEHICLE, PROTOTYPE_VEHICLE } from './vehicle-catalog.js?v=0.0.43';
 import { bindGarage } from './garage.js?v=0.0.43';
 import { createCar } from './car.js?v=0.0.43';
-import { createInput } from './input.js?v=0.0.67';
+import { createInput } from './input.js?v=0.0.68';
 import { createTerrain } from './terrain.js?v=0.0.43';
 import { createTrafficLayout } from './traffic.js?v=0.0.43';
 import { createCityLayout, indexCity, stopAtBuilding, cityGroundHeight, collidesWithCity } from './city-layout.js?v=0.0.43';
@@ -15,10 +15,10 @@ import { sampleVehicleGround } from './vehicle-ground.js?v=0.0.43';
 import { CHUNK_SIZE,chunkAt,pumpChunkStreams } from './chunks.js?v=0.0.43';
 import { bindSettings, getRenderDistance, getControls, getAudioSettings, getInvertCameraX } from './settings.js?v=0.0.56';
 import { createVehicleState, stepVehicle, MAX_FORWARD_SPEED, forwardSpeedLimit, reverseSpeedLimit, FIXED_STEP, worldKphToGameKph, gameKphToWorldKph, selectGear, GEARS } from './driving.js?v=0.0.43';
-import { getBindings,bindingLabel,findBinding,activeGamepad,actionValue,gamepadValue } from './bindings.js?v=0.0.67';
+import { getBindings,bindingLabel,findBinding,activeGamepad,actionValue,gamepadValue } from './bindings.js?v=0.0.68';
 import { bindGearSelector } from './gear-controls.js?v=0.0.43';
-import { createEngineAudio } from './engine-audio.js?v=0.0.67';
-import { createFixedClock, createFrameMeter, chaseFraming, createTravelMeter } from './frame-timing.js?v=0.0.67';
+import { createEngineAudio } from './engine-audio.js?v=0.0.68';
+import { createFixedClock, createFrameMeter, chaseFraming, createTravelMeter } from './frame-timing.js?v=0.0.68';
 
 import { SEA_LEVEL, officialColorAt, readMapSelection } from './official-map.js?v=0.0.43';
 import { getOfficialNetwork, getRoadMapSpawn, canDriveRoadMap, stopAtRoadMapBoundary } from './official-roads.js?v=0.0.43';
@@ -99,110 +99,6 @@ scene.add(car);
 // Cockpit simples da câmera interna: painel, volante que gira com a direção,
 // colunas e retrovisor. Os modelos não têm interior, então ele é montado aqui
 // e acompanha o carro (x = direita, y = cima, z = para trás).
-const cockpit = new THREE.Group();
-const cockpitWheel = new THREE.Group();
-const mirrorTargets = [0,1,2].map(() => new THREE.WebGLRenderTarget(256, 128));
-const mirrorCamera = new THREE.PerspectiveCamera(55, 2, .1, 220);
-let cockpitNeedle = null;
-const dashCanvas = document.createElement('canvas'); dashCanvas.width = 256; dashCanvas.height = 96;
-const dashTexture = new THREE.CanvasTexture(dashCanvas);
-const gpsCanvas = document.createElement('canvas'); gpsCanvas.width = 320; gpsCanvas.height = 200;
-const gpsTexture = new THREE.CanvasTexture(gpsCanvas);
-let dashLastUpdate = 0;
-function drawDashDisplays(kph, gear) {
-  const now = performance.now();
-  if (now - dashLastUpdate < 120) return;
-  dashLastUpdate = now;
-  const d = dashCanvas.getContext('2d');
-  d.fillStyle = '#0a0f14'; d.fillRect(0,0,256,96);
-  d.fillStyle = '#7ee2a8'; d.font = 'bold 56px monospace'; d.textAlign = 'center';
-  d.fillText(String(Math.round(kph)).padStart(2,'0'), 105, 66);
-  d.font = 'bold 20px monospace'; d.fillStyle = '#9fb4c0';
-  d.fillText('km/h', 185, 66);
-  d.fillStyle = '#ffb347'; d.font = 'bold 34px monospace';
-  d.fillText(gear, 232, 40);
-  dashTexture.needsUpdate = true;
-  const g = gpsCanvas.getContext('2d');
-  g.fillStyle = '#dce8d8'; g.fillRect(0,0,320,200);
-  g.strokeStyle = '#ffffff'; g.lineWidth = 16; g.lineCap = 'round';
-  g.beginPath(); g.moveTo(-10,150); g.lineTo(120,110); g.lineTo(200,120); g.lineTo(330,60); g.stroke();
-  g.beginPath(); g.moveTo(120,210); g.lineTo(120,110); g.lineTo(150,-10); g.stroke();
-  g.beginPath(); g.moveTo(230,210); g.lineTo(200,120); g.stroke();
-  g.strokeStyle = '#b9c8b4'; g.lineWidth = 2;
-  for (let i=0;i<7;i++){ g.strokeRect(15+i*44, 15+(i%3)*55, 30, 22); }
-  g.fillStyle = '#2a7ac8';
-  g.beginPath(); g.moveTo(160,88); g.lineTo(176,118); g.lineTo(160,110); g.lineTo(144,118); g.closePath(); g.fill();
-  g.fillStyle = '#234'; g.font = 'bold 17px sans-serif'; g.textAlign = 'left';
-  g.fillText('GPS Buzun', 12, 24);
-  gpsTexture.needsUpdate = true;
-}
-{
-  const dark = new THREE.MeshStandardMaterial({ color: 0x26282f, roughness: .8 });
-  const trim = new THREE.MeshStandardMaterial({ color: 0x3a3e47, roughness: .55 });
-  const fabric = new THREE.MeshStandardMaterial({ color: 0x343945, roughness: .95 });
-  const accent = new THREE.MeshStandardMaterial({ color: 0xff7a1a, roughness: .4, emissive: 0x903c00, emissiveIntensity: .35 });
-  const dial = new THREE.MeshStandardMaterial({ color: 0x101216, roughness: .3, emissive: 0x1b2a3a, emissiveIntensity: .6 });
-  const cabinLight = new THREE.PointLight(0xfff1dd, 2.2, 3.2, 1.6);
-  cabinLight.position.set(0, 1.35, .25); cockpit.add(cabinLight);
-  const glass = new THREE.MeshStandardMaterial({ color: 0x9db8c8, roughness: .15, metalness: .4 });
-  const box = (w,h,d,x,y,z,mat=dark,rx=0,rz=0) => {
-    const mesh = new THREE.Mesh(new THREE.BoxGeometry(w,h,d), mat);
-    mesh.position.set(x,y,z); mesh.rotation.x = rx; mesh.rotation.z = rz;
-    cockpit.add(mesh); return mesh;
-  };
-  box(1.8,.9,.08, 0,.45,-.85); // chapa lisa do painel                  // painel
-  box(.48,.3,.04, .38,.66,-.6, trim, -.1);       // moldura da tela
-  const gpsScreen = new THREE.Mesh(new THREE.PlaneGeometry(.44,.26),
-    new THREE.MeshBasicMaterial({ map: gpsTexture }));
-  gpsScreen.position.set(.38,.66,-.575); gpsScreen.rotation.x = -.1; cockpit.add(gpsScreen);
-  const dashScreen = new THREE.Mesh(new THREE.PlaneGeometry(.3,.11),
-    new THREE.MeshBasicMaterial({ map: dashTexture }));
-  dashScreen.position.set(-.38,.9,-.585); dashScreen.rotation.x = -.25; cockpit.add(dashScreen);
-  box(.3,.11,.03, .05,1.38,-.6);                // carcaça do retrovisor interno
-  const mirrorPlane = (w,h,x,y,z,ry,target) => {
-    const tex = target.texture; tex.wrapS = THREE.RepeatWrapping; tex.repeat.x = -1;
-    const p = new THREE.Mesh(new THREE.PlaneGeometry(w,h),
-      new THREE.MeshBasicMaterial({ map: tex }));
-    p.position.set(x,y,z); p.rotation.y = ry; cockpit.add(p); return p;
-  };
-  mirrorPlane(.27,.09, .05,1.38,-.58, 0, mirrorTargets[0]);       // interno
-  box(.05,.16,.24, -.95,1.05,-.62);                              // carcaça esq.
-  box(.05,.16,.24,  .95,1.05,-.62);                              // carcaça dir.
-  mirrorPlane(.2,.13, -.92,1.05,-.62, Math.PI/2-.5, mirrorTargets[1]);
-  mirrorPlane(.2,.13,  .92,1.05,-.62, -Math.PI/2+.5, mirrorTargets[2]);
-  const rim = new THREE.Mesh(new THREE.TorusGeometry(.165,.024,10,32), dark);
-  cockpitWheel.add(rim);
-  const spoke = new THREE.Mesh(new THREE.BoxGeometry(.4,.045,.03), trim);
-  cockpitWheel.add(spoke);
-  const spoke2 = new THREE.Mesh(new THREE.BoxGeometry(.045,.2,.03), trim);
-  spoke2.position.y = -.1; cockpitWheel.add(spoke2);
-  const hub = new THREE.Mesh(new THREE.CylinderGeometry(.07,.07,.05,20), trim);
-  hub.rotation.x = Math.PI/2; cockpitWheel.add(hub);
-  cockpitWheel.position.set(-.38,.8,-.52);
-  cockpitWheel.rotation.x = -.32;
-  cockpit.add(cockpitWheel);
-  const column = new THREE.Mesh(new THREE.CylinderGeometry(.035,.035,.3,10), dark);
-  column.position.set(-.38,.8,-.62); column.rotation.x = Math.PI/2-.32;
-  cockpit.add(column);
-  box(1.72,.06,2.2, 0,.16,-.05);                // chão
-    box(.17,.06,.03, vx,.76,-.56, dark);
-    box(.045,.045,.02, -.14+i*.07,.72,-.58, i===2?accent:trim);
-  const knob = new THREE.Mesh(new THREE.SphereGeometry(.045,16,12), dark);
-  knob.position.set(0,.66,-.34); cockpit.add(knob);
-  cockpitNeedle = new THREE.Mesh(new THREE.BoxGeometry(.008,.06,.005), accent);
-  cockpitNeedle.geometry.translate(0,.025,0);
-  cockpitNeedle.position.set(-.52,.93,-.595); cockpitNeedle.rotation.x = -.25;
-  cockpit.add(cockpitNeedle);
-  box(1.8,.06,1.9, 0,1.52,-.05);
-  box(.06,.75,1.9, -.9,.55,-.05);
-  box(.06,.75,1.9,  .9,.55,-.05);
-  box(1.8,.06,1.9, 0,.14,-.05);
-  box(.07,.62,.07, -.88,1.2,-.85);
-  box(.07,.62,.07,  .88,1.2,-.85);
-  box(1.8,.07,.07, 0,1.5,-.85);
-  cockpit.visible = false;
-}
-scene.add(cockpit);
 
 // O terreno 1 × 1 m agora é organizado em chunks reais e reciclado ao
 // redor do jogador. O renderizador só recebe a janela de chunks ativos.
@@ -442,39 +338,17 @@ function updateCamera(dt, instant = false) {
     desired.y = Math.max(desired.y, cityTerrainHeight(desired.x,desired.z)+1.8);
     const tx = player.x+fx*framing.lookAhead, tz = player.z+fz*framing.lookAhead;
     target.set(tx, (official?cityTerrainHeight(tx,tz):terrainHeight(tx,tz))+.95+pitchOrbit, tz);
-    car.visible = false;
+    car.visible = true;
   } else {
-    // Câmera interna: sentado no banco do motorista, vendo painel e volante.
-    if (camera.fov!==68) { camera.fov=68; applyRenderDistance(); }
-    const rx = Math.cos(player.yaw), rz = Math.sin(player.yaw);
-    const seatX = -.38, seatZ = .48, eyeY = Math.max(1.08, vehicle.height * .76);
-    desired.set(
-      player.x + rx * seatX - Math.sin(player.yaw) * seatZ,
-      groundPose.height + eyeY,
-      player.z + rz * seatX + Math.cos(player.yaw) * seatZ);
-    target.set(desired.x + fx * 20, desired.y - .4 + pitchOrbit * 3, desired.z + fz * 20);
-    // O carro é oco: mostra a carroceria por dentro (material dos dois lados)
-    // e modela o interior encaixado nela, escalado pelo tamanho do veículo.
-    car.visible = false;
-    if (!car.userData.interiorReady) {
-      car.traverse(o => { if (o.material) (Array.isArray(o.material)?o.material:[o.material])
-        .forEach(mat => { mat.side = THREE.DoubleSide; }); });
-      car.userData.interiorReady = true;
-    }
-    cockpit.scale.set(
-      Math.max(.8, (vehicle.width || 1.8) / 1.8),
-      Math.max(.8, (vehicle.height || 1.45) / 1.45),
-      Math.max(.85, Math.min(1.6, (vehicle.length || 4.2) / 4.2)));
-    cockpit.visible = true;
-    cockpit.position.set(player.x, groundPose.height, player.z);
-    cockpit.quaternion.copy(car.quaternion);
-    cockpitWheel.rotation.z = -(player.steerAngle || 0) * 5;
-    if (cockpitNeedle) cockpitNeedle.rotation.z = 2.2 - Math.min(1, Math.abs(player.speed) / 26) * 4.4;
-    drawDashDisplays(measuredKph || 0, player.gear);
+    // Câmera externa próxima.
+    const framing = chaseFraming(camera.aspect,player.speed,Math.max(MAX_FORWARD_SPEED,forwardSpeedLimit(vehicle)));
+    if (Math.abs(camera.fov-framing.fov)>.12 || instant) { camera.fov=framing.fov; applyRenderDistance(); }
+    desired.set(player.x-fx*framing.distance*.55,groundPose.height+framing.height*.7+pitchOrbit*2,player.z-fz*framing.distance*.55);
+    desired.y = Math.max(desired.y, cityTerrainHeight(desired.x,desired.z)+1.4);
+    target.set(player.x+fx*framing.lookAhead, groundPose.height+.95+pitchOrbit, player.z+fz*framing.lookAhead);
+    car.visible = true;
   }
-  if (cameraMode === 0) cockpit.visible = false;
-  if (cameraMode === 1) camera.position.copy(desired); // interna: rígida, senão o cockpit foge ao acelerar
-  else camera.position.lerp(desired, instant ? 1 : 1 - Math.exp(-dt * 5.5));
+  camera.position.lerp(desired, instant ? 1 : 1 - Math.exp(-dt * 5.5));
   camera.position.y = Math.max(camera.position.y, cityTerrainHeight(camera.position.x,camera.position.z)+1.1);
   camera.lookAt(target);
 }
@@ -729,27 +603,6 @@ if(official)editor=bindEditor({canvas,scene,edits,player:()=>player,heightAt:ter
 });
 function renderScene(){
   if(editor?.active){scene.fog.near=800;scene.fog.far=900;renderer.render(scene,editor.camera);return;}
-  if (cameraMode === 1 && cockpit.visible) {
-    // Retrovisores funcionais: renderiza a cena olhando para trás em cada espelho.
-    cockpit.visible = false; car.visible = false;
-    const backX = -Math.sin(player.yaw), backZ = Math.cos(player.yaw);
-    const rightX = Math.cos(player.yaw), rightZ = Math.sin(player.yaw);
-    const views = [
-      { x: 0, z: 0, look: 0 }, { x: -.95, z: -.62, look: -.5 }, { x: .95, z: -.62, look: .5 }];
-    views.forEach((v, i) => {
-      mirrorCamera.position.set(
-        player.x + rightX * v.x + backX * v.z, groundPose.height + 1.35,
-        player.z + rightZ * v.x + backZ * v.z);
-      const a = player.yaw + Math.PI + v.look;
-      mirrorCamera.lookAt(
-        mirrorCamera.position.x + Math.sin(a) * 20, mirrorCamera.position.y - .5,
-        mirrorCamera.position.z - Math.cos(a) * 20);
-      renderer.setRenderTarget(mirrorTargets[i]);
-      renderer.render(scene, mirrorCamera);
-    });
-    renderer.setRenderTarget(null);
-    cockpit.visible = true;
-  }
   skyRenderer.followCamera();renderer.render(scene,camera);
 }
 
