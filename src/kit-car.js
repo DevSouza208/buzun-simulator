@@ -8,7 +8,7 @@ export async function createKitCar(profile){
   const loader=await loaderPromise;
   const {scene:source}=await loader.loadAsync(new URL('../assets/kenney/vehicles/'+profile.id+'.glb',import.meta.url).href);
   const car=new THREE.Group(),shell=new THREE.Group();
-  car.add(shell);shell.add(source);
+  car.name=profile.id;car.add(shell);shell.add(source);
   // Kenney aponta para +Z; Buzun aponta para -Z. O centro físico fica
   // no meio dos eixos; o piso coincide com a base das rodas.
   source.rotation.y=Math.PI;
@@ -51,6 +51,7 @@ export function disposeCar(car){
   const geometry=new Set(),materials=new Set(),textures=new Set();
   car.traverse(object=>{
     if(!object.isMesh)return;
+    if(object.isInstancedMesh)object.dispose();
     geometry.add(object.geometry);
     for(const mat of Array.isArray(object.material)?object.material:[object.material]){
       materials.add(mat);

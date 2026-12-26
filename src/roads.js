@@ -1,10 +1,10 @@
 import * as THREE from 'https://cdn.jsdelivr.net/npm/three@0.180.0/build/three.module.js';
-import { ROADS, ROAD_FOOTPRINT, ROAD_LIFT, terrainHeight, roadFootprints, roadMarkingFootprints } from './world.js?v=0.0.43';
-import { SIDEWALK_WIDTH } from './city-layout.js?v=0.0.43';
-import { createTrafficLayout } from './traffic.js?v=0.0.43';
-import { createTrafficSignals } from './traffic-signals.js?v=0.0.43';
-import { indexFootprints, surfaceTiles, meshFromTiles } from './road-surface.js?v=0.0.43';
-import { createChunkStream,chunkAt,chunkKey } from './chunks.js?v=0.0.43';
+import { ROADS, ROAD_FOOTPRINT, ROAD_LIFT, terrainHeight, roadFootprints, roadMarkingFootprints } from './world.js?v=0.0.89';
+import { SIDEWALK_WIDTH } from './city-layout.js?v=0.0.89';
+import { createTrafficLayout } from './traffic.js?v=0.0.89';
+import { createTrafficSignals } from './traffic-signals.js?v=0.0.89';
+import { indexFootprints, surfaceTiles, meshFromTiles } from './road-surface.js?v=0.0.89';
+import { createChunkStream,chunkAt,chunkKey } from './chunks.js?v=0.0.89';
 
 // Test map keeps the same road geometry and timings, partitioned into
 // the same 32m window as the official map rather than one permanent mesh.
@@ -56,7 +56,7 @@ export function createRoads(scene,traffic=createTrafficLayout()){
         const geometry=new THREE.BufferGeometry();
         geometry.setAttribute('position',new THREE.Float32BufferAttribute(positions,3));
         geometry.setIndex(new THREE.BufferAttribute(indices,1));geometry.computeVertexNormals();
-        const mesh=new THREE.Mesh(geometry,l.material);mesh.name=l.name;mesh.receiveShadow=true;root.add(mesh);
+        const mesh=new THREE.Mesh(geometry,group.userData.roadMaterial?.(l.material,l.name)??l.material);mesh.name=l.name;mesh.receiveShadow=true;root.add(mesh);
       }
       const signal=approaches.length?createTrafficSignals(root,{approaches,junctionPlans:traffic.junctionPlans},{initialTime:time}):null;
       if(signal)signals.add(signal);
@@ -68,7 +68,7 @@ export function createRoads(scene,traffic=createTrafficLayout()){
       group.remove(chunk.root);
       chunk.root.traverse(obj=>{
         if(!obj.isMesh)return;
-        obj.geometry.dispose();if(!shared.has(obj.material))obj.material.dispose();
+        obj.geometry.dispose();if(!shared.has(obj.material.userData.baseRoad??obj.material))obj.material.dispose();
         if(obj.isInstancedMesh)obj.dispose();
       });
     }

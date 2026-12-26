@@ -95,7 +95,8 @@ export function attachVehicleLights(car,id){
         else if(!front && state.y>.5) c=vec3(1.,.025,.012);
         else if(state.x>.001) c=front?vec3(1.,.94,.69):vec3(.46,.004,.002);
         else discard;
-        gl_FragColor=vec4(c,1.);
+        gl_FragColor=vec4(c*(front?4.2:2.6),.7);
+        #include <tonemapping_fragment>
         #include <colorspace_fragment>
       }`
   });

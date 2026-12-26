@@ -1,9 +1,9 @@
 import * as THREE from 'https://cdn.jsdelivr.net/npm/three@0.180.0/build/three.module.js';
-import {props,keyOf} from './map-edits.js?v=0.0.43';
-import { accessGeometry } from './city-access.js?v=0.0.43';
-import { terrainHeight } from './world.js?v=0.0.43';
-import { landscapeChunk } from './official-landscape.js?v=0.0.43';
-import { createChunkStream, chunkKey } from './chunks.js?v=0.0.43';
+import {props,keyOf} from './map-edits.js?v=0.0.89';
+import { accessGeometry } from './city-access.js?v=0.0.89';
+import { terrainHeight } from './world.js?v=0.0.89';
+import { landscapeChunk } from './official-landscape.js?v=0.0.89';
+import { createChunkStream, chunkKey } from './chunks.js?v=0.0.89';
 
 // Modelos GLB são carregados uma vez por tipo; cada chunk usa instâncias
 // que compartilham geometria e materiais. A direção não depende da rede.
@@ -57,7 +57,9 @@ export function createCity(scene,index,{shadows=true,heightAt=terrainHeight,netw
       helper.updateMatrix();mesh.setMatrixAt(i,helper.matrix);
     });
     mesh.userData.items=lots;mesh.instanceMatrix.needsUpdate=true;mesh.computeBoundingSphere();
-    mesh.castShadow=castShadow;mesh.receiveShadow=true;parent.add(mesh);
+    mesh.castShadow=typeof castShadow==='function'?castShadow():castShadow;
+    if(typeof castShadow==='function')mesh.userData.buildingShadow=true;
+    mesh.receiveShadow=true;parent.add(mesh);
     return mesh;
   }
   function showModel(parent,model,lots){

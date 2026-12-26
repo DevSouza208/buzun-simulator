@@ -1,11 +1,11 @@
-import {walkContacts} from './walk-network.js?v=0.0.43';
-import {pointInConvex} from './road-surface.js?v=0.0.43';
+import {walkContacts} from './walk-network.js?v=0.0.89';
+import {pointInConvex} from './road-surface.js?v=0.0.89';
 import * as THREE from 'https://cdn.jsdelivr.net/npm/three@0.180.0/build/three.module.js';
-import { createChunkStream,chunkAt,chunkKey } from './chunks.js?v=0.0.43';
-import { officialRoadChunk,officialDrivingHeight,officialRoadBase,PAVEMENT_LIFT } from './official-roads.js?v=0.0.43';
-import { createRoadWorker } from './road-worker-client.js?v=0.0.43';
-import { createTrafficSignals } from './traffic-signals.js?v=0.0.43';
-import { officialTerrainHeight } from './official-map.js?v=0.0.43';
+import { createChunkStream,chunkAt,chunkKey } from './chunks.js?v=0.0.89';
+import { officialRoadChunk,officialDrivingHeight,officialRoadBase,PAVEMENT_LIFT } from './official-roads.js?v=0.0.89';
+import { createRoadWorker } from './road-worker-client.js?v=0.0.89';
+import { createTrafficSignals } from './traffic-signals.js?v=0.0.89';
+import { officialTerrainHeight } from './official-map.js?v=0.0.89';
 
 // The same material/geometry resources are reused by every active chunk.
 // Only the tiny visible section of the 115 km network is triangulated.
@@ -18,6 +18,10 @@ export function createOfficialRoadRender(scene,network){
   const concrete=new THREE.MeshLambertMaterial({color:'#9a9b92'});
   const lampMaterial=new THREE.MeshLambertMaterial({color:'#e0e0c8'});
   const box=new THREE.BoxGeometry(1,1,1),cylinder=new THREE.CylinderGeometry(.5,.5,1,8);
+  lampMaterial.onBeforeCompile=shader=>{
+    shader.fragmentShader=shader.fragmentShader.replace('#include <opaque_fragment>',
+      '#include <opaque_fragment>\nif(totalEmissiveRadiance.r>1.)gl_FragColor.a=.7;');
+  };
   const sharedMaterials=new Set([...Object.values(materials),metal,concrete,lampMaterial]),sharedGeometries=new Set([box,cylinder]);
   const helper=new THREE.Object3D();
   const activeSignals=new Set();
@@ -35,7 +39,7 @@ export function createOfficialRoadRender(scene,network){
     const geometry=new THREE.BufferGeometry();
     geometry.setAttribute('position',new THREE.Float32BufferAttribute(data.positions,3));
     geometry.setIndex(ArrayBuffer.isView(data.indices)?new THREE.BufferAttribute(data.indices,1):data.indices);geometry.computeVertexNormals();
-    const m=new THREE.Mesh(geometry,materials[name]);m.name=name;m.receiveShadow=true;parent.add(m);
+    const m=new THREE.Mesh(geometry,group.userData.roadMaterial?.(materials[name],name)??materials[name]);m.name=name;m.receiveShadow=true;parent.add(m);
   }
   function instances(parent,name,geometry,material,items){
     if(!items.length)return;
@@ -112,7 +116,7 @@ export function createOfficialRoadRender(scene,network){
       chunk.root.traverse(obj=>{
         if(!obj.isMesh)return;
         if(!sharedGeometries.has(obj.geometry))obj.geometry.dispose();
-        if(!sharedMaterials.has(obj.material))obj.material.dispose();
+        if(!sharedMaterials.has(obj.material.userData.baseRoad??obj.material))obj.material.dispose();
         if(obj.isInstancedMesh)obj.dispose();
       });
     },

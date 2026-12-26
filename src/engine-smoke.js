@@ -42,8 +42,33 @@ export function createEngineSmoke(scene){
   cloud.frustumCulled=false;
   cloud.visible=false;
   scene.add(cloud);
+  // Short HDR flare at the engine after a destructive high-speed impact.
+  const flame=new THREE.Mesh(new THREE.PlaneGeometry(1,1),new THREE.ShaderMaterial({
+    uniforms:{time:{value:0}},
+    vertexShader:`varying vec2 point;
+      void main(){point=uv;gl_Position=projectionMatrix*(modelViewMatrix*vec4(0.,0.,0.,1.)+vec4(position.xy*length(modelMatrix[1].xyz),0.,0.));}`,
+    fragmentShader:`varying vec2 point;uniform float time;
+      void main(){
+        float y=point.y,x=point.x-.5+.08*y*sin(y*9.+time*14.);
+        float heat=1.-length(vec2(x*2.75,y))-.16*sin(29.*x+time*10.-y*7.)*y;
+        if(heat<.12)discard;
+        gl_FragColor=vec4(4.+heat*3.,.4+heat*heat*3.,.07+heat*.3,.7);
+        #include <tonemapping_fragment>
+        #include <colorspace_fragment>
+      }`
+  }));
+  flame.visible=false;scene.add(flame);
   let next=0,credit=0;
-  return function update(car,vehicle,health,speed,dt,night){
+  return function update(car,vehicle,health,speed,dt,night,bloom=false){
+    const fire=car.userData.fire=health===0?Math.max(0,(car.userData.fire||0)-dt):0;
+    flame.visible=bloom&&fire>0;
+    if(flame.visible){
+      const rear=/^(race|kart)/.test(vehicle.id);
+      const h=Math.min(1,fire*2)*vehicle.height*.53;
+      flame.position.set(0,vehicle.height*(rear?.48:.57)+h*.5,-((vehicle.centerForward??0)+(rear?-.34:.36)*vehicle.length))
+        .applyQuaternion(car.quaternion).add(car.position);
+      flame.scale.set(h*1.25,h,1);flame.material.uniforms.time.value=fire;
+    }
     if(dt===0 || health>=45){
       if(cloud.visible)for(const p of particles)p.life=0;
       cloud.visible=false;credit=0;

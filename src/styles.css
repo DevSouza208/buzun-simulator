@@ -449,3 +449,13 @@ body.editing #game{cursor:crosshair}
   border-color:#ff9989;
   background:linear-gradient(to top,#ff776055 var(--pressure),transparent var(--pressure)),var(--panel);
 }
+
+.effects-title{font-size:16px;margin:1.25rem 0 .25rem}
+#graphics{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,215px),1fr));gap:7px;margin-top:14px}
+#graphics label{display:flex;align-items:center;justify-content:space-between;gap:8px;background:#ffffff08;border:1px solid #ffffff14;border-radius:10px;padding:10px;font-size:13px;font-weight:700;cursor:pointer}
+#graphics small{display:block;color:#b5c8bf;font-weight:400;line-height:1.35;margin-top:4px;font-size:11px}
+#graphics input{appearance:none;flex:none;width:36px;height:22px;margin:0;padding:3px;border-radius:15px;background:#536761;cursor:pointer;box-sizing:border-box}
+#graphics input::before{content:'';display:block;width:16px;height:16px;border-radius:50%;background:white}
+#graphics input:checked{background:var(--accent)}
+#graphics input:checked::before{transform:translateX(14px);background:#1a3029}
+#graphics input:disabled{opacity:.4}
