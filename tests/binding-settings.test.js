@@ -25,7 +25,7 @@ test('menu separa dispositivos e cadastra, recusa conflito, limpa e restaura por
   const pad={id:'gamepad',index:0,buttons:Array.from({length:18},()=>({pressed:false,value:0})),axes:[0,0,0,0]};
   Object.defineProperty(globalThis,'navigator',{configurable:true,value:{getGamepads:()=>[pad]}});
   try{
-    const ids=['binding-capture','capture-title','capture-help','capture-message','capture-mouse','capture-focus','capture-clear','capture-cancel','gamepad-status','touch-controls','keyboard-controls','gamepad-controls','keyboard-bindings','gamepad-bindings'];
+    const ids=['stick-steer','stick-camera','stick-dead','stick-steer-value','stick-camera-value','stick-dead-value','binding-capture','capture-title','capture-help','capture-message','capture-mouse','capture-focus','capture-clear','capture-cancel','gamepad-status','touch-controls','keyboard-controls','gamepad-controls','keyboard-bindings','gamepad-bindings'];
     const elements=Object.fromEntries(ids.map(id=>[id,new El()]));
     const tabs=['touch','gamepad','keyboard'].map(device=>{
       const e=new El();e.dataset.controlDevice=device;e.setAttribute('aria-controls',device+'-controls');return e;
@@ -34,7 +34,14 @@ test('menu separa dispositivos e cadastra, recusa conflito, limpa e restaura por
     dialog.querySelector=selector=>elements[selector.slice(1)];
     dialog.querySelectorAll=()=>tabs;
     let saved=normalizeBindings();
-    const settings=bindBindingSettings({dialog,initial:saved,onChange:next=>saved=next});
+    let sticks,stored='{"steer":75}';
+    window.localStorage={getItem:()=>stored,setItem:(key,value)=>{stored=value}};
+    const settings=bindBindingSettings({dialog,initial:saved,onSticksChange:v=>sticks=v,onChange:next=>saved=next});
+    assert.deepEqual(sticks,{steer:75,camera:100,dead:15});
+    elements['stick-camera'].value='145';
+    fire(elements['stick-camera'],'input');
+    assert.equal(JSON.parse(stored).camera,145);
+    assert.equal(elements['stick-camera-value'].textContent,'145%');
     assert.equal(settings.device,'touch');
     assert.equal(elements['keyboard-controls'].hidden,true);
     fire(tabs[2],'click');
@@ -61,6 +68,7 @@ test('menu separa dispositivos e cadastra, recusa conflito, limpa e restaura por
     assert.equal(saved.gamepad.accelerate[0],'button:12');
     assert.equal(elements['binding-capture'].hidden,true);
     settings.resetDevice();
+    assert.deepEqual(sticks,{steer:100,camera:100,dead:15});
     assert.equal(saved.gamepad.accelerate[0],'button:7');
     assert.equal(saved.keyboard.accelerate[0],null);
     fire(tabs[2],'click');fire(firstRow.children[1],'click');

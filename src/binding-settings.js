@@ -1,7 +1,28 @@
-import { ACTIONS, SLOT_COUNT, supportsAction, normalizeBindings, assignBinding, bindingLabel, activeGamepad, padSnapshot, capturePadInput } from './bindings.js?v=0.0.84';
+import { normalizeSticks, ACTIONS, SLOT_COUNT, supportsAction, normalizeBindings, assignBinding, bindingLabel, activeGamepad, padSnapshot, capturePadInput } from './bindings.js?v=0.0.90';
 
-export function bindBindingSettings({dialog,initial,onChange}){
+export function bindBindingSettings({dialog,initial,onChange,onSticksChange}){
   const $=id=>dialog.querySelector('#'+id);
+  const stickKey='buzun.sticks';
+  let savedSticks;
+  try{savedSticks=JSON.parse(window.localStorage.getItem(stickKey))}catch{}
+  let sticks=normalizeSticks(savedSticks);
+  function syncSticks(save){
+    for(const [name,value] of Object.entries(sticks)){
+      const id='stick-'+name;
+      $(id).value=String(value);
+      $(id+'-value').textContent=value+'%';
+      $(id).setAttribute('aria-valuetext',value+'%');
+    }
+    if(save)try{window.localStorage.setItem(stickKey,JSON.stringify(sticks))}catch{}
+    onSticksChange?.({...sticks});
+  }
+  for(const name of Object.keys(sticks)){
+    $('stick-'+name).addEventListener('input',event=>{
+      sticks=normalizeSticks({...sticks,[name]:Number(event.target.value)});
+      syncSticks(true);
+    });
+  }
+  syncSticks(false);
   const deviceTabs=[...dialog.querySelectorAll('[data-control-device]')];
   const editor=$('binding-capture'),captureTitle=$('capture-title'),captureHelp=$('capture-help');
   const captureMessage=$('capture-message'),mouseZone=$('capture-mouse'),captureFocus=$('capture-focus');
@@ -143,6 +164,7 @@ export function bindBindingSettings({dialog,initial,onChange}){
   return {get device(){return device;},cancel:stopCapture,focus(){deviceTabs.find(tab=>tab.dataset.controlDevice===device)?.focus();},
     resetDevice(){
       if(device==='touch')return false;
+      if(device==='gamepad'){sticks=normalizeSticks();syncSticks(true)}
       const next=normalizeBindings(bindings);next[device]=normalizeBindings()[device];
       stopCapture(false);commit(next);return true;
     }};

@@ -125,7 +125,11 @@ export function bindingLabel(token){
   }
   return token;
 }
-export function gamepadValue(pad,token,action){
+export function normalizeSticks(raw){
+  const pct=(value,min,max,fallback)=>Number.isFinite(value)?Math.max(min,Math.min(max,Math.round(value))):fallback;
+  return {steer:pct(raw?.steer,50,200,100),camera:pct(raw?.camera,25,200,100),dead:pct(raw?.dead,0,40,15)};
+}
+export function gamepadValue(pad,token,action,sticks){
   if(!pad||!token)return 0;
   const [type,index,sign]=token.split(':');
   const i=Number(index);
@@ -143,6 +147,15 @@ export function gamepadValue(pad,token,action){
   if(type==='axis'){
     const value=(pad.axes?.[i]||0)*(sign==='-'?-1:1);
     if(pedal)return level(value);
+    // Sensitivity follows the mapped action, even when sticks are swapped.
+    if(sticks){
+      const steering=action==='left'||action==='right';
+      if(steering||action==='orbitLeft'||action==='orbitRight'){
+        if(value<=sticks.dead/100)return 0;
+        const tilt=Math.min(1,value);
+        return steering?Math.pow(tilt,100/sticks.steer):tilt*sticks.camera/100;
+      }
+    }
     return value>.15?Math.min(value,1):0;
   }
   return 0;

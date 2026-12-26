@@ -1,5 +1,5 @@
-import { createWheelState, normalizeControls, pointerAngle } from './wheel.js?v=0.0.88';
-import { ACTIONS, normalizeBindings, findBinding, gamepadValue, actionValue, activeGamepad } from './bindings.js?v=0.0.88';
+import { createWheelState, normalizeControls, pointerAngle } from './wheel.js?v=0.0.90';
+import { normalizeSticks, ACTIONS, normalizeBindings, findBinding, gamepadValue, actionValue, activeGamepad } from './bindings.js?v=0.0.90';
 const heldActions=new Set(ACTIONS.filter(action=>action.held).map(action=>action.id));
 const tapActions=ACTIONS.filter(action=>!action.held);
 const clamp = value => Math.max(-1, Math.min(1, value));
@@ -27,6 +27,8 @@ export function createInput(root, canDrive = () => true, initialControls, {bindi
   const wheelControl = root.querySelector('#steering-wheel');
   const wheelArt = root.querySelector('#wheel-art');
   const wheelReadout = root.querySelector('#wheel-readout');
+  let sticks=normalizeSticks();
+  function setSticks(value){sticks=normalizeSticks(value)}
   let options=normalizeControls(initialControls);
   const wheel=createWheelState(options.rotation);
   let wheelPointer=null, wheelBounds=null, lastDegrees=null;
@@ -231,7 +233,7 @@ export function createInput(root, canDrive = () => true, initialControls, {bindi
     let gearStep=0;
     const actions=[];
     const pad=activeGamepad();
-    const padValue=action=>actionValue(mappings.gamepad,action,token=>gamepadValue(pad,token,action));
+    const padValue=action=>actionValue(mappings.gamepad,action,token=>gamepadValue(pad,token,action,sticks));
     if(pad){
       const axis=padValue('right')-padValue('left');
       if(Math.abs(axis)>Math.abs(steer))steer=axis;
@@ -257,5 +259,5 @@ export function createInput(root, canDrive = () => true, initialControls, {bindi
     const gamepad=pad?actionValue(mappings.gamepad,'brake',token=>gamepadValue(pad,token,'brake')):0;
     return Math.max(keyboard,gamepad)>.02;
   }
-  return { read, releaseAll, setControls, setBindings, isCameraDrag, brakeHeld };
+  return { read, setSticks, releaseAll, setControls, setBindings, isCameraDrag, brakeHeld };
 }

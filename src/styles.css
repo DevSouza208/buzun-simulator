@@ -172,6 +172,10 @@ kbd { color: #fff; font-weight: 650; font-family: inherit; }
 .control-device-tabs button { padding:12px 6px; font-size:12px; font-weight:650; border:1px solid #ffffff18; min-height:44px; }
 .control-device-tabs button[aria-pressed="true"] { color:var(--accent); border-color:var(--accent); background:#354d38; }
 .device-panel { min-width:0; }
+.stick-options { padding:14px; border-radius:12px; background:#ffffff08; }
+.stick-options legend { padding:0 5px; margin:0; }
+.stick-options input { display:block; width:100%; margin:2px 0 10px; height:30px; accent-color:var(--accent); cursor:pointer; }
+.stick-options .setting-note { margin:0; }
 .binding-row { display:grid; grid-template-columns:minmax(0,1.2fr) minmax(0,1fr) minmax(0,1fr); align-items:center; gap:6px; padding:5px 0; border-bottom:1px solid #ffffff0b; }
 .binding-row>span { font-size:12px;font-weight:600; overflow-wrap:anywhere; }
 .binding-head { margin-top:14px; color:#a9bfb0; border-bottom:1px solid #ffffff25; }

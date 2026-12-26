@@ -1,42 +1,42 @@
-import {bindGraphics,createGraphics} from './graphics.js?v=0.0.89';
-import {createEngineSmoke} from './engine-smoke.js?v=0.0.89';
-import {createCondition,humpAtAxle,immobilize} from './vehicle-condition.js?v=0.0.89';
-import {createImpactAudio} from './impact-audio.js?v=0.0.89';
-import { attachVehicleLights } from './vehicle-lights.js?v=0.0.89';
-import {attachWalks} from './walk-network.js?v=0.0.89';
+import {bindGraphics,createGraphics} from './graphics.js?v=0.0.90';
+import {createEngineSmoke} from './engine-smoke.js?v=0.0.90';
+import {createCondition,humpAtAxle,immobilize} from './vehicle-condition.js?v=0.0.90';
+import {createImpactAudio} from './impact-audio.js?v=0.0.90';
+import { attachVehicleLights } from './vehicle-lights.js?v=0.0.90';
+import {attachWalks} from './walk-network.js?v=0.0.90';
 import * as THREE from 'https://cdn.jsdelivr.net/npm/three@0.180.0/build/three.module.js';
-import { createKitCar, disposeCar } from './kit-car.js?v=0.0.89';
-import { DEFAULT_VEHICLE, PROTOTYPE_VEHICLE } from './vehicle-catalog.js?v=0.0.89';
-import { bindGarage } from './garage.js?v=0.0.89';
-import { createCar } from './car.js?v=0.0.89';
-import { createInput } from './input.js?v=0.0.89';
-import { createTerrain } from './terrain.js?v=0.0.89';
-import { createTrafficLayout } from './traffic.js?v=0.0.89';
-import { createCityLayout, indexCity, stopAtBuilding, cityGroundHeight, collidesWithCity } from './city-layout.js?v=0.0.89';
-import { createCity } from './city.js?v=0.0.89';
-import { createRoads } from './roads.js?v=0.0.89';
-import { SPAWN as TEST_SPAWN, elevation as testElevation, terrainHeight as testTerrainHeight, drivingHeight as testDrivingHeight } from './world.js?v=0.0.89';
-import { sampleVehicleGround } from './vehicle-ground.js?v=0.0.89';
-import { CHUNK_SIZE,chunkAt,pumpChunkStreams } from './chunks.js?v=0.0.89';
-import { bindSettings, getRenderDistance, getControls, getAudioSettings, getInvertCameraX } from './settings.js?v=0.0.89';
-import { createVehicleState, stepVehicle, MAX_FORWARD_SPEED, forwardSpeedLimit, reverseSpeedLimit, FIXED_STEP, worldKphToGameKph, gameKphToWorldKph, selectGear, GEARS } from './driving.js?v=0.0.89';
-import { getBindings,bindingLabel,findBinding,activeGamepad,actionValue,gamepadValue } from './bindings.js?v=0.0.89';
-import { bindGearSelector } from './gear-controls.js?v=0.0.89';
-import { createEngineAudio } from './engine-audio.js?v=0.0.89';
-import { createFixedClock, createFrameMeter, chaseFraming, createTravelMeter } from './frame-timing.js?v=0.0.89';
+import { createKitCar, disposeCar } from './kit-car.js?v=0.0.90';
+import { DEFAULT_VEHICLE, PROTOTYPE_VEHICLE } from './vehicle-catalog.js?v=0.0.90';
+import { bindGarage } from './garage.js?v=0.0.90';
+import { createCar } from './car.js?v=0.0.90';
+import { createInput } from './input.js?v=0.0.90';
+import { createTerrain } from './terrain.js?v=0.0.90';
+import { createTrafficLayout } from './traffic.js?v=0.0.90';
+import { createCityLayout, indexCity, stopAtBuilding, cityGroundHeight, collidesWithCity } from './city-layout.js?v=0.0.90';
+import { createCity } from './city.js?v=0.0.90';
+import { createRoads } from './roads.js?v=0.0.90';
+import { SPAWN as TEST_SPAWN, elevation as testElevation, terrainHeight as testTerrainHeight, drivingHeight as testDrivingHeight } from './world.js?v=0.0.90';
+import { sampleVehicleGround } from './vehicle-ground.js?v=0.0.90';
+import { CHUNK_SIZE,chunkAt,pumpChunkStreams } from './chunks.js?v=0.0.90';
+import { bindSettings, getRenderDistance, getControls, getAudioSettings, getInvertCameraX } from './settings.js?v=0.0.90';
+import { createVehicleState, stepVehicle, MAX_FORWARD_SPEED, forwardSpeedLimit, reverseSpeedLimit, FIXED_STEP, worldKphToGameKph, gameKphToWorldKph, selectGear, GEARS } from './driving.js?v=0.0.90';
+import { getBindings,bindingLabel,findBinding,activeGamepad,actionValue,gamepadValue } from './bindings.js?v=0.0.90';
+import { bindGearSelector } from './gear-controls.js?v=0.0.90';
+import { createEngineAudio } from './engine-audio.js?v=0.0.90';
+import { createFixedClock, createFrameMeter, chaseFraming, createTravelMeter } from './frame-timing.js?v=0.0.90';
 
-import { SEA_LEVEL, officialColorAt, readMapSelection } from './official-map.js?v=0.0.89';
-import { getOfficialNetwork, getRoadMapSpawn, canDriveRoadMap, stopAtRoadMapBoundary } from './official-roads.js?v=0.0.89';
-import {createEdits,readEdits,emptyEdits,storageKey} from './map-edits.js?v=0.0.89';
-import {bindEditor} from './editor.js?v=0.0.89';
-import {decodeOfficialLots,officialCityElevation,officialCityTerrainHeight} from './official-city-layout.js?v=0.0.89';
-import {LOT_PARTS} from './official-lots-data.js?v=0.0.89';
-import { createOfficialRoadRender } from './official-road-render.js?v=0.0.89';
-import { bindNavigationMap } from './navigation-map.js?v=0.0.89';
-import { bindMapPicker } from './map-picker.js?v=0.0.89';
-import { createDayClock } from './day-night.js?v=0.0.89';
-import { createSkyRenderer } from './sky-render.js?v=0.0.89';
-import { bindDebugTerminal } from './debug-terminal.js?v=0.0.89';
+import { SEA_LEVEL, officialColorAt, readMapSelection } from './official-map.js?v=0.0.90';
+import { getOfficialNetwork, getRoadMapSpawn, canDriveRoadMap, stopAtRoadMapBoundary } from './official-roads.js?v=0.0.90';
+import {createEdits,readEdits,emptyEdits,storageKey} from './map-edits.js?v=0.0.90';
+import {bindEditor} from './editor.js?v=0.0.90';
+import {decodeOfficialLots,officialCityElevation,officialCityTerrainHeight} from './official-city-layout.js?v=0.0.90';
+import {LOT_PARTS} from './official-lots-data.js?v=0.0.90';
+import { createOfficialRoadRender } from './official-road-render.js?v=0.0.90';
+import { bindNavigationMap } from './navigation-map.js?v=0.0.90';
+import { bindMapPicker } from './map-picker.js?v=0.0.90';
+import { createDayClock } from './day-night.js?v=0.0.90';
+import { createSkyRenderer } from './sky-render.js?v=0.0.90';
+import { bindDebugTerminal } from './debug-terminal.js?v=0.0.90';
 
 const selection=readMapSelection(location.search);
 const official=selection.id==='official';
@@ -206,6 +206,7 @@ const settings = bindSettings({
   initial: renderDistance,
   initialControls: controls,
   initialBindings: bindings,
+  onSticksChange: input.setSticks,
   initialAudio: audioSettings,
   onAudioChange: applyAudioSettings,
   initialInvertCameraX: invertCameraX,

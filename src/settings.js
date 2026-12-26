@@ -1,7 +1,7 @@
-import { normalizeRenderDistance, DEFAULT_RENDER_DISTANCE, CHUNK_SIZE, chunkCount } from './chunks.js?v=0.0.72';
-import { bindBindingSettings } from './binding-settings.js?v=0.0.72';
-import { getBindings,saveBindings } from './bindings.js?v=0.0.72';
-import { normalizeControls, DEFAULT_CONTROLS } from './wheel.js?v=0.0.72';
+import { normalizeRenderDistance, DEFAULT_RENDER_DISTANCE, CHUNK_SIZE, chunkCount } from './chunks.js?v=0.0.90';
+import { bindBindingSettings } from './binding-settings.js?v=0.0.90';
+import { getBindings,saveBindings } from './bindings.js?v=0.0.90';
+import { normalizeControls, DEFAULT_CONTROLS } from './wheel.js?v=0.0.90';
 
 export const CONTROLS_STORAGE_KEY = 'buzun.controls';
 export function loadControls(storage) {
@@ -64,7 +64,7 @@ export const CAMERA_STORAGE_KEY = 'buzun.invertCameraX';
 export function getInvertCameraX() {
   try { return window.localStorage.getItem(CAMERA_STORAGE_KEY) === '1'; } catch { return false; }
 }
-export function bindSettings({ initial, initialControls, initialBindings, initialAudio, initialInvertCameraX, onChange, onControlsChange, onBindingsChange, onAudioChange, onInvertCameraXChange, onOpen, onClose }) {
+export function bindSettings({ initial, initialControls, initialBindings, onSticksChange, initialAudio, initialInvertCameraX, onChange, onControlsChange, onBindingsChange, onAudioChange, onInvertCameraXChange, onOpen, onClose }) {
   const dialog = document.getElementById('settings-dialog');
   const openButton = document.getElementById('settings-button');
   const slider = document.getElementById('render-distance');
@@ -77,7 +77,7 @@ export function bindSettings({ initial, initialControls, initialBindings, initia
   const modes=[...dialog.querySelectorAll('input[name="steering-mode"]')];
   const rotations=[...dialog.querySelectorAll('input[name="steering-rotation"]')];
   const rotationGroup=document.getElementById('rotation-group');
-  const bindingSettings=bindBindingSettings({dialog,initial:initialBindings??getBindings(),onChange(next){
+  const bindingSettings=bindBindingSettings({dialog,onSticksChange,initial:initialBindings??getBindings(),onChange(next){
     try{saveBindings(window.localStorage,next)}catch{}
     onBindingsChange?.(next);
   }});

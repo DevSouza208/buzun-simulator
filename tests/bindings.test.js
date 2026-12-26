@@ -135,15 +135,15 @@ test('deslize, multitoque e cancelamento liberam os pedais',()=>mockInput(({root
   }));
   root.querySelectorAll=()=>buttons;
   const input=createInput(root);
-  const touch=(i,type,pointerId,clientX)=>buttons[i].dispatchEvent(Object.assign(new Event(type),{pointerId,clientX,clientY:30,pointerType:'touch'}));
-  touch(0,'pointerdown',1,0);
+  const touch=(i,type,pointerId,clientY)=>buttons[i].dispatchEvent(Object.assign(new Event(type),{pointerId,clientX:50,clientY,pointerType:'touch'}));
+  touch(0,'pointerdown',1,54);
   assert.equal(input.read().throttle,.1);
   touch(0,'pointermove',1,20);
   const partial=input.read().throttle;
   assert(partial>.1&&partial<1);
-  touch(1,'pointerdown',2,50);
+  touch(1,'pointerdown',2,15);
   assert.equal(input.read().brake,1);
-  touch(0,'pointerdown',3,50);
+  touch(0,'pointerdown',3,0);
   assert.equal(input.read().throttle,1);
   touch(0,'pointercancel',3,50);
   assert.equal(input.read().throttle,partial);
@@ -151,8 +151,26 @@ test('deslize, multitoque e cancelamento liberam os pedais',()=>mockInput(({root
   assert.equal(input.read().brake,0);
   touch(0,'pointermove',1,105);
   assert.equal(input.read().throttle,0);
-  touch(0,'pointermove',1,50);
+  touch(0,'pointermove',1,0);
   assert.equal(input.read().throttle,1);
   window.dispatchEvent(new Event('blur'));
   assert.equal(input.read().throttle,0);
+}));
+
+test('analógicos independentes preservam batente, gatilhos e comandos remapeados',()=>mockInput(({root,pad})=>{
+  const input=createInput(root);
+  pad.axes[0]=-.5;pad.axes[2]=.5;
+  assert.equal(input.read().steer,-.5);
+  assert.equal(input.read().orbit,.5);
+  input.setSticks({steer:50,camera:150,dead:25});
+  assert.equal(input.read().steer,-.25);
+  assert.equal(input.read().orbit,.75);
+  pad.axes[0]=1;pad.axes[2]=.2;pad.buttons[7].value=.12;
+  assert.equal(input.read().steer,1);
+  assert.equal(input.read().orbit,0);
+  assert.equal(input.read().throttle,.12);
+  input.setBindings({gamepad:{left:['axis:3:-'],orbitRight:['axis:1:+']}});
+  pad.axes=[0,.5,0,-.5];
+  assert.equal(input.read().steer,-.25);
+  assert.equal(input.read().orbit,.75);
 }));
