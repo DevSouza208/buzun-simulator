@@ -1,8 +1,8 @@
-import {mapView,zoomMap,chooseTeleport} from './map-navigation.js?v=0.0.84';
-import {MAP_SIZE,HALF_MAP,officialColorAt} from './official-map.js?v=0.0.84';
-import {urbanBaseElevation,urbanZoneAt,ZONES} from './official-urban.js?v=0.0.84';
-import {CHUNK_SIZE,chunkAt,chunkKey} from './chunks.js?v=0.0.84';
-import {ROADS,roadLength,sampleRoadRange} from './world.js?v=0.0.84';
+import {mapView,zoomMap,chooseTeleport} from './map-navigation.js?v=0.0.91';
+import {MAP_SIZE,HALF_MAP,OFFICIAL_SPAWNS,officialColorAt} from './official-map.js?v=0.0.91';
+import {urbanBaseElevation,urbanZoneAt,ZONES} from './official-urban.js?v=0.0.91';
+import {CHUNK_SIZE,chunkAt,chunkKey} from './chunks.js?v=0.0.91';
+import {ROADS,roadLength,sampleRoadRange} from './world.js?v=0.0.91';
 
 const clamp=(v,a,b)=>Math.max(a,Math.min(b,v));
 const cssSize=canvas=>{
@@ -52,12 +52,13 @@ function mapScale(ctx,w,h,scale){
 export function bindNavigationMap({official,network,cityIndex,getPlayer,validTeleport,onTeleport,onOpen,onClose}){
   const $=id=>document.getElementById(id);
   const mini=$('minimap-canvas'),button=$('minimap-button'),dialog=$('navigation-dialog'),full=$('navigation-canvas'),notice=$('navigation-notice');
-  const title=$('navigation-title');title.textContent=official?'Mapa oficial':'Zona de teste';
+  const title=$('navigation-title');title.textContent=official?'Enseada das Pontes':'Zona de teste';
   const roads=official?network.roads:ROADS.map(r=>({...r,lanes:1,samples:sampleRoadRange(r,0,roadLength(r),1.5)}));
   const layers=[
     {kind:'neighborhood',width:6,fill:'#d6dac8'},
     {kind:'local',width:7.2,fill:'#e4e6d6'},
-    {kind:'avenue',width:20.4,fill:'#a7c0c8'}
+    {kind:'avenue',width:20.4,fill:'#a7c0c8'},
+    {kind:'collector',width:13.6,fill:'#c7d7d3'}
   ].map(l=>({...l,path:roadPath(roads.filter(r=>(r.kind??'local')===l.kind))}));
   const lots=cityIndex&&!official?[...cityIndex.byChunk.values()].flat():[],buildingPath=new Path2D();
   for(const l of lots){l.polygon.forEach((p,i)=>i?buildingPath.lineTo(p.x,p.z):buildingPath.moveTo(p.x,p.z));buildingPath.closePath();}
@@ -69,7 +70,7 @@ export function bindNavigationMap({official,network,cityIndex,getPlayer,validTel
     for(let cz=start.z;cz<=end.z;cz++)for(let cx=start.x;cx<=end.x;cx++){
       for(const s of network.segments.get(chunkKey(cx,cz))??[]){
         if(seen.has(s))continue;seen.add(s);
-        const p=paths[s.road.kind==='avenue'?2:s.road.kind==='neighborhood'?0:1].path;
+        const p=paths[s.road.kind==='collector'?3:s.road.kind==='avenue'?2:s.road.kind==='neighborhood'?0:1].path;
         p.moveTo(s.a.x,s.a.z);p.lineTo(s.b.x,s.b.z);
       }
     }
@@ -97,6 +98,18 @@ export function bindNavigationMap({official,network,cityIndex,getPlayer,validTel
       drawStroke(ctx,l.path,line,l.fill);
     }
     ctx.restore();
+    if(official&&!small){
+      ctx.save();ctx.font='bold 12px system-ui';ctx.textAlign='center';
+      ctx.strokeStyle='#17352f';ctx.lineWidth=3;ctx.fillStyle='#fffbe8';
+      const labels=[];
+      for(const place of OFFICIAL_SPAWNS){
+        const {x,y}=view.toScreen(place.x,place.z),w=ctx.measureText(place.name).width/2+4;
+        if(x<w||x>width-w||y<24||y>height||labels.some(l=>Math.abs(l.y-y)<17&&Math.abs(l.x-x)<l.w+w))continue;
+        ctx.strokeText(place.name,x,y-11);ctx.fillText(place.name,x,y-11);
+        labels.push({x,y,w});
+      }
+      ctx.restore();
+    }
     const pos=view.toScreen(p.x,p.z);
     marker(ctx,pos.x,pos.y,p.yaw,small?9:12);
     ctx.font='700 12px system-ui';ctx.fillStyle='#f5f9ee';ctx.strokeStyle='#152821';ctx.lineWidth=3;ctx.textAlign='left';
@@ -114,7 +127,7 @@ export function bindNavigationMap({official,network,cityIndex,getPlayer,validTel
   }
   function fit(){
     const p=getPlayer();
-    viewState=official?{x:0,z:0,span:MAP_SIZE*1.035}:{x:(p.x+Math.max(-95,Math.min(65,p.x)))/2,z:(p.z+Math.max(-65,Math.min(65,p.z)))/2,span:Math.max(280,Math.abs(p.x)*2.3,Math.abs(p.z)*2.3)};
+    viewState=official?{x:470,z:-600,span:Math.max(3400,2*Math.abs(p.x-470)+160,2*Math.abs(p.z+600)+160)}:{x:(p.x+Math.max(-95,Math.min(65,p.x)))/2,z:(p.z+Math.max(-65,Math.min(65,p.z)))/2,span:Math.max(280,Math.abs(p.x)*2.3,Math.abs(p.z)*2.3)};
   }
   function open(){
     if(dialog.open)return;

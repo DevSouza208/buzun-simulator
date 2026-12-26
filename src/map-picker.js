@@ -1,6 +1,6 @@
-import { MAP_SIZE, HALF_MAP, OFFICIAL_SPAWNS, officialElevation, officialColorAt, readMapSelection } from './official-map.js?v=0.0.43';
+import { MAP_SIZE, HALF_MAP, OFFICIAL_SPAWNS, officialElevation, officialColorAt, readMapSelection } from './official-map.js?v=0.0.91';
 
-import {getRoadMapSpawn,getOfficialNetwork} from './official-roads.js?v=0.0.43';
+import {getRoadMapSpawn,getOfficialNetwork} from './official-roads.js?v=0.0.91';
 
 function drawOverview(canvas,spawnId) {
   const ctx=canvas.getContext('2d'),size=canvas.width;
@@ -17,13 +17,13 @@ function drawOverview(canvas,spawnId) {
   }
   ctx.putImageData(image,0,0);
   const network=getOfficialNetwork();
-  for(const kind of ['neighborhood','local','avenue']){
+  for(const kind of ['neighborhood','local','collector','avenue']){
     ctx.beginPath();
     for(const road of network.roads)if(road.kind===kind){
       road.samples.forEach((p,i)=>{const x=(p.x+HALF_MAP)/MAP_SIZE*size,z=(p.z+HALF_MAP)/MAP_SIZE*size;i?ctx.lineTo(x,z):ctx.moveTo(x,z);});
     }
-    ctx.strokeStyle=kind==='avenue'?'#48525a':kind==='local'?'#e8e5d2':'#b6c2b2';
-    ctx.lineWidth=kind==='avenue'?1.6:kind==='local'?.8:.45;ctx.stroke();
+    ctx.strokeStyle=kind==='avenue'?'#48525a':kind==='collector'?'#aec8c9':kind==='local'?'#e8e5d2':'#b6c2b2';
+    ctx.lineWidth=kind==='avenue'?1.6:kind==='collector'?1.2:kind==='local'?.8:.45;ctx.stroke();
   }
   for(const spawn of OFFICIAL_SPAWNS){
     const point=getRoadMapSpawn(spawn.id,network);
@@ -41,7 +41,7 @@ export function bindMapPicker({selection=readMapSelection(location.search),onOpe
     const option=document.createElement('option');option.value=spawn.id;option.textContent=spawn.name;select.append(option);
   }
   select.value=selection.spawn;
-  document.getElementById('map-current').textContent=selection.id==='official'?'Mapa oficial':'Zona de teste';
+  document.getElementById('map-current').textContent=selection.id==='official'?'Enseada das Pontes':'Zona de teste';
   test.textContent=selection.id==='test'?'Reiniciar zona de teste':'Entrar na zona de teste';
   official.textContent=selection.id==='official'?'Explorar região':'Entrar no mapa oficial';
   function open(){

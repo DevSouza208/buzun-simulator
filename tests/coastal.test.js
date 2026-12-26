@@ -1,0 +1,38 @@
+import assert from 'node:assert/strict';
+import {getOfficialNetwork,canDriveRoadMap,getRoadMapSpawn,officialRoadChunk,isRoadMapPassable} from '../src/official-roads.js';
+import {decodeOfficialLots,intersectsRoad,officialCityElevation,officialCityTerrainHeight} from '../src/official-city-layout.js';
+import {createEdits,emptyEdits} from '../src/map-edits.js';
+import {LOTS} from '../src/coastal-lots.js';
+import {siteParts} from '../src/coastal-sites.js';
+import {OFFICIAL_SPAWNS,isOfficialLand} from '../src/official-map.js';
+import {rectangle,collidesWithCity} from '../src/city-layout.js';
+import {chunkAt} from '../src/chunks.js';
+import {attachWalks} from '../src/walk-network.js';
+
+const net=getOfficialNetwork(),lots=decodeOfficialLots(LOTS,net);
+const {index}=createEdits(lots,net,emptyEdits());
+attachWalks(net,index,(x,z)=>officialCityTerrainHeight(x,z,index,net),(x,z)=>officialCityElevation(x,z,index,net));
+const visited=new Set([0]);
+for(const id of visited)for(const r of net.roads)if(r.a===id||r.b===id){visited.add(r.a);visited.add(r.b);}
+assert.equal(visited.size,net.nodes.length);
+assert.equal(new Set(lots.map(l=>l.modelIndex)).size,12);
+assert.ok(lots.length>5000);
+for(const o of siteParts())if(o.solid)assert.ok(!intersectsRoad(rectangle(o.x,o.z,0,o.w,o.d),net));
+for(const l of lots){
+  assert.ok(l.polygon.every(q=>isOfficialLand(q.x,q.z)));
+  assert.ok(!intersectsRoad(l.polygon,net));
+}
+for(const road of net.roads)assert.ok(road.samples.every(p=>isRoadMapPassable(p.x,p.z,net)));
+assert.ok(!isRoadMapPassable(-440,130,net));
+assert.ok(!isRoadMapPassable(182,310,net));
+assert.ok(isRoadMapPassable(-440,10,net));
+assert.ok(isRoadMapPassable(0,310,net));
+for(const s of OFFICIAL_SPAWNS){
+  const p=getRoadMapSpawn(s.id,net),c=chunkAt(p.x,p.z);
+  assert.ok(Math.hypot(s.x-p.x,s.z-p.z)<40);
+  assert.ok(canDriveRoadMap(p,undefined,net));
+  assert.ok(!collidesWithCity(index,p.x,p.z,p.yaw));
+  const data=officialRoadChunk(c.x,c.z,net);
+  for(const mesh of [data.asphalt,data.sidewalk,data.white,data.yellow])assert.ok(mesh.positions.every(Number.isFinite));
+  assert.ok(data.asphalt.positions.length);
+}

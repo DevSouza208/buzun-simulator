@@ -1,15 +1,17 @@
 import * as THREE from 'https://cdn.jsdelivr.net/npm/three@0.180.0/build/three.module.js';
-import {props,keyOf} from './map-edits.js?v=0.0.90';
-import { accessGeometry } from './city-access.js?v=0.0.90';
-import { terrainHeight } from './world.js?v=0.0.90';
-import { landscapeChunk } from './official-landscape.js?v=0.0.90';
-import { createChunkStream, chunkKey } from './chunks.js?v=0.0.90';
+import {props,keyOf} from './map-edits.js?v=0.0.91';
+import { accessGeometry } from './city-access.js?v=0.0.91';
+import { terrainHeight } from './world.js?v=0.0.91';
+import { landscapeChunk } from './official-landscape.js?v=0.0.91';
+import { createChunkStream, chunkKey } from './chunks.js?v=0.0.91';
 
 // Modelos GLB são carregados uma vez por tipo; cada chunk usa instâncias
 // que compartilham geometria e materiais. A direção não depende da rede.
 export function createCity(scene,index,{shadows=true,heightAt=terrainHeight,network=null}={}){
   const group=new THREE.Group();group.name='city-chunks';scene.add(group);
   const unitBox=new THREE.BoxGeometry(1,1,1);
+  const shapes={box:unitBox,round:new THREE.CylinderGeometry(.5,.5,1,20),cone:new THREE.ConeGeometry(.5,1,12)};
+  const siteMaterial=new THREE.MeshStandardMaterial({roughness:.82});
   const accessMaterial=new THREE.MeshLambertMaterial({color:'#b6b4a8',side:THREE.DoubleSide});
   const foundationMaterial=new THREE.MeshLambertMaterial({color:'#a9aaa0'});
   const fallbackMaterials=Object.fromEntries(Object.entries({
@@ -95,8 +97,24 @@ export function createCity(scene,index,{shadows=true,heightAt=terrainHeight,netw
         landscape.push({...o,model,scale:model.scale,y:heightAt(o.x,o.z)});
       }
 
-      if(!lots.length&&!landscape.length)return null;
+      const sites=index.siteChunks?.get(chunkKey(cx,cz))??[];
+      if(!lots.length&&!landscape.length&&!sites.length)return null;
       const chunk=new THREE.Group();chunk.name='city:'+cx+','+cz;group.add(chunk);
+      for(const [shape,geometry] of Object.entries(shapes)){
+        const parts=sites.filter(o=>o.shape===shape);
+        if(!parts.length)continue;
+        const mesh=new THREE.InstancedMesh(geometry,siteMaterial,parts.length);
+        parts.forEach((o,i)=>{
+          const base=Array.isArray(o.base)?heightAt(...o.base):o.base??heightAt(o.x,o.z);
+          helper.position.set(o.x,base+o.y+o.h/2,o.z);
+          helper.rotation.set(0,0,o.angle);
+          helper.scale.set(o.w,o.h,o.d);
+          helper.updateMatrix();
+          mesh.setMatrixAt(i,helper.matrix);
+          mesh.setColorAt(i,new THREE.Color(o.color));
+        });
+        mesh.castShadow=typeof shadows==='function'?shadows():shadows;mesh.userData.buildingShadow=true;mesh.receiveShadow=true;chunk.add(mesh);
+      }
       if(lots.length)instance(chunk,unitBox,foundationMaterial,lots,l=>({
         position:[l.x,(l.base+l.bottom)/2,l.z],scale:[l.width,l.base-l.bottom,l.depth]
       }),false);

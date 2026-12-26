@@ -1,11 +1,11 @@
 // Deterministic landscaping on the same road, coastal and lot indices.
 // Only the requested chunk creates any geometry or model instances.
-import {CHUNK_SIZE} from './chunks.js?v=0.0.43';
-import {rectangle} from './city-layout.js?v=0.0.43';
-import {intersectConvex} from './road-surface.js?v=0.0.43';
-import {polyBounds,chunksForBounds,intersectsRoad} from './official-city-layout.js?v=0.0.43';
-import {coastDistance,isOfficialLand} from './official-map.js?v=0.0.43';
-import {urbanZoneAt,isBuildingZone,ZONES} from './official-urban.js?v=0.0.43';
+import {CHUNK_SIZE} from './chunks.js?v=0.0.91';
+import {rectangle} from './city-layout.js?v=0.0.91';
+import {intersectConvex} from './road-surface.js?v=0.0.91';
+import {polyBounds,chunksForBounds,intersectsRoad} from './official-city-layout.js?v=0.0.91';
+import {coastDistance,isOfficialLand} from './official-map.js?v=0.0.91';
+import {urbanZoneAt,isBuildingZone,ZONES} from './official-urban.js?v=0.0.91';
 
 // Avalanche each seed so neighboring cells and model/position rolls are independent.
 function hash(x,z,s=0){
@@ -39,7 +39,9 @@ export function landscapeChunk(cx,cz,index,network,heightAt){
     const z=baseZ+(j+.5)*cell+(hash(gx,gz,2)-.5)*2.3;
     const zone=urbanZoneAt(x,z),park=[ZONES.park,ZONES.grass,ZONES.cemetery].includes(zone);
     if(!park&&!isBuildingZone(zone))continue;
-    const density=park?.74:zone===ZONES.industrial?.23:zone===ZONES.urban?.48:.57;
+    if(zone===ZONES.park&&(Math.abs(x+102)<5||Math.abs(z+90)<5||Math.hypot(x+102,z+90)<20||Math.hypot(Math.abs(x+102)-56,Math.abs(z+90)-50)<13))continue;
+    if(zone===ZONES.cemetery&&x>558&&x<752)continue;
+    const density=zone===ZONES.grass?.025:park?.2:zone===ZONES.industrial?.04:zone===ZONES.urban?.06:.12;
     if(r>density||!isOfficialLand(x,z)||coastDistance(x,z)<3)continue;
     const roll=hash(gx,gz,3);
     const model=roll<(park?.42:.11)?LANDSCAPE_MODELS.pine:

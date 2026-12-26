@@ -1,13 +1,13 @@
-// Metric road network digitized from the original hand-drawn zoning map.
+// Metric road network for Enseada das Pontes.
 // Independent of WebGL. The index contains only vector geometry, never
 // millions of world cells; fine triangulation is generated per active chunk.
-import {curbHeight,curbWalls} from './curbs.js?v=0.0.43';
-import { ROAD_SOURCE_SIZE, ROAD_NODES, ROAD_EDGES } from './official-road-data.js?v=0.0.43';
-import { CHUNK_SIZE, chunkAt,chunkKey } from './chunks.js?v=0.0.43';
-import { MAP_SIZE, HALF_MAP, SEA_LEVEL, OFFICIAL_SPAWNS, officialElevation, officialTerrainHeight, constrainCoast, coastDistance, isOfficialLand, canDriveOfficial, stopAtOfficialBoundary } from './official-map.js?v=0.0.43';
-import { buildInfillGraph } from './official-infill.js?v=0.0.43';
-import { urbanBaseElevation,officialDistrictAt } from './official-urban.js?v=0.0.43';
-import { ribbonPolygons,isCovered,pointInConvex,indexFootprints,surfaceTiles,meshFromTiles } from './road-surface.js?v=0.0.43';
+import {curbHeight,curbWalls} from './curbs.js?v=0.0.91';
+import {coastalGraph} from './coastal-plan.js?v=0.0.91';
+import { CHUNK_SIZE, chunkAt,chunkKey } from './chunks.js?v=0.0.91';
+import { MAP_SIZE, HALF_MAP, SEA_LEVEL, OFFICIAL_SPAWNS, officialElevation, officialTerrainHeight, constrainCoast, coastDistance, isOfficialLand, canDriveOfficial, stopAtOfficialBoundary } from './official-map.js?v=0.0.91';
+
+import { urbanBaseElevation,officialDistrictAt } from './official-urban.js?v=0.0.91';
+import { ribbonPolygons,isCovered,pointInConvex,indexFootprints,surfaceTiles,meshFromTiles } from './road-surface.js?v=0.0.91';
 
 export const ROAD_TYPES=Object.freeze({
   avenue:{width:20.4,lanes:3,sidewalk:2.5},
@@ -18,9 +18,6 @@ export const ROAD_TYPES=Object.freeze({
 export const BRIDGE_LEVEL=3.4;
 export const PAVEMENT_LIFT=.055;
 export const HUMP_HEIGHT=.09, HUMP_LENGTH=4, HUMP_SPACING=110;
-const [SOURCE_WIDTH,SOURCE_HEIGHT]=ROAD_SOURCE_SIZE;
-const scale=MAP_SIZE/(SOURCE_WIDTH-1);
-const toWorld=([x,z])=>({x:x*scale-HALF_MAP,z:(z-(SOURCE_HEIGHT-1)/2)*scale});
 const lerp=(a,b,t)=>({x:a.x+(b.x-a.x)*t,z:a.z+(b.z-a.z)*t});
 const distance=(a,b)=>Math.hypot(b.x-a.x,b.z-a.z);
 const clamp=(x,a,b)=>Math.max(a,Math.min(b,x));
@@ -119,39 +116,28 @@ function groupApproaches(approaches){
 // every branch meet at the same altitude. Two shortest-path envelopes bound
 // each sample from above/below; their midpoint retains the terrain shape
 // without reproducing abrupt raster-height jumps.
-const QUAY_ROADS=new Set([26,35,66,72,93,106,147,212,234,42,64,81,97,116,135,149,188,202,213,215,243].map(i=>'road-'+i));
-const BEACH_ROADS=new Set([230,248,258,259,261,262,263].map(i=>'road-'+i));
-function gradeCap(roads){
-  let cap=Infinity;
-  // Waterfront decks stay close to water level. Limit the whole reach,
-  // including its shared intersection nodes, before grade envelopes.
-  if(roads.some(r=>QUAY_ROADS.has(r.id)))cap=4.2;
-  if(roads.some(r=>BEACH_ROADS.has(r.id)))cap=Math.min(cap,5.2);
-  return cap;
-}
-function gradeTarget(p,roads){return Math.max(BRIDGE_LEVEL,Math.min(officialElevation(p.x,p.z),gradeCap(roads)));
-}
+function gradeTarget(p){return Math.max(BRIDGE_LEVEL,officialElevation(p.x,p.z));}
 function gradeProfiles(roads,nodes){
-  const vertices=nodes.map(n=>({y:gradeTarget(n,n.roads),cap:gradeCap(n.roads),links:[]}));
+  const vertices=nodes.map(n=>({y:gradeTarget(n),links:[]}));
   for(const r of roads){
     let prev=r.a;
     r.samples.forEach((p,i)=>{
-      const id=i===0?r.a:i===r.samples.length-1?r.b:vertices.push({y:gradeTarget(p,[r]),cap:gradeCap([r]),links:[]})-1;
+      const id=i===0?r.a:i===r.samples.length-1?r.b:vertices.push({y:gradeTarget(p),links:[]})-1;
       p.profileId=id;
       if(i){const cost=(p.s-r.samples[i-1].s)*(r.kind==='avenue'?.10:.13);vertices[prev].links.push([id,cost]);vertices[id].links.push([prev,cost]);}
       prev=id;
     });
   }
-  function envelope(sign,hardCaps=false){
-    const values=vertices.map(v=>hardCaps?v.cap:v.y*sign),heap=[];
+  function envelope(sign){
+    const values=vertices.map(v=>v.y*sign),heap=[];
     function push(id,value){let i=heap.length;heap.push([id,value]);while(i>0){const p=(i-1)>>1;if(heap[p][1]<=value)break;heap[i]=heap[p];i=p;heap[i]=[id,value];}}
     function pop(){const first=heap[0],last=heap.pop();if(heap.length){let i=0;while(i*2+1<heap.length){let c=i*2+1;if(c+1<heap.length&&heap[c+1][1]<heap[c][1])c++;if(heap[c][1]>=last[1])break;heap[i]=heap[c];i=c;}heap[i]=last;}return first;}
     values.forEach((v,i)=>{if(Number.isFinite(v))push(i,v);});
     while(heap.length){const [id,value]=pop();if(value!==values[id])continue;for(const [other,cost] of vertices[id].links){const next=value+cost;if(next<values[other]){values[other]=next;push(other,next);}}}
     return values;
   }
-  const lower=envelope(1),upper=envelope(-1),waterfrontCeiling=envelope(1,true);
-  for(const r of roads)for(const p of r.samples)p.y=Math.min((lower[p.profileId]-upper[p.profileId])/2,waterfrontCeiling[p.profileId]);
+  const lower=envelope(1),upper=envelope(-1);
+  for(const r of roads)for(const p of r.samples)p.y=(lower[p.profileId]-upper[p.profileId])/2;
 }
 const PROFILE_STEP=4,PROFILE_CACHE_LIMIT=40000;
 function profileGrid(network,x,z){
@@ -275,10 +261,10 @@ export function officialRoadSurfaceHeight(x,z,network=getOfficialNetwork()){
   return officialRoadBase(x,z,network)+triangleHeight(x,z,(a,b)=>humpVertex(a,b,network));
 }
 export function createOfficialBasePaths(){
-  const nodes=ROAD_NODES.map((p,id)=>({...toWorld(p),id,roads:[],radius:0}));
-  const roads=ROAD_EDGES.map((e,i)=>{
-    const kind=e.kind==='avenue'?'avenue':'local',type=ROAD_TYPES[kind];
-    const samples=smoothSamples(e.points.map(toWorld));
+  const {nodes,edges}=coastalGraph();
+  const roads=edges.map((e,i)=>{
+    const kind=e.kind,type=ROAD_TYPES[kind];
+    const samples=smoothSamples(e.points);
     const road={id:'road-'+i,a:e.a,b:e.b,kind,...type,samples,length:samples.at(-1).s,markStart:0,markEnd:samples.at(-1).s};
     for(const ni of [e.a,e.b]){nodes[ni].roads.push(road);nodes[ni].radius=Math.max(nodes[ni].radius,road.width/2+1.0);}
     return road;
@@ -286,9 +272,8 @@ export function createOfficialBasePaths(){
   gradeProfiles(roads,nodes);
   return {nodes,roads};
 }
-export function createOfficialNetwork({infill=true}={}){
-  const base=createOfficialBasePaths();
-  const {nodes,roads,parents}=infill?buildInfillGraph(base.nodes,base.roads):{...base,parents:base.roads};
+export function createOfficialNetwork(){
+  const {nodes,roads}=createOfficialBasePaths(),parents=roads;
   const profileIndex=new Map(),profileCache=new Map();
   const asphalt=new Map(),sidewalk=new Map(),segments=new Map(),paint=new Map(),signalIndex=new Map(),lampIndex=new Map(),bridgeIndex=new Map();
   for(const road of roads){

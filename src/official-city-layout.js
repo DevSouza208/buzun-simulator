@@ -1,14 +1,15 @@
-import {doorLink} from './door-links.js?v=0.0.43';
-import {alleyHeight,projection} from './paving.js?v=0.0.43';
-import {coastDistance,constrainCoast} from './official-map.js?v=0.0.43';
+import {siteParts} from './coastal-sites.js?v=0.0.91';
+import {doorLink} from './door-links.js?v=0.0.91';
+import {alleyHeight,projection} from './paving.js?v=0.0.91';
+import {coastDistance,constrainCoast} from './official-map.js?v=0.0.91';
 // Fixed metric lots for the authored road network. Low-cost CPU descriptors;
 // buildings, pads and entrances are rendered only in the active chunks.
-import {CITY_MODELS} from './city-models.js?v=0.0.43';
-import {rectangle,indexCity} from './city-layout.js?v=0.0.43';
-import {facadeSize,localToWorld} from './city-access.js?v=0.0.43';
-import {addCurbCut,pointAtRoad,roadTerrainElevation,isOfficialPaved} from './official-roads.js?v=0.0.43';
-import {chunkAt,chunkKey,CHUNK_SIZE} from './chunks.js?v=0.0.43';
-import {intersectConvex,pointInConvex} from './road-surface.js?v=0.0.43';
+import {CITY_MODELS} from './city-models.js?v=0.0.91';
+import {rectangle,indexCity} from './city-layout.js?v=0.0.91';
+import {facadeSize,localToWorld} from './city-access.js?v=0.0.91';
+import {addCurbCut,pointAtRoad,roadTerrainElevation,isOfficialPaved} from './official-roads.js?v=0.0.91';
+import {chunkAt,chunkKey,CHUNK_SIZE} from './chunks.js?v=0.0.91';
+import {intersectConvex,pointInConvex} from './road-surface.js?v=0.0.91';
 
 export const LOT_RECORD_BYTES=9;
 const PAD_MARGIN=.75,PAD_BLEND=4.5;
@@ -129,6 +130,16 @@ export function createOfficialCityIndex(lots,network,target={}){
   const index=Object.assign(target,indexCity(lots)),padChunks=new Map(),cache=new Map();
   index.padChunks=padChunks;
   network.garages=new Map();
+  index.siteChunks=new Map();
+  for(const part of siteParts()){
+    const c=chunkAt(part.x,part.z),key=chunkKey(c.x,c.z);
+    if(!index.siteChunks.has(key))index.siteChunks.set(key,[]);
+    index.siteChunks.get(key).push(part);
+    if(part.solid){
+      const polygon=rectangle(part.x,part.z,0,part.w,part.d),bounds=polyBounds(polygon);
+      indexBounds(index.collisionChunks,bounds,{...part,width:part.w,depth:part.d,yaw:0,polygon,bounds});
+    }
+  }
   for(const l of lots)for(const door of l.model.entrances){
     if(door.kind!=='garage')continue;
     if(!l.manual){
