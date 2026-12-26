@@ -1,13 +1,13 @@
 // Metric road network for Enseada das Pontes.
 // Independent of WebGL. The index contains only vector geometry, never
 // millions of world cells; fine triangulation is generated per active chunk.
-import {curbHeight,curbWalls} from './curbs.js?v=0.0.92';
-import {coastalGraph} from './coastal-plan.js?v=0.0.92';
-import { CHUNK_SIZE, chunkAt,chunkKey } from './chunks.js?v=0.0.92';
-import { MAP_SIZE, HALF_MAP, SEA_LEVEL, OFFICIAL_SPAWNS, officialElevation, officialTerrainHeight, constrainCoast, coastDistance, isOfficialLand, canDriveOfficial, stopAtOfficialBoundary } from './official-map.js?v=0.0.92';
+import {curbHeight,curbWalls} from './curbs.js?v=0.0.93';
+import {coastalGraph} from './coastal-plan.js?v=0.0.93';
+import { CHUNK_SIZE, chunkAt,chunkKey } from './chunks.js?v=0.0.93';
+import { MAP_SIZE, HALF_MAP, SEA_LEVEL, OFFICIAL_SPAWNS, officialElevation, officialTerrainHeight, constrainCoast, coastDistance, isOfficialLand, canDriveOfficial, stopAtOfficialBoundary } from './official-map.js?v=0.0.93';
 
-import { urbanBaseElevation,officialDistrictAt } from './official-urban.js?v=0.0.92';
-import { ribbonPolygons,isCovered,pointInConvex,indexFootprints,surfaceTiles,meshFromTiles } from './road-surface.js?v=0.0.92';
+import { urbanBaseElevation,officialDistrictAt } from './official-urban.js?v=0.0.93';
+import { ribbonPolygons,isCovered,pointInConvex,indexFootprints,surfaceTiles,meshFromTiles } from './road-surface.js?v=0.0.93';
 
 export const ROAD_TYPES=Object.freeze({
   avenue:{width:20.4,lanes:3,sidewalk:2.5},
@@ -17,7 +17,7 @@ export const ROAD_TYPES=Object.freeze({
 });
 export const BRIDGE_LEVEL=3.4;
 export const PAVEMENT_LIFT=.055;
-export const HUMP_HEIGHT=.09, HUMP_LENGTH=4, HUMP_SPACING=110;
+export const HUMP_HEIGHT=.16, HUMP_LENGTH=3.6, HUMP_SPACING=110;
 const lerp=(a,b,t)=>({x:a.x+(b.x-a.x)*t,z:a.z+(b.z-a.z)*t});
 const distance=(a,b)=>Math.hypot(b.x-a.x,b.z-a.z);
 const clamp=(x,a,b)=>Math.max(a,Math.min(b,x));
@@ -241,7 +241,7 @@ function installResidentialHumps(network){
         {x:p.x-p.tx*halfLength-p.tz*half,z:p.z-p.tz*halfLength+p.tx*half}];
       const hump={x:p.x,z:p.z,tx:p.tx,tz:p.tz,s,roadId:road.id,half,halfLength,polygon};
       humps.push(hump);put(humpIndex,hump);
-      for(const off of [-1.25,0,1.25])
+      for(const off of [-halfLength*.62,0,halfLength*.62])
         for(const e of band(road,s+off-.19,s+off+.19,-half+.28,half-.28))put(humpPaint,e);
       last=s;
     }
@@ -253,7 +253,9 @@ function humpVertex(x,z,network){
   for(const h of entriesAt(network.humpIndex,x,z)){
     const dx=x-h.x,dz=z-h.z,along=Math.abs(dx*h.tx+dz*h.tz),across=Math.abs(-dx*h.tz+dz*h.tx);
     if(along>=h.halfLength||across>h.half+.01)continue;
-    height=Math.max(height,HUMP_HEIGHT*(1+Math.cos(Math.PI*along/h.halfLength))/2);
+    // A short crest keeps the one-metre mesh from shaving off the peak on diagonals.
+    const ramp=Math.max(0,along-.4)/(h.halfLength-.4);
+    height=Math.max(height,HUMP_HEIGHT*(1+Math.cos(Math.PI*ramp))/2);
   }
   return height;
 }

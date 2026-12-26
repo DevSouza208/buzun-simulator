@@ -1,5 +1,5 @@
 import assert from 'node:assert/strict';
-import {getOfficialNetwork,canDriveRoadMap,getRoadMapSpawn,officialRoadChunk,isRoadMapPassable} from '../src/official-roads.js';
+import {officialRoadSurfaceHeight,officialRoadBase,HUMP_HEIGHT,getOfficialNetwork,canDriveRoadMap,getRoadMapSpawn,officialRoadChunk,isRoadMapPassable} from '../src/official-roads.js';
 import {decodeOfficialLots,intersectsRoad,officialCityElevation,officialCityTerrainHeight} from '../src/official-city-layout.js';
 import {createEdits,emptyEdits} from '../src/map-edits.js';
 import {LOTS} from '../src/coastal-lots.js';
@@ -43,3 +43,17 @@ assert.ok(lots.filter(l=>net.roads[l.roadIndex].kind==='neighborhood').length>20
 assert.ok(alleys.some(r=>r.samples.some(p=>p.y>12)));
 assert.ok(alleys.some(r=>net.nodes[r.b].roads.length===1));
 for(const r of alleys)assert.ok(net.nodes[r.a].roads.length>=3);
+// Measure both tire paths, including diagonals and off-grid crests.
+assert.ok(net.humps.length);
+for(const h of net.humps){
+  let peak=0;
+  for(let i=-10;i<=10;i++){
+    let axle=0;
+    for(const w of [-.75,.75]){
+      const x=h.x+i*.1*h.tx-w*h.tz,z=h.z+i*.1*h.tz+w*h.tx;
+      axle+=(officialRoadSurfaceHeight(x,z,net)-officialRoadBase(x,z,net))/2;
+    }
+    peak=Math.max(peak,axle);
+  }
+  assert.ok(peak>=.14&&peak<=HUMP_HEIGHT+1e-6);
+}
