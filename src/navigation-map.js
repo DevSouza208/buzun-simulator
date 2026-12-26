@@ -1,8 +1,8 @@
-import {mapView,zoomMap,chooseTeleport} from './map-navigation.js?v=0.0.91';
-import {MAP_SIZE,HALF_MAP,OFFICIAL_SPAWNS,officialColorAt} from './official-map.js?v=0.0.91';
-import {urbanBaseElevation,urbanZoneAt,ZONES} from './official-urban.js?v=0.0.91';
-import {CHUNK_SIZE,chunkAt,chunkKey} from './chunks.js?v=0.0.91';
-import {ROADS,roadLength,sampleRoadRange} from './world.js?v=0.0.91';
+import {mapView,zoomMap,chooseTeleport} from './map-navigation.js?v=0.0.92';
+import {MAP_SIZE,HALF_MAP,OFFICIAL_SPAWNS,officialColorAt} from './official-map.js?v=0.0.92';
+import {urbanBaseElevation,urbanZoneAt,ZONES} from './official-urban.js?v=0.0.92';
+import {CHUNK_SIZE,chunkAt,chunkKey} from './chunks.js?v=0.0.92';
+import {ROADS,roadLength,sampleRoadRange} from './world.js?v=0.0.92';
 
 const clamp=(v,a,b)=>Math.max(a,Math.min(b,v));
 const cssSize=canvas=>{
@@ -55,7 +55,7 @@ export function bindNavigationMap({official,network,cityIndex,getPlayer,validTel
   const title=$('navigation-title');title.textContent=official?'Enseada das Pontes':'Zona de teste';
   const roads=official?network.roads:ROADS.map(r=>({...r,lanes:1,samples:sampleRoadRange(r,0,roadLength(r),1.5)}));
   const layers=[
-    {kind:'neighborhood',width:6,fill:'#d6dac8'},
+    {kind:'neighborhood',width:4.6,fill:'#d6dac8'},
     {kind:'local',width:7.2,fill:'#e4e6d6'},
     {kind:'avenue',width:20.4,fill:'#a7c0c8'},
     {kind:'collector',width:13.6,fill:'#c7d7d3'}
@@ -85,6 +85,19 @@ export function bindNavigationMap({official,network,cityIndex,getPlayer,validTel
     if(official){
       raster??=renderTerrain();
       ctx.drawImage(raster,-HALF_MAP,-HALF_MAP,MAP_SIZE,MAP_SIZE);
+      if(!small&&view.scale>.42&&cityIndex){
+        const a=view.toWorld(0,0),b=view.toWorld(width,height);
+        const first=chunkAt(a.x-15,a.z-15),last=chunkAt(b.x+15,b.z+15);
+        ctx.beginPath();
+        for(let z=first.z;z<=last.z;z++)for(let x=first.x;x<=last.x;x++){
+          for(const lot of cityIndex.byChunk.get(chunkKey(x,z))??[]){
+            lot.polygon.forEach((q,i)=>i?ctx.lineTo(q.x,q.z):ctx.moveTo(q.x,q.z));
+            ctx.closePath();
+          }
+        }
+        ctx.fillStyle='#dedcca';ctx.fill();
+        ctx.strokeStyle='#516b5d';ctx.lineWidth=.75/view.scale;ctx.stroke();
+      }
     }else{
       ctx.fillStyle='#86a27a';ctx.fillRect(-10000,-10000,20000,20000);
       ctx.fillStyle='#43574e';ctx.fill(buildingPath);

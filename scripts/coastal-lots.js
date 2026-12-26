@@ -11,17 +11,22 @@ const net=getOfficialNetwork(),occupied=new Map(),records=[];
 for(const [roadIndex,r] of net.roads.entries()){
   if(r.length>180)continue;
   for(const side of [-1,1]){
-    let next=net.nodes[r.a].radius+5;
-    for(let s=next+4;s<r.length-net.nodes[r.b].radius-7;s+=2){
+    const alley=r.kind==='neighborhood';
+    let next=net.nodes[r.a].radius+2;
+    for(let s=next+3;s<r.length-net.nodes[r.b].radius-5;s+=1){
       const p=pointAtRoad(r,s),reach=side*(r.width/2+r.sidewalk+7);
       const zone=officialDistrictAt(p.x-p.tz*reach,p.z+p.tx*reach);
       if(!zone)continue;
       const choices=zone==='commercial'?[4,5,6,7,8]:zone==='industrial'?[9,10,11]:[0,1,2,3];
-      const modelIndex=choices[Math.floor((.5+.499*Math.sin(s*17.41+roadIndex*12.98+side*9.7))*choices.length)];
+      // Pick the frontage before advancing the cursor. Rerolling every metre
+      // favors the narrowest model and can exclude wide buildings entirely.
+      const hash=Math.sin(next*17.41+roadIndex*12.98+side*9.7)*43758.5453;
+      const modelIndex=choices[Math.floor((hash-Math.floor(hash))*choices.length)];
       const {width,depth}=facadeSize(CITY_MODELS[modelIndex]);
       if(s-width/2<next)continue;
-      const setback=Math.round((r.width/2+r.sidewalk+depth/2+2.5)*10)/10;
-      const pad=+r.samples[Math.round(s/r.length*(r.samples.length-1))].y.toFixed(1);
+      const setback=Math.round((r.width/2+r.sidewalk+depth/2+(alley?1.6:2.2))*10)/10;
+      const i=r.samples.findIndex(q=>q.s>=s),a=r.samples[i-1],b=r.samples[i];
+      const pad=+(a.y+(b.y-a.y)*(s-a.s)/(b.s-a.s)).toFixed(1);
       const lot=makeOfficialLot(net,{roadIndex,s,side,modelIndex,setback,pad},records.length);
       const poly=lot.lotPolygon,bounds=polyBounds(poly);
       if(poly.some(q=>coastDistance(q.x,q.z)<10||officialDistrictAt(q.x,q.z)!==zone))continue;
@@ -31,7 +36,7 @@ for(const [roadIndex,r] of net.roads.entries()){
       buf.writeUInt16LE(roadIndex);buf.writeUInt16LE(Math.round(s*10),2);
       buf[4]=modelIndex|(side<0?128:0);
       buf.writeUInt16LE(Math.round(setback*10),5);buf.writeUInt16LE(Math.round(pad*10),7);
-      records.push(buf);next=s+width/2+1.5;
+      records.push(buf);next=s+width/2+1.2;
     }
   }
 }

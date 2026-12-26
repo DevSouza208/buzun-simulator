@@ -36,3 +36,10 @@ for(const s of OFFICIAL_SPAWNS){
   for(const mesh of [data.asphalt,data.sidewalk,data.white,data.yellow])assert.ok(mesh.positions.every(Number.isFinite));
   assert.ok(data.asphalt.positions.length);
 }
+// Inner streets must be reachable, populated and follow the urban hills.
+const alleys=net.roads.filter(r=>r.kind==='neighborhood');
+assert.ok(alleys.length>=180);
+assert.ok(lots.filter(l=>net.roads[l.roadIndex].kind==='neighborhood').length>2000);
+assert.ok(alleys.some(r=>r.samples.some(p=>p.y>12)));
+assert.ok(alleys.some(r=>net.nodes[r.b].roads.length===1));
+for(const r of alleys)assert.ok(net.nodes[r.a].roads.length>=3);

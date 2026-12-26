@@ -1,4 +1,4 @@
-import {places} from './coastal-plan.js?v=0.0.91';
+import {places,reserves} from './coastal-plan.js?v=0.0.92';
 export const MAP_SIZE=6000,HALF_MAP=3000,SEA_LEVEL=0,HEIGHT_SAMPLE_SPACING=1;
 export const BIOMES=Object.freeze({sea:0,land:1,beach:2,rock:3,mountain:4});
 const smooth=t=>{t=Math.max(0,Math.min(1,t));return t*t*(3-2*t)};
@@ -28,6 +28,16 @@ export function officialElevation(x,z){
     const r=pitRadius(x,z);
     const terrace=6+9*smooth((r-120)/15)+10*smooth((r-188)/14)+10*smooth((r-254)/16);
     h+=(terrace-h)*smooth((440-r)/135);
+  }
+  // Broad inland hills, tapering to level sites along the waterfront.
+  if(x>=-900&&x<=890&&z>=-620&&z<=820){
+    const hill=(cx,cz,r)=>Math.exp(-((x-cx)**2+(z-cz)**2)/(r*r));
+    const rise=11*hill(-681,-228,182)+14*hill(251,-318,212)+
+      8*hill(-146,546,162)+12*hill(617,552,188)+6*hill(678,93,160);
+    const edge=Math.min(x+900,890-x,z+620,820-z,Math.abs(x+440)-26,Math.abs(z-310)-26);
+    let weight=smooth(edge/168);
+    for(const [,l,t,r,b] of reserves)weight*=smooth(Math.hypot(Math.max(l-x,0,x-r),Math.max(t-z,0,z-b))/135);
+    h+=rise*weight;
   }
   return constrainCoast(x,z,h);
 }

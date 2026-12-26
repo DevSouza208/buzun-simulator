@@ -1,19 +1,19 @@
 // Metric road network for Enseada das Pontes.
 // Independent of WebGL. The index contains only vector geometry, never
 // millions of world cells; fine triangulation is generated per active chunk.
-import {curbHeight,curbWalls} from './curbs.js?v=0.0.91';
-import {coastalGraph} from './coastal-plan.js?v=0.0.91';
-import { CHUNK_SIZE, chunkAt,chunkKey } from './chunks.js?v=0.0.91';
-import { MAP_SIZE, HALF_MAP, SEA_LEVEL, OFFICIAL_SPAWNS, officialElevation, officialTerrainHeight, constrainCoast, coastDistance, isOfficialLand, canDriveOfficial, stopAtOfficialBoundary } from './official-map.js?v=0.0.91';
+import {curbHeight,curbWalls} from './curbs.js?v=0.0.92';
+import {coastalGraph} from './coastal-plan.js?v=0.0.92';
+import { CHUNK_SIZE, chunkAt,chunkKey } from './chunks.js?v=0.0.92';
+import { MAP_SIZE, HALF_MAP, SEA_LEVEL, OFFICIAL_SPAWNS, officialElevation, officialTerrainHeight, constrainCoast, coastDistance, isOfficialLand, canDriveOfficial, stopAtOfficialBoundary } from './official-map.js?v=0.0.92';
 
-import { urbanBaseElevation,officialDistrictAt } from './official-urban.js?v=0.0.91';
-import { ribbonPolygons,isCovered,pointInConvex,indexFootprints,surfaceTiles,meshFromTiles } from './road-surface.js?v=0.0.91';
+import { urbanBaseElevation,officialDistrictAt } from './official-urban.js?v=0.0.92';
+import { ribbonPolygons,isCovered,pointInConvex,indexFootprints,surfaceTiles,meshFromTiles } from './road-surface.js?v=0.0.92';
 
 export const ROAD_TYPES=Object.freeze({
   avenue:{width:20.4,lanes:3,sidewalk:2.5},
   collector:{width:13.6,lanes:2,sidewalk:2},
   local:{width:7.2,lanes:1,sidewalk:2},
-  neighborhood:{width:6,lanes:1,sidewalk:1.6},
+  neighborhood:{width:4.6,lanes:1,sidewalk:1.4},
 });
 export const BRIDGE_LEVEL=3.4;
 export const PAVEMENT_LIFT=.055;
@@ -307,7 +307,7 @@ export function createOfficialNetwork(){
   }
   const approaches=[],plans=[],crossings=new Map();
   for(const node of nodes){
-    if(node.roads.length<3)continue;
+    if(node.roads.length<3||node.roads.some(r=>r.kind==='neighborhood'))continue;
     const signalized=!node.infill||node.roads.some(r=>r.kind==='avenue');
     const atNode=[];
     for(const road of node.roads){
@@ -470,7 +470,7 @@ export function prepareOfficialRoadChunk(cx,cz,network=getOfficialNetwork()){
   const source=network.segments.get(key)??[],paint=network.paint.get(key)??[],humpPaint=network.humpPaint.get(key)??[];
   const signals=network.signalIndex.get(key)??[],lamps=network.lampIndex.get(key)??[],sourceBridges=network.bridgeIndex.get(key)??[];
   if(!all.length&&!sidewalk.length&&!source.length&&!paint.length&&!signals.length&&!lamps.length&&!sourceBridges.length&&!network.hasWalks?.(key))return null;
-  const compact=({road,a,b})=>({a,b,road:{id:road.id,width:road.width,sidewalk:road.sidewalk,lanes:road.lanes,markStart:road.markStart,markEnd:road.markEnd}});
+  const compact=({road,a,b})=>({a,b,road:{id:road.id,kind:road.kind,width:road.width,sidewalk:road.sidewalk,lanes:road.lanes,markStart:road.markStart,markEnd:road.markEnd}});
   const heights=new Float64Array((CHUNK_SIZE+1)**2),bumps=new Float32Array(heights.length),walks=new Float64Array(heights.length);
   for(let z=0;z<=CHUNK_SIZE;z++)for(let x=0;x<=CHUNK_SIZE;x++){
     const i=z*(CHUNK_SIZE+1)+x,wx=cx*CHUNK_SIZE+x,wz=cz*CHUNK_SIZE+z;
@@ -492,6 +492,7 @@ export function buildOfficialRoadChunk(input){
   const white=[...paint],yellow=[...humpPaint];
   const surfaceAt=(x,z)=>heightAt(x,z,true);
   for(const seg of segs){
+    if(seg.road.kind==='neighborhood')continue;
     const {road}=seg,half=road.width/2,solid=1e6;
     for(const side of [-1,1]){
       const edge=side*(half-.18);
