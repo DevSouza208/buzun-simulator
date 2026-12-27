@@ -1,13 +1,13 @@
 // Pure traffic network and bounded simulator. Distances are world metres;
 // limits are authored in dashboard km/h, converted with the same driving curve.
-import {pointAtRoad} from './official-roads.js?v=0.0.131';
-import {chunkAt,chunkKey} from './chunks.js?v=0.0.131';
-import {pointInConvex,intersectConvex} from './road-surface.js?v=0.0.131';
-import {rectangle} from './city-layout.js?v=0.0.131';
-import {lightAt} from './traffic.js?v=0.0.131';
-import {gameKphToWorldKph,worldKphToGameKph} from './driving.js?v=0.0.131';
+import {pointAtRoad} from './official-roads.js?v=0.0.132';
+import {chunkAt,chunkKey} from './chunks.js?v=0.0.132';
+import {pointInConvex,intersectConvex} from './road-surface.js?v=0.0.132';
+import {rectangle} from './city-layout.js?v=0.0.132';
+import {lightAt} from './traffic.js?v=0.0.132';
+import {gameKphToWorldKph,worldKphToGameKph} from './driving.js?v=0.0.132';
 
-import {collisionBody,bodyPosition,resolveVehicleContact} from './vehicle-collision.js?v=0.0.131';
+import {collisionBody,bodyPosition,resolveVehicleContact} from './vehicle-collision.js?v=0.0.132';
 
 const clamp=(v,a,b)=>Math.max(a,Math.min(b,v));
 const mix=(a,b,t)=>a+(b-a)*t;
@@ -212,7 +212,7 @@ export function createTrafficSimulation(graph,{maxCars=24,random=Math.random}={}
     const normal=list.filter(e=>!e.optional),optional=list.filter(e=>e.optional);
     const choices=optional.length&&normal.length?(random()<.14?optional:normal):list;
     car.planned=choices.length?choices[Math.floor(random()*choices.length)]:null;
-    car.intent=null;car.approachAt=null;car.prepared=false;
+    car.intent=null;car.approachAt=null;car.prepared=false;car.signalCheck=null;
     return car.planned;
   }
   function pose(car){
@@ -279,14 +279,34 @@ export function createTrafficSimulation(graph,{maxCars=24,random=Math.random}={}
   function signalState(car,signalTime){
     const light=car.lane.signal;return light?.plan?lightAt(light.plan,light.group,signalTime):'green';
   }
-  function allowed(car,edge,signalTime,player){
+  // Read the light at the last comfortable braking point, not on the
+  // crosswalk. A green decision survives yellow, but never a red entry.
+  // If a queue/obstacle forces the driver to stop, the decision expires.
+  function checkLight(car,signalTime,player){
+    const lane=car.lane,edge=car.planned;
+    if(!lane.signal?.plan||edge?.to.kind!=='turn'){car.signalCheck=null;return;}
+    const state=signalState(car,signalTime),remain=lane.length-car.t;
+    const checkDistance=Math.max(14,car.speed**2/(2*car.profile.brake)+car.speed*.45+3);
+    if(car.signalCheck?.edge!==edge)car.signalCheck=null;
+    if(state==='red'||state==='yellow'&&car.speed<.5){car.signalCheck=null;return;}
+    if(state==='green'&&remain<=checkDistance&&car.speed>.5&&allowed(car,edge,signalTime,player,true))
+      car.signalCheck={edge,go:true};
+  }
+  function allowed(car,edge,signalTime,player,predict=false){
     if(!edge)return false;
     const path=edge.to;
     if(path.kind==='turn'){
-      const state=signalState(car,signalTime),stopDist=car.speed**2/(2*car.profile.brake);
-      if(state==='red'||state==='yellow'&&stopDist<car.lane.length-car.t-2)return false;
-      if(cars.some(o=>o!==car&&o.lane.kind==='turn'&&o.lane.node===path.node&&
-        (o.lane===path?o.t<Math.max(11,car.speed*.8):path.conflicts.has(o.lane.id))))return false;
+      const state=signalState(car,signalTime);
+      if(state==='red'||state==='yellow'&&!(car.signalCheck?.edge===edge&&car.signalCheck.go))return false;
+      const arrival=predict&&car.speed>1?Math.max(0,car.lane.length-car.t-8)/car.speed:0;
+      if(cars.some(o=>{
+        if(o===car||o.lane.kind!=='turn'||o.lane.node!==path.node)return false;
+        const clearance=o.lane===path?Math.max(11,car.speed*.8)-o.t:path.conflicts.has(o.lane.id)?o.lane.length-o.t:0;
+        if(clearance<=0)return false;
+        // Anticipate moving traffic clearing the junction by our arrival.
+        // At the actual entrance always require real clearance.
+        return !arrival||o.crash||o.speed<1||clearance/o.speed+1>arrival;
+      }))return false;
       // At unsignalized junctions, use arrival order; simultaneous arrivals
       // favour through/right movements over left turns. One ordering avoids
       // two drivers yielding forever. Only cars with a usable exit contend.
@@ -373,7 +393,7 @@ export function createTrafficSimulation(graph,{maxCars=24,random=Math.random}={}
       if(car.speed>.15)car.change.elapsed+=h;
       if(car.change.elapsed>=car.change.duration){
         const {to,edge}=car.change;car.lane=to;car.change=null;
-        car.planned=edge;car.cooldown=4;car.approachAt=null;
+        car.planned=edge;car.cooldown=4;car.approachAt=null;car.signalCheck=null;
       }
       return;
     }
@@ -406,7 +426,7 @@ export function createTrafficSimulation(graph,{maxCars=24,random=Math.random}={}
     const hasStop=Number.isFinite(lane.stopAt),atStop=hasStop?Math.max(0,lane.stopAt-2.6):null;
     if(hasStop&&(!car.stopSatisfied||!allowed(car,edge,signalTime,player)&&car.t<=atStop+.1))
       stop=Math.max(0,atStop-car.t);
-    else if(!allowed(car,edge,signalTime,player))stop=Math.max(0,remain-2.6);
+    else if(!allowed(car,edge,signalTime,player,true))stop=Math.max(0,remain-2.6);
     else desired=Math.min(desired,Math.sqrt((edge.to.entryLimit??edge.to.limit)**2+2*profile.brake*Math.max(0,remain-1)));
     if(Number.isFinite(stop))desired=Math.min(desired,Math.sqrt(2*profile.brake*stop));
     // Local following and player detection: use forward projection instead of
@@ -443,13 +463,21 @@ export function createTrafficSimulation(graph,{maxCars=24,random=Math.random}={}
     for(const car of cars){
       if(car.crash){car.stalled=car.speed<.2?car.stalled+h:0;continue;}
       car.prev={x:car.x,z:car.z,yaw:car.yaw};
-      const prior={lane:car.lane,t:car.t,planned:car.planned,change:car.change?{...car.change}:null,intent:car.intent?{...car.intent}:null,stopTimer:car.stopTimer,stopSatisfied:car.stopSatisfied,prepared:car.prepared,approachAt:car.approachAt,cooldown:car.cooldown};
+      const prior={lane:car.lane,t:car.t,planned:car.planned,change:car.change?{...car.change}:null,intent:car.intent?{...car.intent}:null,stopTimer:car.stopTimer,stopSatisfied:car.stopSatisfied,prepared:car.prepared,approachAt:car.approachAt,cooldown:car.cooldown,signalCheck:car.signalCheck};
       car.cooldown=Math.max(0,car.cooldown-h);
       car.decision-=h;
-      if(car.decision<=0){car.decision=2+random()*3;decide(car,player,signalTime);}
+      // Do not wait for the random lane-change timer when a junction
+      // enters the planning horizon. Complete the manoeuvre before signalling the turn.
+      const remain=car.lane.length-car.t;
+      const planningRange=Math.max(125,car.lane.limit*8.5);
+      const planNow=!car.prepared&&!car.change&&!car.intent&&car.cooldown<=0&&car.t>=8&&
+        car.lane.adjacent?.length&&remain<=planningRange&&
+        remain>=Math.max(28,car.speed*(CHANGE_DURATION+SIGNAL_LEAD+1));
+      if(car.decision<=0||planNow){car.decision=2+random()*3;decide(car,player,signalTime);}
       updateLaneChange(car,h,player);
       const changingTo=car.change?.to??car.intent?.to;
-      car.signal=changingTo?Math.sign(changingTo.index-car.lane.index):car.lane.kind==='turn'?car.lane.turn:car.planned&&car.lane.length-car.t<Math.max(30,car.speed*2.4)?car.planned.turn:0;
+      car.signal=changingTo?Math.sign(changingTo.index-car.lane.index):car.lane.kind==='turn'?car.lane.turn:car.planned&&car.lane.length-car.t<Math.max(45,car.speed*3.5)?car.planned.turn:0;
+      checkLight(car,signalTime,player);
       if(Number.isFinite(car.lane.stopAt)&&!car.stopSatisfied){
         const at=car.lane.stopAt-2.6;
         if(car.t>=at-.15&&car.speed<.15){car.stopTimer+=h;if(car.stopTimer>=.9)car.stopSatisfied=true;}

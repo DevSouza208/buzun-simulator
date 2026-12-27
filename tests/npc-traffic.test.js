@@ -34,7 +34,7 @@ test('carro freia no vermelho, aguarda e avança no verde com seta na conversão
   const edge=lane.next.find(e=>e.turn!==0),plan=lane.signal.plan,group=lane.signal.group;
   let red=0,green=0;while(lightAt(plan,group,red)!=='red')red++;while(lightAt(plan,group,green)!=='green')green++;
   const sim=createTrafficSimulation(graph,{random:()=>.2});
-  const car=sim.addCar(lane,lane.length-45,12);car.planned=edge;car.decision=1e6;
+  const car=sim.addCar(lane,lane.length-45,12);car.planned=edge;car.decision=1e6;car.prepared=true;
   let signaled=false;
   for(let i=0;i<160;i++){sim.step(.1,null,red);signaled||=car.signal===edge.turn;}
   assert.equal(car.lane,lane);
@@ -48,13 +48,13 @@ test('motoristas preservam distância, freiam para lombada e não ultrapassam li
   const original=graph.lanes.find(l=>l.length>150&&l.next.length);
   const lane={...original,humps:[65]};
   const sim=createTrafficSimulation(graph,{random:()=>.2});
-  const car=sim.addCar(lane,12,0);car.decision=1e6;
+  const car=sim.addCar(lane,12,0);car.decision=1e6;car.prepared=true;
   let slowed=false;for(let i=0;i<180;i++){sim.step(.1,null,0);if(car.lane===lane){
     assert.ok(car.speed<=lane.limit+.01);
     if(car.t>=62&&car.t<=68){slowed=true;assert.ok(worldKphToGameKph(car.speed*3.6)<15);}
   }}assert.ok(slowed);
-  sim.clear();const lead=sim.addCar(lane,lane.length-6,0);lead.planned=null;lead.decision=1e6;
-  const follow=sim.addCar(lane,lane.length-50,10);follow.planned=null;follow.decision=1e6;
+  sim.clear();const lead=sim.addCar(lane,lane.length-6,0);lead.planned=null;lead.decision=1e6;lead.prepared=true;
+  const follow=sim.addCar(lane,lane.length-50,10);follow.planned=null;follow.decision=1e6;follow.prepared=true;
   for(let i=0;i<180;i++)sim.step(.1,null,0);
   assert.ok(lead.t-follow.t>=3.8);
   assert.ok(follow.speed<.5&&lead.speed<.5);
@@ -90,7 +90,7 @@ test('alça da praça tem lombada física, placa PARE e espera obrigatória ante
   assert.equal(asphalt(signs[0].x,signs[0].z),false);
   const c=chunkAt(signs[0].x,signs[0].z),g=buildOfficialRoadChunk(prepareOfficialRoadChunk(c.x,c.z,network));
   assert.equal(g.stops.length,1);
-  const sim=createTrafficSimulation(graph,{random:()=>.2}),car=sim.addCar(lane,15,8);car.decision=1e6;
+  const sim=createTrafficSimulation(graph,{random:()=>.2}),car=sim.addCar(lane,15,8);car.decision=1e6;car.prepared=true;
   let waiting=0,passed=false;
   for(let i=0;i<300;i++){
     sim.step(.1,null,100);
@@ -140,7 +140,7 @@ test('NPC espera carro rápido passar antes de trocar de faixa, inclusive se pre
   const outer=graph.lanes.find(l=>l.id==='road-0:1:1:1'),inner=outer.adjacent[0];
   const sim=createTrafficSimulation(graph,{random:()=>.2});
   const car=sim.addCar(outer,100,14),rear=sim.addCar(inner,65,32),player={...lanePose(outer,140),speed:0};
-  car.decision=0;rear.decision=1e6;
+  car.decision=0;rear.decision=1e6;rear.prepared=true;
   let changed=false,waited=false;
   for(let i=0;i<110;i++){
     sim.step(.1,player,0);
@@ -172,9 +172,9 @@ test('cruzamento sem semáforo dá passagem ao primeiro e impede movimentos conf
   assert.ok(b);
   const eb=b.next.find(e=>ea.to.conflicts.has(e.to.id)),la={...a,signal:null},lb={...b,signal:null};
   const sim=createTrafficSimulation(graph,{random:()=>.2}),first=sim.addCar(la,la.length-3,0);
-  first.planned=ea;first.decision=1e6;
+  first.planned=ea;first.decision=1e6;first.prepared=true;
   sim.step(.1,null,0);
-  const second=sim.addCar(lb,lb.length-3,0);second.planned=eb;second.decision=1e6;
+  const second=sim.addCar(lb,lb.length-3,0);second.planned=eb;second.decision=1e6;second.prepared=true;
   let firstEntry=false,secondEntry=false;
   for(let i=0;i<200;i++){
     sim.step(.1,null,0);
@@ -204,7 +204,7 @@ test('três pontas de avenida e dois retornos centrais completam todas as faixas
 test('NPC percorre cada retorno terminal sem desaparecer nem sair do asfalto',()=>{
   for(const lane of graph.lanes.filter(l=>l.next.some(e=>e.to.uturn&&!e.to.median))){
     const edge=lane.next.find(e=>e.to.uturn),sim=createTrafficSimulation(graph,{random:()=>.2}),car=sim.addCar(lane,lane.length-4,2);
-    car.planned=edge;car.decision=1e6;
+    car.planned=edge;car.decision=1e6;car.prepared=true;
     let entered=false,exited=false;
     for(let i=0;i<250;i++){
       sim.step(.1,null,0);
@@ -222,7 +222,7 @@ test('retorno no canteiro espera tráfego contrário passar e não cria bloqueio
   const e=incoming.next.find(e=>e.to.median),exit=e.to.next[0].to;
   const opposing=graph.lanes.find(l=>l.next.some(e=>e.to===exit));
   const sim=createTrafficSimulation(graph,{random:()=>.2}),car=sim.addCar(incoming,incoming.length-3,0),other=sim.addCar(opposing,1,12);
-  car.planned=e;car.decision=1e6;other.planned=opposing.next.find(e=>e.to===exit);other.decision=1e6;
+  car.planned=e;car.decision=1e6;car.prepared=true;other.planned=opposing.next.find(e=>e.to===exit);other.decision=1e6;other.prepared=true;
   let passed=false,turned=false;
   for(let i=0;i<250;i++){
     sim.step(.1,null,0);
@@ -234,7 +234,7 @@ test('retorno no canteiro espera tráfego contrário passar e não cria bloqueio
   // turns instead of blocking the opening indefinitely.
   const pair=graph.lanes.filter(l=>l.next.some(e=>e.to.node==='median-return-0'&&e.to.median));
   sim.clear();
-  const cars=pair.map(l=>{const c=sim.addCar(l,l.length-5,0);c.planned=l.next.find(e=>e.to.median);c.decision=1e6;return c;});
+  const cars=pair.map(l=>{const c=sim.addCar(l,l.length-5,0);c.planned=l.next.find(e=>e.to.median);c.decision=1e6;c.prepared=true;return c;});
   const entered=new Set();
   for(let i=0;i<300;i++){sim.step(.1,null,0);for(const c of cars)if(c.lane.median)entered.add(c.id);}
   assert.equal(entered.size,2);
@@ -248,7 +248,7 @@ test('Praça da Luz: fila no verde atravessa enquanto a alça aguarda no PARE e 
   const sim=createTrafficSimulation(graph,{random:()=>.2});
   const first=sim.addCar(main,main.length-3,0),second=sim.addCar(main,main.length-10,0);
   const entry=sim.addCar(ramp,ramp.stopAt-2.6,0);
-  for(const c of [first,second]){c.planned=edge;c.decision=1e6;}entry.decision=1e6;
+  for(const c of [first,second]){c.planned=edge;c.decision=1e6;c.prepared=true;}entry.decision=1e6;entry.prepared=true;
   let firstPassed=false,secondPassed=false,rampPassed=false,halted=false;
   for(let i=0;i<260;i++){
     sim.step(.1,null,green);
@@ -259,4 +259,68 @@ test('Praça da Luz: fila no verde atravessa enquanto a alça aguarda no PARE e 
   }
   assert.ok(halted&&rampPassed&&!sim.cars.some(c=>c.crash));
   assert.ok(edge.to.duration<12,'não aplicar velocidade da curva mais apertada à travessia toda');
+});
+
+test('verde decidido antes da faixa permite avançar no amarelo sem parar; amarelo inicial exige parada',()=>{
+  const lane=graph.lanes.find(l=>l.id==='road-0:1:1:1');
+  const edge=lane.next.find(e=>e.to.kind==='turn'&&!e.turn);
+  const {plan,group}=lane.signal;
+  const phaseStart=plan.groups.indexOf(group)*19-plan.offset;
+  const green=phaseStart+14.8,yellow=phaseStart+15.1,red=phaseStart+18.1;
+  assert.equal(lightAt(plan,group,green),'green');
+  assert.equal(lightAt(plan,group,yellow),'yellow');
+  const run=(initial)=>{
+    const sim=createTrafficSimulation(graph,{random:()=>.2});
+    const car=sim.addCar(lane,lane.length-25,17);car.planned=edge;car.prepared=true;car.decision=1e6;
+    sim.step(.1,null,initial);
+    let minSpeed=car.speed;
+    for(let i=0;i<27;i++){sim.step(.1,null,yellow);minSpeed=Math.min(minSpeed,car.speed);}
+    return {sim,car,minSpeed};
+  };
+  const committed=run(green);
+  assert.notEqual(committed.car.lane,lane);
+  assert.ok(committed.minSpeed>10);
+  const waiting=run(yellow);
+  assert.equal(waiting.car.lane,lane);
+  for(let i=0;i<30;i++)waiting.sim.step(.1,null,red);
+  assert.equal(waiting.car.lane,lane);
+  assert.ok(waiting.car.speed<.2&&lane.length-waiting.car.t>=2);
+  for(let i=0;i<50;i++)waiting.sim.step(.1,null,green);
+  assert.notEqual(waiting.car.lane,lane);
+});
+
+test('conversão escolhida e seta acionada antes de chegar ao cruzamento sem esperar timer aleatório',()=>{
+  const outer=graph.lanes.find(l=>l.id==='road-0:1:1:1');
+  const sim=createTrafficSimulation(graph,{random:()=>.2});
+  const car=sim.addCar(outer,outer.length-150,17);
+  car.decision=10;
+  const {plan,group}=outer.signal;
+  const green=plan.groups.indexOf(group)*19-plan.offset+1;
+  sim.step(.1,null,green);
+  assert.ok(car.prepared&&car.intent?.edge.turn===-1);
+  assert.equal(car.signal,-1);
+  let arrived=false,indicated=false,minSpeed=Infinity;
+  for(let i=0;i<150;i++){
+    if(car.lane.kind==='lane'&&car.planned?.turn===-1&&car.signal===-1&&car.lane.length-car.t>30)indicated=true;
+    sim.step(.1,null,green);
+    minSpeed=Math.min(minSpeed,car.speed);
+    if(car.lane.kind==='turn'){arrived=true;assert.equal(car.lane.turn,-1);break;}
+  }
+  assert.ok(arrived&&indicated&&minSpeed>1);
+});
+
+test('via livre no verde não exige parada nem quebra compromisso entrando no vermelho',()=>{
+  const lane=graph.lanes.find(l=>l.id==='road-0:1:1:1');
+  const edge=lane.next.find(e=>e.to.kind==='turn'&&!e.turn),{plan,group}=lane.signal;
+  const start=plan.groups.indexOf(group)*19-plan.offset;
+  const sim=createTrafficSimulation(graph,{random:()=>.2});
+  const car=sim.addCar(lane,lane.length-65,22);car.planned=edge;car.prepared=true;car.decision=1e6;
+  let min=Infinity;
+  for(let i=0;i<80&&car.lane===lane;i++){sim.step(.1,null,start+3);min=Math.min(min,car.speed);}
+  assert.equal(car.lane,edge.to);assert.ok(min>15);
+  sim.clear();
+  const late=sim.addCar(lane,lane.length-25,17);late.planned=edge;late.prepared=true;late.decision=1e6;
+  sim.step(.1,null,start+14.9);assert.ok(late.signalCheck?.go);
+  for(let i=0;i<70;i++)sim.step(.1,null,start+18.5);
+  assert.equal(late.lane,lane);assert.ok(late.speed<.2);
 });
