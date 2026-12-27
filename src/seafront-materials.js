@@ -1,3 +1,4 @@
+import {urban} from './urban-texture.js?v=0.0.107';
 import * as T from 'three';
 
 // One tile shared by all chunks. RG = height gradients, B = cavity AO, A = height.
@@ -30,7 +31,8 @@ const shared=`
 varying vec3 coastPos;
 uniform float coastNight, coastTime;
 uniform bool coastDetail, coastDepth, coastLight, coastWater;
-uniform sampler2D coastTile;
+uniform sampler2D coastTile, urbanMap;
+uniform bool urbanEnabled;
 float coastHash(vec2 p){
   vec3 v=fract(vec3(p.xyx)*vec3(.1031,.1030,.0973));
   v+=dot(v,v.yzx+33.33);
@@ -67,6 +69,17 @@ const surface=`
   }
 `;
 const facade=`
+  if(urbanEnabled && coastMat<.5 && abs(coastN.y)<.45){
+    float finish=coastHash(vec2(coastSeed,17.));
+    vec4 facing=texture2D(urbanMap,coastUV*.5);
+    if(coastSize.y>9. && finish>.42){
+      diffuseColor.rgb*=.39+.92*facing.b;
+    }else if(coastSize.y>.72 && coastSize.y<1.1 && coastSize.x>2.){
+      diffuseColor.rgb*=.32+1.03*facing.b;
+    }else{
+      diffuseColor.rgb*=.82+.28*facing.r;
+    }
+  }
   if(coastDetail && coastMat<.5){
     float baseDist=(coastLocal.y+.5)*coastSize.y;
     float wallShade=smoothstep(0.,1.6,baseDist);
@@ -77,7 +90,7 @@ const facade=`
     }
     if(coastN.y<-.8)coastAO*=.68;
   }
-  if(coastMat>.5 && coastMat<1.5 && (coastDetail||coastLight)){
+  if(coastMat>.5 && coastMat<1.5 && (coastDetail||coastLight||urbanEnabled)){
     vec2 pane=coastLocal.xy+.5;
     float wide=step(8.,coastSize.x);
     float bays=mix(1.,6.,wide);
@@ -100,6 +113,16 @@ const facade=`
       roughnessFactor=.18;
       coastGlow=sky*(.09+.19*fresnel)*(1.-coastNight)*frame;
     }
+    if(urbanEnabled){
+      float slats=inside.y*14.;
+      float visibility=1.-smoothstep(.16,.55,fwidth(slats));
+      float shade=1.-smoothstep(.30,.46,abs(fract(slats)-.5));
+      float covering=step(.54,choice)*smoothstep(.42,.52,inside.y)*visibility;
+      diffuseColor.rgb=mix(diffuseColor.rgb,vec3(.39,.43,.41),covering*shade*.66);
+      float bar=1.-smoothstep(.013,.024,abs(pane.y-.78));
+      diffuseColor.rgb*=mix(.36,1.,frame)*(1.-wide*bar*.55*coastNear);
+      frame*=1.-wide*bar*.8*coastNear;
+    }
     if(coastLight && choice>.48-wide*.21){
       vec3 lamp=mix(vec3(1.,.46,.16),vec3(1.,.81,.48),fract(choice*7.));
       coastGlow+=lamp*frame*coastNight*(1.1+.38*choice)*(.55+.45*pane.y)*(1.-.36*curtain-.5*blind);
@@ -110,6 +133,14 @@ const facade=`
   }
 `;
 const beach=`
+  if(urbanEnabled){
+    vec4 grains=texture2D(urbanMap,coastPos.xz*.27);
+    if(coastPos.z< -9.75){
+      diffuseColor.rgb*=.64+.56*grains.r+(texture2D(coastTile,coastPos.xz*.17).a-.5)*.46;
+    }else if(coastPos.z>15.7){
+      diffuseColor.rgb*=.78+.34*grains.r;
+    }
+  }
   if(coastDetail && coastPos.z>15.7){
     float d=shoreDistance(coastPos.xz);
     float wetSand=1.-smoothstep(0.,5.,d+.36*sin(coastTime+coastPos.x));
@@ -140,7 +171,7 @@ export function seafrontMaterials(config){
     const building=kind==='facade';
     material.customProgramCacheKey=()=> 'orla-'+kind;
     material.onBeforeCompile=s=>{
-      Object.assign(s.uniforms,uniforms);
+      Object.assign(s.uniforms,uniforms,urban);
       const vars=building?facadeVarying:'';
       s.vertexShader='varying vec3 coastPos;\n'+vars+(building?'attribute float finishKind;\n':'')+s.vertexShader.replace('#include <project_vertex>',`
         #include <project_vertex>

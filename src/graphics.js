@@ -1,7 +1,9 @@
+import {urban,updateUrban} from './urban-texture.js?v=0.0.107';
 import * as T from 'three';
-import { createFinish } from './finish.js?v=0.0.106';
+import { createFinish } from './finish.js?v=0.0.107';
 
 const options=[
+  ['urban','Texturas urbanas','Pedras do calçadão, placas de concreto, asfalto e revestimentos das fachadas.'],
   ['calmCamera','Câmera suave','Visão mais alta e distante, com atraso nas curvas e desfoque reduzido.'],
   ['smoothDrive','Condução progressiva','Suaviza o volante e a aceleração. Mantém a resposta do freio.'],
   ['suspension','Balanço da carroceria','Realça o peso do veículo nas curvas, arrancadas e frenagens.'],
@@ -24,7 +26,7 @@ const options=[
 ];
 export function bindGraphics(mobile,hdr){
   const key='buzun.graphics.1',root=document.getElementById('graphics');
-  const defaults={calmCamera:true,smoothDrive:true,suspension:true,coast:true,depth:!mobile,windows:true,surf:true,sun:!mobile,aces:true,detail:true,coat:!mobile,normals:!mobile,grain:!mobile};
+  const defaults={urban:true,calmCamera:true,smoothDrive:true,suspension:true,coast:true,depth:!mobile,windows:true,surf:true,sun:!mobile,aces:true,detail:true,coat:!mobile,normals:!mobile,grain:!mobile};
   const config={},inputs={};
   let saved={};
   try{saved=JSON.parse(localStorage.getItem(key))||{}}catch{}
@@ -111,7 +113,8 @@ export function createGraphics(renderer,scene,camera,sun,sky,config,hdr,lighting
     if(previousCar!==car||mode!==next){
       prepareCar(car,config,lighting);mode=next;previousCar=car;finish.reset();
     }
-    const road=config.normals||config.wet||config.mirror;
+    updateUrban(config.urban);
+    const road=config.urban||config.normals||config.wet||config.mirror;
     const nextRoad=String(road);
     if(nextRoad!==roadMode){
       // Reuse the original Lambert materials when the effects are off.
@@ -168,11 +171,13 @@ function surface(base,asphalt,uniforms){
   mat.userData.baseRoad=base;
   mat.customProgramCacheKey=()=>asphalt?'pavement':'stone';
   mat.onBeforeCompile=s=>{
-    Object.assign(s.uniforms,uniforms);
+    Object.assign(s.uniforms,uniforms,urban);
     s.vertexShader='varying vec3 roadPoint;\n'+s.vertexShader.replace('#include <project_vertex>',
       '#include <project_vertex>\nroadPoint=(modelMatrix*vec4(transformed,1.)).xyz;');
     s.fragmentShader=`
       uniform vec3 roadFlags;
+      uniform sampler2D urbanMap;
+      uniform bool urbanEnabled;
       uniform sampler2D fissures, mirrorMap;
       uniform mat4 mirrorVP;
       varying vec3 roadPoint;
@@ -191,13 +196,25 @@ function surface(base,asphalt,uniforms){
       vec2 groundUV=roadPoint.xz;
       float patchiness=field(groundUV*.21)*.78+field(groundUV*.85)*.22;
       #ifdef ROAD_ASPHALT
+      if(urbanEnabled){
+        vec2 gritUV=groundUV*.32;
+        float grit=texture2D(urbanMap,gritUV).r;
+        float mottling=texture2D(urbanMap,groundUV*.073).r;
+        diffuseColor.rgb*=1.+(grit-.65)*.92+(mottling-.65)*.45+(patchiness-.5)*.25;
+      }
       if(roadFlags.y>.5){
         roughnessFactor=mix(.85,.2,smoothstep(.47,.56,patchiness));
         roughnessFactor=mix(roughnessFactor,.025,smoothstep(.67,.72,patchiness));
         diffuseColor.rgb*=mix(.55,1.,roughnessFactor/.85);
       }
+      #else
+      if(urbanEnabled){
+        vec4 tile=texture2D(urbanMap,groundUV*.25);
+        float stone=groundUV.y>6.79 ? tile.a : tile.g;
+        diffuseColor.rgb*=(.22+1.15*stone)*(.94+.12*patchiness);
+      }
       #endif
-    `).replace('#include <normal_fragment_maps>',`
+    `).replace('#include <normal_fragment_maps>' ,`
       #include <normal_fragment_maps>
       if(roadFlags.x>.5){
         vec4 relief=texture2D(fissures,groundUV*.126+patchiness*.18);
