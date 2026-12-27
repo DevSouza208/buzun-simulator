@@ -112,3 +112,34 @@ test('Canal e Ipês integram a malha, com três pontes e canal aberto sob o tabu
   }
   assert.ok(beachfrontLots(network).every(l=>l.lotPolygon.every(p=>canalDistance(p.x,p.z)>0)));
 });
+
+test('Orla e Luz: curvas tangentes nos dois cantos e calçadão contínuo',async()=>{
+  const {pointInConvex}=await import('../src/road-surface.js');
+  const {pointAtRoad}=await import('../src/official-roads.js');
+  const node=network.nodes[4];
+  const covered=(index,x,z)=>{const c=chunkAt(x,z);return (index.get(chunkKey(c.x,c.z))??[]).some(e=>pointInConvex(e.polygon,x,z));};
+  const fans=[...new Set([...network.asphalt.values()].flat())].filter(e=>e.roadId==='node-4');
+  assert.ok(fans.some(e=>e.polygon.every(p=>p.x<node.x)));
+  assert.ok(fans.some(e=>e.polygon.some(p=>p.x>node.x)));
+  for(let x=node.x-44;x<=node.x+30;x+=.5){
+    assert.ok(covered(network.asphalt,x,6.7));
+    assert.equal(covered(network.asphalt,x,7),false);
+    assert.ok(covered(network.sidewalk,x,12));
+  }
+  for(const entry of fans){
+    const c=entry.polygon.reduce((sum,p)=>({x:sum.x+p.x/3,z:sum.z+p.z/3}),{x:0,z:0});
+    assert.ok(covered(network.sidewalk,c.x,c.z));
+  }
+  const approaches=network.approaches.filter(a=>a.nodeId===node.id);
+  assert.equal(approaches.length,3);
+  assert.ok(approaches.every(a=>a.signal));
+  for(const a of approaches){
+    const r=a.road,p=pointAtRoad(r,r.a===node.id?r.markStart:r.markEnd);
+    assert.ok(Math.hypot(p.x-node.x,p.z-node.z)>15);
+  }
+  for(const x of [655,685,705])for(const z of [-10,5]){
+    const c=chunkAt(x,z),g=buildOfficialRoadChunk(prepareOfficialRoadChunk(c.x,c.z,network));
+    assert.ok(g.asphalt.indices.length&&g.sidewalk.indices.length);
+    assert.ok(g.asphalt.positions.every(Number.isFinite)&&g.sidewalk.positions.every(Number.isFinite));
+  }
+});

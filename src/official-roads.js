@@ -1,16 +1,16 @@
-import {canalDistance} from './canal-avenues.js?v=0.0.121';
-import {EAST,plaza} from './diagonal.js?v=0.0.121';
-import {AXIS,LENGTH,ISLAND,LANE,WALK,breaks,gardens} from './boulevard.js?v=0.0.121';
+import {canalDistance} from './canal-avenues.js?v=0.0.122';
+import {EAST,plaza} from './diagonal.js?v=0.0.122';
+import {AXIS,LENGTH,ISLAND,LANE,WALK,breaks,gardens} from './boulevard.js?v=0.0.122';
 // Boulevard and beachfront promenade.
 // Independent of WebGL. The index contains only vector geometry, never
 // millions of world cells; fine triangulation is generated per active chunk.
-import {curbHeight,curbWalls} from './curbs.js?v=0.0.121';
-import {coastalGraph,PROMENADE,END} from './orla.js?v=0.0.121';
-import { CHUNK_SIZE, chunkAt,chunkKey } from './chunks.js?v=0.0.121';
-import { MAP_SIZE, HALF_MAP, SEA_LEVEL, OFFICIAL_SPAWNS, officialElevation, officialTerrainHeight, constrainCoast, coastDistance, isOfficialLand, canDriveOfficial, stopAtOfficialBoundary } from './official-map.js?v=0.0.121';
+import {curbHeight,curbWalls} from './curbs.js?v=0.0.122';
+import {coastalGraph,PROMENADE,END} from './orla.js?v=0.0.122';
+import { CHUNK_SIZE, chunkAt,chunkKey } from './chunks.js?v=0.0.122';
+import { MAP_SIZE, HALF_MAP, SEA_LEVEL, OFFICIAL_SPAWNS, officialElevation, officialTerrainHeight, constrainCoast, coastDistance, isOfficialLand, canDriveOfficial, stopAtOfficialBoundary } from './official-map.js?v=0.0.122';
 
-import { urbanBaseElevation,officialDistrictAt } from './official-urban.js?v=0.0.121';
-import { ribbonPolygons,isCovered,pointInConvex,indexFootprints,surfaceTiles,meshFromTiles } from './road-surface.js?v=0.0.121';
+import { urbanBaseElevation,officialDistrictAt } from './official-urban.js?v=0.0.122';
+import { ribbonPolygons,isCovered,pointInConvex,indexFootprints,surfaceTiles,meshFromTiles,intersectConvex,polygonArea } from './road-surface.js?v=0.0.122';
 
 export const ROAD_TYPES=Object.freeze({
   diagonal:{width:21,lanes:3,laneWidth:3.5,sidewalk:7},
@@ -61,6 +61,47 @@ function disk(node,r,roadId){
   return {roadId,polygon:Array.from({length:24},(_,i)=>{
     const a=i*Math.PI*2/24;return {x:node.x+Math.cos(a)*r,z:node.z+Math.sin(a)*r};
   })};
+}
+// Join the inside edges of two approaches with a tangent, rounded curb.
+// The fan is indexed as convex triangles, so rendering, physics and road
+// marking clearance all see exactly the same intersection footprint.
+function cornerFans(node,sidewalk){
+  const directions=node.roads.map(road=>{
+    const atStart=road.a===node.id,p=atStart?road.samples[0]:road.samples.at(-1);
+    const sign=atStart?1:-1, x=p.tx*sign,z=p.tz*sign;
+    const half=road.width/2,outer=sidewalk?road.sidewalk:0;
+    const left=half+(sidewalk&&road.kind==='collector'&&sign>0?PROMENADE:outer);
+    const right=half+(sidewalk&&road.kind==='collector'&&sign<0?PROMENADE:outer);
+    return {x,z,left,right,angle:Math.atan2(z,x)};
+  }).sort((a,b)=>a.angle-b.angle);
+  const fans=[];
+  for(let i=0;i<directions.length;i++){
+    const a=directions[i],b=directions[(i+1)%directions.length];
+    const det=a.x*b.z-a.z*b.x;
+    if(det<.05)continue; // Opposing through lanes have no inside corner.
+    const u={x:node.x-a.z*a.left,z:node.z+a.x*a.left};
+    const v={x:node.x+b.z*b.right,z:node.z-b.x*b.right};
+    const dx=v.x-u.x,dz=v.z-u.z;
+    const t=(dx*b.z-dz*b.x)/det,q=(dx*a.z-dz*a.x)/det;
+    const c={x:u.x+a.x*t,z:u.z+a.z*t};
+    // At the obtuse corner the wider diagonal may intersect the
+    // narrower road just behind its endpoint. Close that small cap too.
+    for(const endpoint of [t<0?u:null,q<0?v:null].filter(Boolean)){
+      const polygon=[{x:node.x,z:node.z},c,endpoint];
+      if(polygonArea(polygon)<0)polygon.reverse();
+      fans.push({roadId:sidewalk?'sidewalk':'node-'+node.id,polygon});
+    }
+    const run=Math.max(sidewalk?7:9,-t+3,-q+3);
+    const start={x:c.x+a.x*run,z:c.z+a.z*run},end={x:c.x+b.x*run,z:c.z+b.z*run};
+    let prev=start;
+    for(let j=1;j<=12;j++){
+      const f=j/12,next=lerp(lerp(start,c,f),lerp(c,end,f),f);
+      const polygon=[c,prev,next];if(polygonArea(polygon)<0)polygon.reverse();
+      fans.push({roadId:sidewalk?'sidewalk':'node-'+node.id,polygon});
+      prev=next;
+    }
+  }
+  return fans;
 }
 function put(index,entry,polygon=entry.polygon){
   const minX=Math.min(...polygon.map(p=>p.x)),maxX=Math.max(...polygon.map(p=>p.x));
@@ -294,7 +335,13 @@ export function createOfficialNetwork(){
       const bounds=[{x:Math.min(a.x,b.x)-margin,z:Math.min(a.z,b.z)-margin},{x:Math.max(a.x,b.x)+margin,z:Math.max(a.z,b.z)+margin}];
       put(profileIndex,{road,a,b},bounds);
       const piece=section(a,b,-half,half,road.id),walk=section(a,b,-outer,road.kind==='collector'?half+PROMENADE:outer,'sidewalk');
-      if(piece)put(asphalt,piece);
+      // The diagonal must terminate at the seafront edge of the through
+      // road, not protrude into the uninterrupted beach promenade.
+      if(road.id==='road-3'&&piece&&b.z> -20){
+        const edge=ROAD_TYPES.collector.width/2;
+        piece.polygon=intersectConvex(piece.polygon,[{x:-HALF_MAP,z:-1000},{x:HALF_MAP,z:-1000},{x:HALF_MAP,z:edge},{x:-HALF_MAP,z:edge}]);
+      }
+      if(piece?.polygon.length)put(asphalt,piece);
       if(walk){
         put(sidewalk,walk);
         put(segments,{road,a,b,polygon:walk.polygon},walk.polygon);
@@ -308,6 +355,11 @@ export function createOfficialNetwork(){
     }
   }
   for(const node of nodes){
+    if(node.id===4){
+      for(const entry of cornerFans(node,false))put(asphalt,entry);
+      for(const entry of cornerFans(node,true))put(sidewalk,entry);
+      continue;
+    }
     if(!node.roads.length||node.roads.length===3)continue;
     // A folga para sinalização não deve alargar a pista nem o passeio.
     const halfWidth=Math.max(...node.roads.map(r=>r.width/2));

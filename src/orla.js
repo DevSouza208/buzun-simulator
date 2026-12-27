@@ -1,8 +1,8 @@
-import {bankPoint,bankPath,IPES_WEST,IPES_EAST,LUZ_EXTENSION} from './canal-avenues.js?v=0.0.121';
-import {PLAZA_RISE,floresRise,luzRise} from './avenue-grades.js?v=0.0.121';
-import {EAST,NW,along,diagonalLots,skyline,highrise,tx,tz} from './diagonal.js?v=0.0.121';
-import {cathedral,CATHEDRAL_STATION,cathedralFacade} from './cathedral.js?v=0.0.121';
-import {AXIS,LENGTH,addGardens,shops} from './boulevard.js?v=0.0.121';
+import {bankPoint,bankPath,IPES_WEST,IPES_EAST,LUZ_EXTENSION} from './canal-avenues.js?v=0.0.122';
+import {PLAZA_RISE,floresRise,luzRise} from './avenue-grades.js?v=0.0.122';
+import {EAST,NW,along,diagonalLots,skyline,highrise,tx,tz} from './diagonal.js?v=0.0.122';
+import {cathedral,CATHEDRAL_STATION,cathedralFacade} from './cathedral.js?v=0.0.122';
+import {AXIS,LENGTH,addGardens,shops} from './boulevard.js?v=0.0.122';
 // Metres. Positive Z faces the sea, negative Z is the building frontage.
 export const END=800,LEVEL=3.55,PROMENADE=9;
 export const places=[
