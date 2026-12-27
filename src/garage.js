@@ -1,5 +1,5 @@
-import { vehiclePerformance } from './driving.js?v=0.0.95';
-import { VEHICLE_CATALOG } from './vehicle-catalog.js?v=0.0.95';
+import { vehiclePerformance } from './driving.js?v=0.0.96';
+import { VEHICLE_CATALOG } from './vehicle-catalog.js?v=0.0.96';
 
 export function bindGarage({button,dialog,list,notice,filter,close,onOpen,onClose,onSelect,getCurrent}){
   let busy=false;
@@ -47,6 +47,10 @@ export function bindGarage({button,dialog,list,notice,filter,close,onOpen,onClos
       card.lastElementChild.textContent=selected?'Em uso':vehicle.category;
     }
     close.disabled=busy;
+    const current=getCurrent();
+    const thumb=document.getElementById('garage-preview-thumb');
+    if(thumb){thumb.style.backgroundPosition=`${current.preview%5*25}% ${Math.floor(current.preview/5)*25}%`;
+      document.getElementById('garage-preview-name').textContent=current.name;}
   }
   button.addEventListener('click',()=>{
     if(dialog.open)return;
@@ -54,6 +58,7 @@ export function bindGarage({button,dialog,list,notice,filter,close,onOpen,onClos
     onOpen();dialog.showModal();
   });
   close.addEventListener('click',()=>{if(!busy)dialog.close();});
+  document.getElementById('garage-select')?.addEventListener('click',()=>{if(!busy)dialog.close();});
   dialog.addEventListener('cancel',e=>{if(busy)e.preventDefault();});
   dialog.addEventListener('close',()=>{onClose();button.focus();});
 }

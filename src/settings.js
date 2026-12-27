@@ -1,7 +1,7 @@
-import { normalizeRenderDistance, DEFAULT_RENDER_DISTANCE, CHUNK_SIZE, chunkCount } from './chunks.js?v=0.0.95';
-import { bindBindingSettings } from './binding-settings.js?v=0.0.95';
-import { getBindings,saveBindings } from './bindings.js?v=0.0.95';
-import { normalizeControls, DEFAULT_CONTROLS } from './wheel.js?v=0.0.95';
+import { normalizeRenderDistance, DEFAULT_RENDER_DISTANCE, CHUNK_SIZE, chunkCount } from './chunks.js?v=0.0.96';
+import { bindBindingSettings } from './binding-settings.js?v=0.0.96';
+import { getBindings,saveBindings } from './bindings.js?v=0.0.96';
+import { normalizeControls, DEFAULT_CONTROLS } from './wheel.js?v=0.0.96';
 
 export const CONTROLS_STORAGE_KEY = 'buzun.controls';
 export function loadControls(storage) {
@@ -177,6 +177,8 @@ export function bindSettings({ initial, initialControls, initialBindings, onStic
   openButton.addEventListener('click', open);
   document.getElementById('settings-close').addEventListener('click', close);
   document.getElementById('settings-done').addEventListener('click', close);
+  document.getElementById('update-tab')?.addEventListener('click',()=>
+    document.getElementById('check-update').click());
   dialog.addEventListener('close', () => { onClose(); openButton.focus(); });
   return { open, close, get isOpen() { return dialog.open; } };
 }

@@ -464,7 +464,7 @@ body.editing #game{cursor:crosshair}
 #graphics input:checked::before{transform:translateX(14px);background:#1a3029}
 #graphics input:disabled{opacity:.4}
 
-/* Menu principal em blocos (v0.0.95) */
+/* Menu principal em blocos (v0.0.96) */
 #game-actions[hidden]{display:none!important}
 #mobile-menu{display:grid!important;place-items:center;pointer-events:auto;padding:0;width:48px;height:48px;border:1px solid #ffffff38;background:rgba(16,28,24,.92);border-radius:6px;color:#f0f5f2;margin-left:auto}
 #mobile-menu:hover{background:#2e493d}
@@ -518,4 +518,81 @@ body.menu-open .dashboard,body.menu-open .map-hud,body.menu-open .touch,body.men
   .menu-tile{min-height:104px}
   .menu-tile.hero{grid-column:span 2;min-height:180px}
   .menu-tile.map-tile{grid-column:span 2;min-height:180px}
+}
+
+/* Submenus no visual da referência (v0.0.96) */
+#garage-dialog,#map-dialog,#settings-dialog,#radio-dialog{background:#0d1a16;border:1px solid #ffffff1f;border-radius:22px;width:min(1180px,calc(100vw - 24px));max-width:none;max-height:calc(100dvh - 24px);box-shadow:0 24px 90px #000c;color:#f0f5f2}
+#garage-dialog .settings-header,#map-dialog .settings-header,#settings-dialog .settings-header,#radio-dialog .settings-header{padding:22px 26px 14px}
+#garage-dialog h1,#map-dialog h1,#settings-dialog h1,#radio-dialog h1{font-size:27px;letter-spacing:-.03em}
+#garage-dialog h1::before,#map-dialog h1::before,#settings-dialog h1::before,#radio-dialog h1::before{content:'← ';color:#cfe0d4}
+#garage-close,#map-close,#settings-close,#radio-close{background:transparent;font-size:20px;color:#cfe0d4}
+#check-update{display:none}
+/* Garagem */
+.garage-filter{gap:12px;padding:4px 26px 14px}
+.garage-filter button{flex:1;padding:15px 12px;background:#263b32;border-radius:10px;font-size:15px}
+.garage-filter button[aria-pressed="true"]{background:#d2f58c;color:#142422;border-color:transparent}
+#garage-preview{margin:0 26px 14px;background:#263b32;border-radius:12px;min-height:230px;display:grid;place-items:center;position:relative;overflow:hidden;flex-shrink:0}
+#garage-preview-thumb{display:block;width:min(560px,80%);aspect-ratio:220/150;background-image:url('../assets/kenney/vehicles/catalog.webp');background-size:500% 500%;background-repeat:no-repeat;border-radius:8px}
+#garage-preview-name{position:absolute;left:18px;bottom:14px;font-size:18px}
+.garage-list{grid-template-columns:repeat(3,minmax(0,1fr));gap:12px;padding:4px 26px 16px}
+.vehicle-card{background:#263b32;border-radius:12px;padding:16px;align-items:center;text-align:center}
+.vehicle-card .vehicle-thumb{width:64px;aspect-ratio:1;background-color:transparent}
+.vehicle-card strong{font-size:15px}
+.vehicle-card[aria-pressed="true"]{background:#d2f58c;color:#142422;border-color:transparent}
+.vehicle-card[aria-pressed="true"] small,.vehicle-card[aria-pressed="true"] .vehicle-specs{color:#33523f}
+.garage-footer{border:0;padding:0 26px 24px;display:grid;gap:10px}
+#garage-select{background:#d2f58c;color:#142422;min-height:58px;border-radius:10px;font-size:18px;font-weight:750}
+/* Mapas */
+.map-choice{grid-template-columns:1fr 1fr;gap:14px;padding:4px 26px 26px}
+.map-option{background:#263b32;border:0;border-radius:12px;padding:0 0 16px;overflow:hidden;align-content:start}
+.map-option h2{font-size:21px;padding:14px 18px 0}
+.map-option p{padding:0 18px;font-size:14px;color:#cfe0d4}
+.map-art{width:100%;height:auto;display:block}
+#official-overview{width:100%;max-height:330px;object-fit:cover;border-radius:0;justify-self:stretch}
+.map-option label{padding:6px 18px 0;font-size:14px}
+#map-spawn{margin:0 18px;width:calc(100% - 36px);background:#1c2f27;border-radius:10px;padding:14px}
+.map-option button{margin:4px 18px 0;background:#d2f58c;color:#142422;min-height:54px;border-radius:10px;font-size:16px;font-weight:750}
+/* Ajustes */
+#settings-dialog[open]{display:grid;grid-template-columns:300px 1fr;grid-template-areas:'head head' 'tabs panel' 'foot foot';overflow:auto}
+#settings-dialog .settings-header{grid-area:head}
+#settings-dialog .settings-tabs{grid-area:tabs;flex-direction:column;gap:10px;border:0;padding:4px 0 16px 26px}
+#settings-dialog .settings-tabs button{background:#263b32;border:0;border-radius:10px;color:#f0f5f2;text-align:left;padding:20px;font-size:17px;font-weight:650}
+#settings-dialog .settings-tabs button[aria-selected="true"]{background:#d2f58c;color:#142422}
+#settings-dialog [role="tabpanel"]{grid-area:panel;background:#263b32;border-radius:12px;margin:4px 26px 16px 14px;padding:24px;min-width:0}
+#settings-dialog .settings-footer{grid-area:foot;display:flex;justify-content:space-between;padding:0 26px 22px}
+#settings-default{background:transparent;color:#cfe0d4;font-size:15px}
+#settings-done{background:transparent;color:#d2f58c;font-size:15px;font-weight:700}
+#settings-dialog input[type=range]{accent-color:#d2f58c}
+#graphics label{background:#1c2f27;border-color:#ffffff14}
+/* Rádio */
+#radio-dialog .radio-body{grid-template-columns:380px 1fr;grid-template-areas:'cover display' 'cover list' 'cover controls' 'source source' 'volume volume' 'note note' 'note2 note2';padding:4px 26px 26px;gap:14px 26px;align-items:center}
+.radio-cover{grid-area:cover;background:#2e493d;border-radius:12px;aspect-ratio:1;display:grid;place-items:center;align-content:center;gap:16px}
+.radio-cover strong{font-size:24px;letter-spacing:.04em}
+.radio-disc{width:58px;height:58px;border:4px solid #d2f58c;border-radius:50%;position:relative}
+.radio-disc::after{content:'';position:absolute;inset:18px;border:3px solid #d2f58c;border-radius:50%}
+#radio-dialog .radio-display{grid-area:display;background:transparent;border:0;padding:0}
+#radio-track{font-size:30px}
+#radio-list{grid-area:list;background:#263b32;border-radius:10px;padding:13px}
+#radio-dialog .radio-controls{grid-area:controls;display:flex;align-items:center;gap:26px}
+#radio-dialog .radio-controls button{background:transparent;font-size:20px;min-height:48px}
+#radio-power{background:#d2f58c!important;color:#142422!important;width:64px;height:64px;border-radius:50%;font-size:15px;font-weight:800}
+#radio-dialog .radio-source{grid-area:source;display:grid;grid-template-columns:1fr 1fr auto;gap:12px}
+#radio-dialog .radio-source button{background:#263b32;min-height:58px;border-radius:10px;font-size:16px}
+#radio-dialog .radio-source button[aria-pressed="true"]{background:#d2f58c;color:#142422;outline:0}
+#radio-dialog .radio-volume{grid-area:volume}
+#radio-dialog .setting-note{grid-area:note}
+#radio-dialog p.setting-note{grid-area:note2}
+@media (max-width:760px){
+  #settings-dialog[open]{grid-template-columns:1fr;grid-template-areas:'head' 'tabs' 'panel' 'foot'}
+  #settings-dialog .settings-tabs{flex-direction:row;flex-wrap:wrap;padding:4px 16px 12px}
+  #settings-dialog .settings-tabs button{flex:1;padding:13px}
+  #settings-dialog [role="tabpanel"]{margin:0 16px 14px}
+  .map-choice{grid-template-columns:1fr;padding:4px 16px 20px}
+  .garage-list{grid-template-columns:repeat(2,minmax(0,1fr));padding:4px 16px 14px}
+  #garage-preview{margin:0 16px 12px;min-height:170px}
+  .garage-filter{padding:4px 16px 12px;flex-wrap:wrap}
+  .garage-filter button{flex:1 1 40%}
+  .garage-footer{padding:0 16px 18px}
+  #radio-dialog .radio-body{grid-template-columns:1fr;grid-template-areas:'cover' 'display' 'list' 'controls' 'source' 'volume' 'note' 'note2';padding:4px 16px 20px}
+  .radio-cover{aspect-ratio:16/9}
 }
