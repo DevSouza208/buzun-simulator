@@ -138,7 +138,7 @@ export function createFinish(renderer,camera,hdr){
       u.ground.value=car.position.y;u.day.value=Math.min(1,sun.intensity/2);
       for(const id of ['grain','ao','mist','motion','bloom'])u[id].value=c[id];
       const now=performance.now(),dt=now-last;
-      u.shutter.value=last&&!paused&&dt>0&&dt<110?Math.min(1,8/dt):0;
+      u.shutter.value=last&&!paused&&dt>0&&dt<110?Math.min(1,8/dt)*(c.calmCamera ? .12 : 1):0;
       invCar.copy(car.matrixWorld).invert();
       values.previousCarVP.copy(values.previousVP).multiply(lastCar).multiply(invCar);
       renderer.toneMapping=c.aces?T.ACESFilmicToneMapping:T.NoToneMapping;

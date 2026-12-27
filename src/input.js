@@ -1,5 +1,5 @@
-import { createWheelState, normalizeControls, pointerAngle } from './wheel.js?v=0.0.102';
-import { normalizeSticks, ACTIONS, normalizeBindings, findBinding, gamepadValue, actionValue, activeGamepad } from './bindings.js?v=0.0.102';
+import { createWheelState, normalizeControls, pointerAngle } from './wheel.js?v=0.0.103';
+import { normalizeSticks, ACTIONS, normalizeBindings, findBinding, gamepadValue, actionValue, activeGamepad } from './bindings.js?v=0.0.103';
 const heldActions=new Set(ACTIONS.filter(action=>action.held).map(action=>action.id));
 const tapActions=ACTIONS.filter(action=>!action.held);
 const clamp = value => Math.max(-1, Math.min(1, value));
@@ -44,9 +44,16 @@ export function createInput(root, canDrive = () => true, initialControls, {bindi
     return event.pointerType!=='mouse'||keyboardAction('mouse:'+event.button)==='cameraDrag';
   }
 
+  let displayedSteer=null;
+  function showSteering(value){
+    if(value===displayedSteer)return;
+    displayedSteer=value;
+    syncWheel();
+  }
   function syncWheel() {
-    const degrees=Math.round(wheel.angle);
-    if (wheelArt) wheelArt.style.transform='rotate('+wheel.angle.toFixed(2)+'deg)';
+    const angle=displayedSteer==null ? wheel.angle : displayedSteer*wheel.total/2;
+    const degrees=Math.round(angle);
+    if (wheelArt) wheelArt.style.transform='rotate('+angle.toFixed(2)+'deg)';
     if (degrees!==lastDegrees && wheelControl) {
       wheelControl.setAttribute('aria-valuenow',String(degrees));
       wheelControl.setAttribute('aria-valuetext',degrees===0?'Centralizado':Math.abs(degrees)+' graus à '+(degrees>0?'direita':'esquerda'));
@@ -259,5 +266,5 @@ export function createInput(root, canDrive = () => true, initialControls, {bindi
     const gamepad=pad?actionValue(mappings.gamepad,'brake',token=>gamepadValue(pad,token,'brake')):0;
     return Math.max(keyboard,gamepad)>.02;
   }
-  return { read, setSticks, releaseAll, setControls, setBindings, isCameraDrag, brakeHeld };
+  return { read, showSteering, setSticks, releaseAll, setControls, setBindings, isCameraDrag, brakeHeld };
 }

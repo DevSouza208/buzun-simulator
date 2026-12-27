@@ -1,3 +1,4 @@
+import { spring } from './comfort.js?v=0.0.103';
 // Unidades do mundo: metros, segundos e radianos. A velocidade interna
 // é em m/s indicados no jogo; o deslocamento recebe um ganho apenas em baixa velocidade.
 // Cabeçalho 0 aponta para -Z; +PI/2 aponta para +X.
@@ -68,6 +69,7 @@ export function selectGear(state,gear) {
   if((gear==='P'||opposite)&&Math.abs(state.speed)>SHIFT_STOP_SPEED)return false;
   if(gear==='P'||opposite){state.speed=0;state.yawRate=0;}
   state.gear=gear;
+  state.pedal=0;
   state.driveAcceleration=0;
   return true;
 }
@@ -92,7 +94,7 @@ export function modelYawFromHeading(heading) {
 
 // Física longitudinal/cinemática baseada nos coeficientes do protótipo antigo.
 // Não depende de Three.js, terreno, ruas, câmera ou de um dispositivo de entrada.
-export function stepVehicle(state, input, dt, grade = 0) {
+export function stepVehicle(state, input, dt, grade = 0, smooth = false) {
   if (!Number.isFinite(dt) || dt <= 0) return state;
   const performance=vehiclePerformance(state.vehicle);
   const maxForward=forwardSpeedLimit(state.vehicle),maxReverse=reverseSpeedLimit(state.vehicle);
@@ -107,7 +109,12 @@ export function stepVehicle(state, input, dt, grade = 0) {
   }
   const previousSpeed = state.speed;
   const motorDirection=state.gear==='R'?-1:state.gear==='D'?1:0;
-  const motorThrottle=throttle*Math.abs(motorDirection);
+  // Amortece só a subida. Soltar, frear ou desengatar corta a tração imediatamente.
+  const demand=throttle*Math.abs(motorDirection);
+  const pedal=state.pedal??0;
+  state.pedal=smooth && brake ? 0 : smooth && demand>pedal
+    ? demand-(demand-pedal)*Math.exp(-dt/.32) : demand;
+  const motorThrottle=state.pedal;
   // Tração de marcha lenta: força limitada, sem impor velocidade mínima.
   const creepSpeed=(motorDirection<0?3:5)/3.6;
   const creep=motorDirection&&!brake&&!motorThrottle
@@ -154,11 +161,16 @@ export function stepVehicle(state, input, dt, grade = 0) {
   const angleLimit = steeringLimit(state.speed);
   const targetAngle = steer * angleLimit;
   const currentAngle = state.steerAngle || 0;
-  // Resposta rápida ao segurar, porém progressiva. Ao soltar a seta ou
-  // inverter a direção, o volante retorna sem a antiga virada instantânea.
-  const tau = steer === 0 ? .075 : .105 + .035 * Math.min(1,Math.abs(state.speed)/maxForward);
-  state.steerAngle = clamp(currentAngle + (targetAngle-currentAngle) * (1-Math.exp(-dt/tau)),
-    -angleLimit, angleLimit);
+  if(smooth){
+    const wheel=state.steeringSpring??={x:currentAngle/angleLimit,v:0};
+    const frequency=steer===0 ? 13 : 16-3*Math.min(1,Math.abs(state.speed)/maxForward);
+    state.steerAngle=angleLimit*clamp(spring(wheel,steer,frequency,dt),-1,1);
+  }else{
+    state.steeringSpring=null;
+    const tau = steer === 0 ? .075 : .105 + .035 * Math.min(1,Math.abs(state.speed)/maxForward);
+    state.steerAngle = clamp(currentAngle + (targetAngle-currentAngle) * (1-Math.exp(-dt/tau)),
+      -angleLimit, angleLimit);
+  }
 
   // Cinemática dos dois eixos: o centro do carro segue o arco definido
   // pelo ângulo dianteiro e o entre-eixos. A traseira não pivota no lugar.

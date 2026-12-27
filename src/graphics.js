@@ -1,7 +1,10 @@
 import * as T from 'three';
-import { createFinish } from './finish.js?v=0.0.102';
+import { createFinish } from './finish.js?v=0.0.103';
 
 const options=[
+  ['calmCamera','Câmera suave','Visão mais alta e distante, com atraso nas curvas e desfoque reduzido.'],
+  ['smoothDrive','Condução progressiva','Suaviza o volante e a aceleração. Mantém a resposta do freio.'],
+  ['suspension','Balanço da carroceria','Realça o peso do veículo nas curvas, arrancadas e frenagens.'],
   ['coast','Materiais da orla','Reboco, vidro, sombras de contato e areia molhada.'],
   ['depth','Profundidade da orla','Paralaxe de perto. Requer Materiais da orla.'],
   ['windows','Janelas iluminadas','Luzes variadas do entardecer ao amanhecer.'],
@@ -21,7 +24,7 @@ const options=[
 ];
 export function bindGraphics(mobile,hdr){
   const key='buzun.graphics.1',root=document.getElementById('graphics');
-  const defaults={coast:true,depth:!mobile,windows:true,surf:true,sun:!mobile,aces:true,detail:true,coat:!mobile,normals:!mobile,grain:!mobile};
+  const defaults={calmCamera:true,smoothDrive:true,suspension:true,coast:true,depth:!mobile,windows:true,surf:true,sun:!mobile,aces:true,detail:true,coat:!mobile,normals:!mobile,grain:!mobile};
   const config={},inputs={};
   let saved={};
   try{saved=JSON.parse(localStorage.getItem(key))||{}}catch{}
