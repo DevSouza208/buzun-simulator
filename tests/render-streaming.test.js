@@ -189,3 +189,15 @@ test('Praça da Luz: acesso curto junto à esquina e segundo acesso removido',as
     }
   }
 });
+
+test('catálogo usa IDs estáveis mesmo se o navegador carregar duas versões do módulo',async()=>{
+  const {frontages}=await import('../src/orla.js?v=cache-antigo');
+  const {ORLA_CATALOG}=await import('../src/orla-catalog.js');
+  const records=frontages();
+  assert.ok(records.some(r=>!ORLA_CATALOG.includes(r.model)));
+  const recovered=beachfrontLots(network,records);
+  const normal=beachfrontLots(network);
+  assert.equal(recovered.length,normal.length);
+  assert.deepEqual(recovered.map(l=>[l.id,l.model.id,l.modelIndex]),normal.map(l=>[l.id,l.model.id,l.modelIndex]));
+  assert.ok(recovered.every(l=>l.modelIndex>=0&&Number.isFinite(l.width)&&Number.isFinite(l.depth)));
+});

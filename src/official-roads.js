@@ -1,16 +1,16 @@
-import {canalDistance} from './canal-avenues.js?v=0.0.124';
-import {EAST,plaza} from './diagonal.js?v=0.0.124';
-import {AXIS,LENGTH,ISLAND,LANE,WALK,breaks,gardens} from './boulevard.js?v=0.0.124';
+import {canalDistance} from './canal-avenues.js?v=0.0.125';
+import {EAST,plaza} from './diagonal.js?v=0.0.125';
+import {AXIS,LENGTH,ISLAND,LANE,WALK,breaks,gardens} from './boulevard.js?v=0.0.125';
 // Boulevard and beachfront promenade.
 // Independent of WebGL. The index contains only vector geometry, never
 // millions of world cells; fine triangulation is generated per active chunk.
-import {curbHeight,curbWalls} from './curbs.js?v=0.0.124';
-import {coastalGraph,PROMENADE,END} from './orla.js?v=0.0.124';
-import { CHUNK_SIZE, chunkAt,chunkKey } from './chunks.js?v=0.0.124';
-import { MAP_SIZE, HALF_MAP, SEA_LEVEL, OFFICIAL_SPAWNS, officialElevation, officialTerrainHeight, constrainCoast, coastDistance, isOfficialLand, canDriveOfficial, stopAtOfficialBoundary } from './official-map.js?v=0.0.124';
+import {curbHeight,curbWalls} from './curbs.js?v=0.0.125';
+import {coastalGraph,PROMENADE,END} from './orla.js?v=0.0.125';
+import { CHUNK_SIZE, chunkAt,chunkKey } from './chunks.js?v=0.0.125';
+import { MAP_SIZE, HALF_MAP, SEA_LEVEL, OFFICIAL_SPAWNS, officialElevation, officialTerrainHeight, constrainCoast, coastDistance, isOfficialLand, canDriveOfficial, stopAtOfficialBoundary } from './official-map.js?v=0.0.125';
 
-import { urbanBaseElevation,officialDistrictAt } from './official-urban.js?v=0.0.124';
-import { ribbonPolygons,isCovered,pointInConvex,indexFootprints,surfaceTiles,meshFromTiles,intersectConvex,polygonArea,subtractConvex } from './road-surface.js?v=0.0.124';
+import { urbanBaseElevation,officialDistrictAt } from './official-urban.js?v=0.0.125';
+import { ribbonPolygons,isCovered,pointInConvex,indexFootprints,surfaceTiles,meshFromTiles,intersectConvex,polygonArea,subtractConvex } from './road-surface.js?v=0.0.125';
 
 export const ROAD_TYPES=Object.freeze({
   diagonal:{width:21,lanes:3,laneWidth:3.5,sidewalk:7},

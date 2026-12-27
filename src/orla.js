@@ -1,8 +1,8 @@
-import {bankPoint,bankPath,IPES_WEST,IPES_EAST,LUZ_EXTENSION} from './canal-avenues.js?v=0.0.124';
-import {PLAZA_RISE,floresRise,luzRise} from './avenue-grades.js?v=0.0.124';
-import {EAST,NW,along,diagonalLots,skyline,highrise,tx,tz} from './diagonal.js?v=0.0.124';
-import {cathedral,CATHEDRAL_STATION,cathedralFacade} from './cathedral.js?v=0.0.124';
-import {AXIS,LENGTH,addGardens,shops} from './boulevard.js?v=0.0.124';
+import {bankPoint,bankPath,IPES_WEST,IPES_EAST,LUZ_EXTENSION} from './canal-avenues.js?v=0.0.125';
+import {PLAZA_RISE,floresRise,luzRise} from './avenue-grades.js?v=0.0.125';
+import {EAST,NW,along,diagonalLots,skyline,highrise,tx,tz} from './diagonal.js?v=0.0.125';
+import {cathedral,CATHEDRAL_STATION,cathedralFacade} from './cathedral.js?v=0.0.125';
+import {AXIS,LENGTH,addGardens,shops} from './boulevard.js?v=0.0.125';
 // Metres. Positive Z faces the sea, negative Z is the building frontage.
 export const END=800,LEVEL=3.55,PROMENADE=9;
 export const places=[
@@ -80,7 +80,7 @@ export function frontages(){
 // All dimensions relative to the lot base. One colored box batch per chunk.
 export function facade(m,box,shop){
   if(m.id===cathedral.id)return cathedralFacade(box);
-  if(skyline.includes(m))return highrise(m,box);
+  if(skyline.some(model=>model.id===m.id))return highrise(m,box);
   const {width:w,depth:d,height:h,wall,trim,style,floors}=m;
   const glass=0x345866,white=0xfff4df,front=d/2;
   box(0,h/2,0,w,h,d,wall);

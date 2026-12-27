@@ -1,16 +1,16 @@
-import {canalDistance} from './canal-avenues.js?v=0.0.124';
-import {siteParts,frontages} from './orla.js?v=0.0.124';
-import {doorLink} from './door-links.js?v=0.0.124';
-import {alleyHeight,projection} from './paving.js?v=0.0.124';
-import {coastDistance,constrainCoast} from './official-map.js?v=0.0.124';
+import {canalDistance} from './canal-avenues.js?v=0.0.125';
+import {siteParts,frontages} from './orla.js?v=0.0.125';
+import {doorLink} from './door-links.js?v=0.0.125';
+import {alleyHeight,projection} from './paving.js?v=0.0.125';
+import {coastDistance,constrainCoast} from './official-map.js?v=0.0.125';
 // Fixed metric lots for the authored road network. Low-cost CPU descriptors;
 // buildings, pads and entrances are rendered only in the active chunks.
-import {ORLA_CATALOG as CITY_MODELS} from './orla-catalog.js?v=0.0.124';
-import {rectangle,indexCity} from './city-layout.js?v=0.0.124';
-import {facadeSize,localToWorld} from './city-access.js?v=0.0.124';
-import {addCurbCut,pointAtRoad,roadTerrainElevation,isOfficialPaved} from './official-roads.js?v=0.0.124';
-import {chunkAt,chunkKey,CHUNK_SIZE} from './chunks.js?v=0.0.124';
-import {intersectConvex,pointInConvex} from './road-surface.js?v=0.0.124';
+import {ORLA_CATALOG as CITY_MODELS} from './orla-catalog.js?v=0.0.125';
+import {rectangle,indexCity} from './city-layout.js?v=0.0.125';
+import {facadeSize,localToWorld} from './city-access.js?v=0.0.125';
+import {addCurbCut,pointAtRoad,roadTerrainElevation,isOfficialPaved} from './official-roads.js?v=0.0.125';
+import {chunkAt,chunkKey,CHUNK_SIZE} from './chunks.js?v=0.0.125';
+import {intersectConvex,pointInConvex} from './road-surface.js?v=0.0.125';
 
 export const LOT_RECORD_BYTES=9;
 const PAD_MARGIN=.75,PAD_BLEND=4.5;
@@ -42,13 +42,16 @@ function intersectsNewAvenue(poly,network,onlySlip=false){
   }
   return false;
 }
-export function beachfrontLots(network){
-  return frontages().map((record,id)=>makeOfficialLot(network,{...record,modelIndex:CITY_MODELS.indexOf(record.model)},record.id??id))
+// Module URLs can coexist temporarily during a Pages deployment. Match
+// authored models by their stable IDs, not JS object identity.
+const modelIndices=new Map(CITY_MODELS.map((model,i)=>[model.id,i]));
+export function beachfrontLots(network,records=frontages()){
+  return records.map((record,id)=>makeOfficialLot(network,{...record,modelIndex:modelIndices.get(record.model.id)??-1},record.id??id))
     .filter(l=>l.lotPolygon.every(p=>canalDistance(p.x,p.z)>2)&&!intersectsNewAvenue(l.lotPolygon,network)
       &&!intersectsNewAvenue(rectangle(l.x,l.z,l.yaw,l.width+6,l.depth+6),network,true));
 }
 export function makeOfficialLot(network,record,id){
-  const {roadIndex,s,side,modelIndex,setback,pad}=record,road=network.roads[roadIndex],model=CITY_MODELS[modelIndex],p=pointAtRoad(road,s);
+  const {roadIndex,s,side,modelIndex,setback,pad}=record,road=network.roads[roadIndex],model=CITY_MODELS[modelIndex]??record.model,p=pointAtRoad(road,s);
   const {width,depth}=facadeSize(model),nx=-p.tz*side,nz=p.tx*side;
   const x=p.x+nx*setback,z=p.z+nz*setback,yaw=Math.atan2(-nx,-nz);
   const polygon=rectangle(x,z,yaw,width,depth),lotPolygon=rectangle(x,z,yaw,width+1.1,depth+1.1);
