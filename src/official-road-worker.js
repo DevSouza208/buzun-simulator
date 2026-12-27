@@ -1,4 +1,4 @@
-import {buildOfficialRoadChunk} from './official-roads.js?v=0.0.108';
+import {buildOfficialRoadChunk} from './official-roads.js?v=0.0.109';
 
 // Transfer only generated vertex/index buffers; all GPU operations remain
 // on the renderer thread. One request at a time, no geometry cache.

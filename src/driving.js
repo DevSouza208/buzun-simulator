@@ -1,4 +1,4 @@
-import { spring } from './comfort.js?v=0.0.108';
+import { spring } from './comfort.js?v=0.0.109';
 // Unidades do mundo: metros, segundos e radianos. A velocidade interna
 // é em m/s indicados no jogo; o deslocamento usa a curva arcade e um multiplicador global.
 // Cabeçalho 0 aponta para -Z; +PI/2 aponta para +X.
@@ -144,10 +144,13 @@ export function stepVehicle(state, input, dt, grade = 0, smooth = false) {
   }
   state.speed += acceleration * dt;
   if (coasting || creep || (!brake && motorThrottle>0 && motorThrottle<1)) {
-    // A aceleração do catálogo já é líquida a pleno pedal. Em carga parcial,
-    // desconta a resistência restante, aliviando a saída em baixa velocidade.
-    const rolling=creep ? .15 : coasting ? .55 : .55*Math.min(1,Math.abs(state.speed)/9);
-    const drag = (rolling + .0035 * state.speed ** 2) * (1-motorThrottle) * dt;
+    // Em D o carro conserva o embalo. A mesma curva até o pedal parcial
+    // evita que um toque leve desacelere mais que soltar o acelerador.
+    const forwardRoll = state.gear==='D' && state.speed>0 && !creep;
+    const rolling = creep ? .15 : forwardRoll ? .20 :
+      coasting ? .55 : .55*Math.min(1,Math.abs(state.speed)/9);
+    const air = forwardRoll ? .00053 : .0035;
+    const drag = (rolling + air * state.speed ** 2) * (1-motorThrottle) * dt;
     state.speed = Math.sign(state.speed) * Math.max(0, Math.abs(state.speed) - drag);
   }
   if (brake && (previousSpeed===0 || previousSpeed*state.speed<=0)) {
