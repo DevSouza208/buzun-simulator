@@ -144,18 +144,21 @@ test('Orla e Luz: curvas tangentes nos dois cantos e calçadão contínuo',async
   }
 });
 
-test('Praça da Luz: alças de mão única conectam faixas externas sem bloquear as cinco aproximações',async()=>{
+test('Praça da Luz: acesso curto junto à esquina e segundo acesso removido',async()=>{
   const {pointAtRoad,canDriveRoadMap,officialDrivingHeight}=await import('../src/official-roads.js');
   const {intersectConvex,pointInConvex}=await import('../src/road-surface.js');
+  const {collidesWithCity,rectangle}=await import('../src/city-layout.js');
   const slips=network.roads.filter(r=>r.oneWay);
-  assert.equal(slips.length,2);
-  assert.deepEqual(slips.map(r=>[r.from.roadId,r.to.roadId]),[['road-9','road-2'],['road-10','road-4']]);
+  assert.equal(slips.length,1);
+  assert.deepEqual(slips.map(r=>[r.from.roadId,r.to.roadId]),[['road-9','road-2']]);
   const stopApproaches=network.approaches.filter(a=>a.nodeId===3);
   assert.equal(stopApproaches.length,5);
   assert.ok(stopApproaches.every(a=>a.signal));
   const painted=[...new Set([...network.paint.values()].flat())];
   for(const r of slips){
     assert.equal(r.lanes,1);assert.ok(r.width>=4);
+    assert.ok(r.length<75&&r.length>45);
+    assert.ok(Math.min(...r.samples.map(p=>Math.hypot(p.x-70,p.z+600)))<35);
     assert.equal(network.nodes[r.a].merge.roadId,r.from.roadId);
     assert.equal(network.nodes[r.b].merge.roadId,r.to.roadId);
     for(const [link,p] of [[r.from,r.samples[0]],[r.to,r.samples.at(-1)]]){
@@ -168,7 +171,8 @@ test('Praça da Luz: alças de mão única conectam faixas externas sem bloquear
       const p=pointAtRoad(r,s),c=chunkAt(p.x,p.z);
       assert.ok(canDriveRoadMap({x:p.x,z:p.z,yaw:Math.atan2(p.tx,-p.tz)},undefined,network));
       assert.ok(Number.isFinite(officialDrivingHeight(p.x,p.z,network)));
-      assert.ok(Math.hypot(p.x-70,p.z+600)>40);
+      assert.ok(Math.hypot(p.x-70,p.z+600)>25);
+      assert.equal(collidesWithCity(index,p.x,p.z,Math.atan2(p.tx,-p.tz)),false);
       if(!(network.asphalt.get(chunkKey(c.x,c.z))??[]).some(e=>e.roadId!==r.id&&pointInConvex(e.polygon,p.x,p.z)))separate+=3;
     }
     assert.ok(separate>r.length*.65);
@@ -180,7 +184,7 @@ test('Praça da Luz: alças de mão única conectam faixas externas sem bloquear
     for(const l of beachfrontLots(network)){
       for(const k of new Set(r.samples.map(p=>{const c=chunkAt(p.x,p.z);return chunkKey(c.x,c.z);}))){
         for(const e of network.segments.get(k)??[])if(e.road.id===r.id)
-          assert.equal(intersectConvex(l.lotPolygon,e.polygon).length,0);
+          assert.equal(intersectConvex(rectangle(l.x,l.z,l.yaw,l.width+6,l.depth+6),e.polygon).length,0);
       }
     }
   }

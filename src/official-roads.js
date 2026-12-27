@@ -1,16 +1,16 @@
-import {canalDistance} from './canal-avenues.js?v=0.0.123';
-import {EAST,plaza} from './diagonal.js?v=0.0.123';
-import {AXIS,LENGTH,ISLAND,LANE,WALK,breaks,gardens} from './boulevard.js?v=0.0.123';
+import {canalDistance} from './canal-avenues.js?v=0.0.124';
+import {EAST,plaza} from './diagonal.js?v=0.0.124';
+import {AXIS,LENGTH,ISLAND,LANE,WALK,breaks,gardens} from './boulevard.js?v=0.0.124';
 // Boulevard and beachfront promenade.
 // Independent of WebGL. The index contains only vector geometry, never
 // millions of world cells; fine triangulation is generated per active chunk.
-import {curbHeight,curbWalls} from './curbs.js?v=0.0.123';
-import {coastalGraph,PROMENADE,END} from './orla.js?v=0.0.123';
-import { CHUNK_SIZE, chunkAt,chunkKey } from './chunks.js?v=0.0.123';
-import { MAP_SIZE, HALF_MAP, SEA_LEVEL, OFFICIAL_SPAWNS, officialElevation, officialTerrainHeight, constrainCoast, coastDistance, isOfficialLand, canDriveOfficial, stopAtOfficialBoundary } from './official-map.js?v=0.0.123';
+import {curbHeight,curbWalls} from './curbs.js?v=0.0.124';
+import {coastalGraph,PROMENADE,END} from './orla.js?v=0.0.124';
+import { CHUNK_SIZE, chunkAt,chunkKey } from './chunks.js?v=0.0.124';
+import { MAP_SIZE, HALF_MAP, SEA_LEVEL, OFFICIAL_SPAWNS, officialElevation, officialTerrainHeight, constrainCoast, coastDistance, isOfficialLand, canDriveOfficial, stopAtOfficialBoundary } from './official-map.js?v=0.0.124';
 
-import { urbanBaseElevation,officialDistrictAt } from './official-urban.js?v=0.0.123';
-import { ribbonPolygons,isCovered,pointInConvex,indexFootprints,surfaceTiles,meshFromTiles,intersectConvex,polygonArea,subtractConvex } from './road-surface.js?v=0.0.123';
+import { urbanBaseElevation,officialDistrictAt } from './official-urban.js?v=0.0.124';
+import { ribbonPolygons,isCovered,pointInConvex,indexFootprints,surfaceTiles,meshFromTiles,intersectConvex,polygonArea,subtractConvex } from './road-surface.js?v=0.0.124';
 
 export const ROAD_TYPES=Object.freeze({
   diagonal:{width:21,lanes:3,laneWidth:3.5,sidewalk:7},
@@ -317,8 +317,7 @@ export function officialRoadSurfaceHeight(x,z,network=getOfficialNetwork()){
 // The centreline starts in the outer lane, diverges, and joins tangentially.
 function addPlazaSlips(nodes,roads){
   const specs=[
-    {from:9,fromD:90,to:2,toD:86,name:'Ipês Oeste → Flores'},
-    {from:10,fromD:94,to:4,toD:92,name:'Ipês Leste → Luz Norte'},
+    {from:9,fromD:58,to:2,toD:48,name:'Ipês Oeste → Flores'},
   ];
   const attach=(r,d,incoming)=>{
     const start=r.a===3,s=start?d:r.length-d;
@@ -331,11 +330,15 @@ function addPlazaSlips(nodes,roads){
   };
   for(const spec of specs){
     const from=attach(roads[spec.from],spec.fromD,true),to=attach(roads[spec.to],spec.toD,false);
-    const offset=(p,along,right)=>({x:p.x+p.tx*along-p.tz*right,z:p.z+p.tz*along+p.tx*right});
-    // Peel away early so the island is wide enough for the pedestrian
-    // crossing and the main junction's signals remain between the merges.
-    const points=[from,offset(from,7,0),offset(from,22,8),offset(from,40,18),
-      offset(to,-40,18),offset(to,-22,8),offset(to,-7,0),to];
+    // Short corner connector, not a parallel street around the block.
+    // Exact tangent handles keep the entry and exit aligned to the lanes.
+    const handle=22;
+    const c1={x:from.x+from.tx*handle,z:from.z+from.tz*handle};
+    const c2={x:to.x-to.tx*handle,z:to.z-to.tz*handle};
+    const points=Array.from({length:33},(_,i)=>{
+      const t=i/32;
+      return lerp(lerp(lerp(from,c1,t),lerp(c1,c2,t),t),lerp(lerp(c1,c2,t),lerp(c2,to,t),t),t);
+    });
     const samples=smoothSamples(points),length=samples.at(-1).s;
     for(const p of samples){const t=p.s/length;p.y=from.y+(to.y-from.y)*t;}
     const a=nodes.length,b=a+1,id='road-'+roads.length;
