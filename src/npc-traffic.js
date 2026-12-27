@@ -1,13 +1,13 @@
 // Pure traffic network and bounded simulator. Distances are world metres;
 // limits are authored in dashboard km/h, converted with the same driving curve.
-import {pointAtRoad} from './official-roads.js?v=0.0.130';
-import {chunkAt,chunkKey} from './chunks.js?v=0.0.130';
-import {pointInConvex,intersectConvex} from './road-surface.js?v=0.0.130';
-import {rectangle} from './city-layout.js?v=0.0.130';
-import {lightAt} from './traffic.js?v=0.0.130';
-import {gameKphToWorldKph,worldKphToGameKph} from './driving.js?v=0.0.130';
+import {pointAtRoad} from './official-roads.js?v=0.0.131';
+import {chunkAt,chunkKey} from './chunks.js?v=0.0.131';
+import {pointInConvex,intersectConvex} from './road-surface.js?v=0.0.131';
+import {rectangle} from './city-layout.js?v=0.0.131';
+import {lightAt} from './traffic.js?v=0.0.131';
+import {gameKphToWorldKph,worldKphToGameKph} from './driving.js?v=0.0.131';
 
-import {collisionBody,bodyPosition,resolveVehicleContact} from './vehicle-collision.js?v=0.0.130';
+import {collisionBody,bodyPosition,resolveVehicleContact} from './vehicle-collision.js?v=0.0.131';
 
 const clamp=(v,a,b)=>Math.max(a,Math.min(b,v));
 const mix=(a,b,t)=>a+(b-a)*t;
@@ -45,7 +45,7 @@ function connector(network,a,b,node,turn){
   // Try several tangent lengths; accept only a path entirely on asphalt.
   for(const ratio of (node.turnaround?[.67,.72,.82,.9,1.15,.6,.46,.32,1.45]:[.46,.32,.60,.82,.18])){
     const h=Math.max(node.turnaround?5:3,span*ratio),c={x:from.x+from.tx*h,z:from.z+from.tz*h},d={x:to.x-to.tx*h,z:to.z-to.tz*h};
-    const points=[],n=Math.max(node.turnaround?36:12,Math.ceil(span/1.3));let length=0,valid=true,curvature=0;
+    const points=[],n=Math.max(node.turnaround?36:12,Math.ceil(span/1.3));let length=0,valid=true;
     for(let i=0;i<=n;i++){
       const t=i/n,u=1-t,x=u*u*u*from.x+3*u*u*t*c.x+3*u*t*t*d.x+t*t*t*to.x,z=u*u*u*from.z+3*u*u*t*c.z+3*u*t*t*d.z+t*t*t*to.z;
       const dx=3*u*u*(c.x-from.x)+6*u*t*(d.x-c.x)+3*t*t*(to.x-d.x),dz=3*u*u*(c.z-from.z)+6*u*t*(d.z-c.z)+3*t*t*(to.z-d.z),l=Math.hypot(dx,dz)||1,tx=dx/l,tz=dz/l;
@@ -54,12 +54,24 @@ function connector(network,a,b,node,turn){
         const px=x+tx*f-tz*k,pz=z+tz*f+tx*k;
         return asphaltAt(network,px,pz)&&(!node.clear||node.clear(px,pz));
       }))){valid=false;break;}
+      let curvature=0;
       if(i){const prev=points.at(-1),step=dist(prev,{x,z});length+=step;
-        curvature=Math.max(curvature,Math.acos(clamp(prev.tx*tx+prev.tz*tz,-1,1))/Math.max(.1,step));}
-      points.push({x,z,tx,tz,s:length});
+        curvature=Math.acos(clamp(prev.tx*tx+prev.tz*tz,-1,1))/Math.max(.1,step);
+        prev.curvature=Math.max(prev.curvature,curvature);}
+      points.push({x,z,tx,tz,s:length,curvature});
     }
-    if(valid&&length>1)return {id:'turn:'+a.id+'>'+b.id,kind:'turn',node:node.id,points,length,turn,
-      limit:Math.min(a.limit,b.limit,world(node.turnaround?15:turn?25:40),Math.sqrt(3/Math.max(.003,curvature))),next:[{to:b,turn:0}]};
+    if(valid&&length>1){
+      const limit=Math.min(a.limit,b.limit,world(node.turnaround?15:turn?25:40));
+      // Brake for the tight part of the curve, not for its entire length.
+      // A long junction must clear even if one short corner is sharp.
+      for(const p of points)p.limit=Math.min(limit,Math.sqrt(3.8/Math.max(.003,p.curvature)));
+      for(let i=points.length-2;i>=0;i--){
+        const p=points[i],q=points[i+1];
+        p.limit=Math.min(p.limit,Math.sqrt(q.limit**2+2*3.8*(q.s-p.s)));
+      }
+      const duration=points.slice(1).reduce((sum,p,i)=>sum+(p.s-points[i].s)/Math.max(1,(p.limit+points[i].limit)/2),0);
+      return {id:'turn:'+a.id+'>'+b.id,kind:'turn',node:node.id,points,length,turn,limit,entryLimit:points[0].limit,duration,next:[{to:b,turn:0}]};
+    }
   }
   return null;
 }
@@ -154,7 +166,7 @@ export function buildTrafficGraph(network){
     if(!slip||!f||!t)continue;
     const from=(byRoad.get(f.roadId)??[]).find(l=>l.dir===f.dir&&l.index===l.road.lanes-1&&Math.abs(l.endS-f.s)<.01);
     const to=(byRoad.get(t.roadId)??[]).find(l=>l.dir===t.dir&&l.index===l.road.lanes-1&&Math.abs(l.startS-t.s)<.01);
-    if(from&&to){from.next.push({to:slip,turn:1,merge:true});slip.next.push({to,turn:0,merge:true});}
+    if(from&&to){from.next.push({to:slip,turn:1,diverge:true});slip.next.push({to,turn:0,merge:true});}
   }
   for(const r of network.medianTurnarounds??[]){
     const siblings=byRoad.get(r.roadId)??[],road=siblings[0]?.road;
@@ -180,7 +192,11 @@ export function buildTrafficGraph(network){
   }
   // Cache adjacent lanes once; the simulation never searches the whole graph per tick.
   for(const lane of lanes)lane.adjacent=(byRoad.get(lane.road.id)??[]).filter(q=>q.dir===lane.dir&&q.startS===lane.startS&&q.endS===lane.endS&&Math.abs(q.index-lane.index)===1&&q.next.length);
-  return {lanes,turns,spawnPoints,byRoad,network};
+  const recoveryPoints=[];
+  for(const lane of [...lanes,...turns]){
+    for(let t=2;t<lane.length-1;t+=4)recoveryPoints.push({lane,t,...lanePose(lane,t)});
+  }
+  return {lanes,turns,spawnPoints,byRoad,network,recoveryPoints};
 }
 const occupied=(a,b,padding=0)=>{
   if(dist(a,b)>5+padding)return false;
@@ -209,7 +225,7 @@ export function createTrafficSimulation(graph,{maxCars=24,random=Math.random}={}
     return p;
   }
   function addCar(lane,t,speed=0){
-    const car={id:++serial,lane,t,speed,profile:DRIVER_PROFILES[Math.floor(random()*DRIVER_PROFILES.length)],color:Math.floor(random()*8),decision:3+random()*7,signal:0,braking:false,planned:null,change:null,stalled:0,stopTimer:0,stopSatisfied:false,intent:null,approachAt:null,prepared:false,cooldown:0};
+    const car={id:++serial,lane,t,speed,profile:DRIVER_PROFILES[Math.floor(random()*DRIVER_PROFILES.length)],color:Math.floor(random()*8),decision:3+random()*7,signal:0,braking:false,planned:null,change:null,stalled:0,stopTimer:0,stopSatisfied:false,intent:null,approachAt:null,prepared:false,cooldown:0,health:100};
     Object.assign(car,pose(car));car.prev={x:car.x,z:car.z,yaw:car.yaw};choose(car);cars.push(car);return car;
   }
   function remove(i){cars.splice(i,1);}
@@ -220,16 +236,34 @@ export function createTrafficSimulation(graph,{maxCars=24,random=Math.random}={}
   function speedAlong(o,p,player){
     return (o===player?world((o.speed??0)*3.6):o.speed??0)*Math.cos((o.yaw??p.yaw)-p.yaw);
   }
+  function mergeCommitted(car){
+    return car.lane.road?.oneWay&&car.stopSatisfied&&car.t>(car.lane.stopAt??Infinity)-2.55;
+  }
   function gapInfo(car,lane,t,player){
     const p=lanePose(lane,t),info={front:Infinity,frontSpeed:lane.limit,rear:Infinity,rearSpeed:0};
     for(const o of [...cars,player]){
       if(!o||o===car)continue;
+      // A ramp that has already obtained the merge reservation must be
+      // allowed to clear it; approaching mainline cars yield only until
+      // it finishes, rather than both stopping nose-to-nose.
+      if(o!==player&&!o.crash&&lane===car.lane&&mergeCommitted(car)&&o.lane.kind==='turn'&&o.lane.next[0]?.to===car.planned?.to)continue;
       const dx=o.x-p.x,dz=o.z-p.z;
       if(Math.abs(dx)>120||Math.abs(dz)>120)continue;
       let along=dx*p.tx+dz*p.tz,side=Math.abs(dx*p.tz-dz*p.tx);
-      // On the same lane use arc distance rather than a straight-line
-      // projection, including cars already committed to a lane change.
-      if(o!==player&&!o.crash&&(o.lane===lane||o.change?.to===lane)){along=o.t-t;side=0;}
+      // On a split street, use actual stations only for the same directed
+      // lane. Nearby unrelated vehicles are obstacles only locally, never
+      // invisible leaders tens of metres down a projected tangent.
+      if(o!==player&&!o.crash){
+        const own=o.change?.to===lane?lane:o.lane;
+        if(own===lane){along=o.t-t;side=0;}
+        else if(own.kind==='lane'&&lane.kind==='lane'&&own.road===lane.road&&own.dir===lane.dir&&own.index===lane.index){
+          along=(own.startS-lane.startS)*lane.dir+o.t-t;side=0;
+        }else if(lane.next.some(e=>e.to===own)&&(!car.planned||car.lane!==lane||car.planned.to===own)){
+          along=lane.length-t+o.t;side=0;
+        }else if(own.next.some(e=>e.to===lane)&&o.planned?.to===lane){
+          along=-(own.length-o.t+t);side=0;
+        }else if(Math.abs(along)>7)continue;
+      }
       if(side>2.0)continue;
       const gap=Math.abs(along)-(CAR_LENGTH+(o.vehicle?.length??CAR_LENGTH))/2;
       const v=o.crash?o.crash.vx*p.tx+o.crash.vz*p.tz:speedAlong(o,p,player);
@@ -238,9 +272,9 @@ export function createTrafficSimulation(graph,{maxCars=24,random=Math.random}={}
     }
     return info;
   }
-  function entryFree(car,lane,player,range=8){
+  function entryFree(car,lane,player,range=8,yieldToRear=false){
     const g=gapInfo(car,lane,0,player);
-    return g.front>range-3&&g.rear>Math.max(2,(g.rearSpeed-car.speed)*1.4);
+    return g.front>range-3&&(!yieldToRear||g.rear>Math.max(2,(g.rearSpeed-car.speed)*1.4));
   }
   function signalState(car,signalTime){
     const light=car.lane.signal;return light?.plan?lightAt(light.plan,light.group,signalTime):'green';
@@ -273,11 +307,28 @@ export function createTrafficSimulation(graph,{maxCars=24,random=Math.random}={}
       if(exit&&!entryFree(car,exit,player,9))return false;
       if(path.median&&exit){
         const gap=gapInfo(car,exit,0,player);
-        const crossingTime=path.length/Math.max(2,path.limit)+1.2;
+        const crossingTime=(path.duration??path.length/Math.max(2,path.limit))+2;
         if(gap.rear<Math.max(9,gap.rearSpeed*crossingTime))return false;
       }
     }else{
-      if(edge.merge&&!entryFree(car,path,player,8))return false;
+      if(edge.diverge&&!entryFree(car,path,player,6))return false;
+      if(edge.merge){
+        if(Number.isFinite(car.lane.stopAt)&&!car.stopSatisfied)return false;
+        const committed=mergeCommitted(car);
+        if(!entryFree(car,path,player,8,!committed))return false;
+        if(committed)return true;
+        // The alça yields to a vehicle already crossing the signalized
+        // intersection into the same lane, not the other way round.
+        if(cars.some(o=>{
+          if(o===car||o.crash)return false;
+          if(o.lane.kind==='turn'&&o.lane.next[0]?.to===path)
+            return true;
+          const turn=o.planned?.to;
+          return turn?.kind==='turn'&&turn.next[0]?.to===path&&signalState(o,signalTime)!=='red'&&
+            o.lane.length-o.t<Math.max(14,o.speed*1.4);
+        }))return false;
+      }
+      if(car.lane.kind==='turn'&&cars.some(o=>o!==car&&!o.crash&&mergeCommitted(o)&&o.planned?.to===path))return false;
       if(cars.some(o=>o!==car&&o.lane.median&&o.lane.next[0]?.to===path))return false;
     }
     return true;
@@ -337,7 +388,14 @@ export function createTrafficSimulation(graph,{maxCars=24,random=Math.random}={}
   }
   function targetSpeed(car,player,signalTime){
     const lane=car.lane,remain=lane.length-car.t,edge=car.planned,profile=car.profile;
-    let desired=lane.limit*profile.factor,stop=Infinity;
+    let desired=lane.limit*profile.factor*Math.min(1,.55+.009*(car.health??100)),stop=Infinity;
+    if(lane.kind==='turn'){
+      // Sampling is bounded by the short turn; interpolate the speed profile.
+      let lo=0,hi=lane.points.length-1;
+      while(lo+1<hi){const mid=(lo+hi)>>1;if(lane.points[mid].s<=car.t)lo=mid;else hi=mid;}
+      const a=lane.points[lo],b=lane.points[hi];
+      desired=Math.min(desired,mix(a.limit,b.limit,clamp((car.t-a.s)/(b.s-a.s||1),0,1)));
+    }
     if(lane.kind==='lane'){
       // Anticipate curvature and future speed restrictions, including humps.
       for(const h of lane.humps){const delta=h-car.t;if(delta>-2&&delta<90)desired=Math.min(desired,Math.sqrt(world(12)**2+2*profile.brake*Math.max(0,delta-3)));}
@@ -349,7 +407,7 @@ export function createTrafficSimulation(graph,{maxCars=24,random=Math.random}={}
     if(hasStop&&(!car.stopSatisfied||!allowed(car,edge,signalTime,player)&&car.t<=atStop+.1))
       stop=Math.max(0,atStop-car.t);
     else if(!allowed(car,edge,signalTime,player))stop=Math.max(0,remain-2.6);
-    else desired=Math.min(desired,Math.sqrt(edge.to.limit**2+2*profile.brake*Math.max(0,remain-1)));
+    else desired=Math.min(desired,Math.sqrt((edge.to.entryLimit??edge.to.limit)**2+2*profile.brake*Math.max(0,remain-1)));
     if(Number.isFinite(stop))desired=Math.min(desired,Math.sqrt(2*profile.brake*stop));
     // Local following and player detection: use forward projection instead of
     // braking for vehicles travelling in the adjacent lane.
@@ -490,8 +548,10 @@ export function createTrafficSimulation(graph,{maxCars=24,random=Math.random}={}
   function applyNpc(car,b,closing){
     Object.assign(car,bodyPosition(b));
     car.speed=Math.hypot(b.vx,b.vz);
-    car.crash={vx:b.vx,vz:b.vz,spin:clamp(b.omega,-4,4),wait:Math.max(car.crash?.wait??0,1.7),
-      severe:Boolean(car.crash?.severe||closing>world(19))};
+    const kph=Math.abs(worldKphToGameKph(closing*3.6));
+    if(kph>=4)car.health=Math.max(0,(car.health??100)-Math.min(100,.55+.0095*(kph-4)**2));
+    car.crash={vx:b.vx,vz:b.vz,spin:clamp(b.omega,-4,4),wait:Math.max(car.crash?.wait??0,1.5),
+      severe:car.health<=0};
     car.change=null;car.intent=null;car.approachAt=null;car.signal=0;car.braking=true;
   }
   function applyPlayer(p,b){
@@ -523,8 +583,55 @@ export function createTrafficSimulation(graph,{maxCars=24,random=Math.random}={}
     applyNpc(b,bb,contact.closing);
     return Math.abs(worldKphToGameKph(contact.closing*3.6));
   }
+  const angleDelta=(a,b)=>Math.atan2(Math.sin(a-b),Math.cos(a-b));
+  function clearPose(car,p,player){
+    return validPosition({...car,...p})&&!cars.some(o=>o!==car&&occupied(p,o,.35))&&(!player||!occupied(p,player,.35));
+  }
+  function startRecovery(c,player){
+    const candidates=(graph.recoveryPoints??[]).filter(p=>dist(c,p)<22&&p.lane.next.length)
+      .map(p=>({p,d:dist(c,p),angle:Math.abs(angleDelta(p.yaw,c.yaw))}))
+      .sort((a,b)=>(a.d+3*a.angle+(a.p.lane.road===c.lane.road?0:5))-(b.d+3*b.angle+(b.p.lane.road===c.lane.road?0:5))).slice(0,10);
+    for(const {p,d,angle} of candidates){
+      if(d<.22&&angle<.13&&clearPose(c,p,player)){
+        c.t=p.t;c.lane=p.lane;c.crash=null;c.stalled=0;c.speed=0;Object.assign(c,p);c.prev={...p};choose(c);return true;
+      }
+      if(d<2.5||angle>1.75)continue;
+      // Use a real slow driving curve, forward or reversing when the
+      // resting position is behind the target heading. No snap to a lane.
+      for(const direction of [1,-1]){
+        const fx=Math.sin(c.yaw)*direction,fz=-Math.cos(c.yaw)*direction;
+        if((p.x-c.x)*fx+(p.z-c.z)*fz<.5)continue;
+        const hand=Math.max(2.5,d*.38),a={x:c.x+fx*hand,z:c.z+fz*hand},b={x:p.x-p.tx*direction*hand,z:p.z-p.tz*direction*hand};
+        const points=[{x:c.x,z:c.z,yaw:c.yaw,s:0}],n=Math.max(18,Math.ceil(d/.45));
+        let length=0,valid=true;
+        for(let i=1;i<=n;i++){
+          const u=i/n,v=1-u,x=v*v*v*c.x+3*v*v*u*a.x+3*v*u*u*b.x+u*u*u*p.x,z=v*v*v*c.z+3*v*v*u*a.z+3*v*u*u*b.z+u*u*u*p.z;
+          const dx=3*v*v*(a.x-c.x)+6*v*u*(b.x-a.x)+3*u*u*(p.x-b.x),dz=3*v*v*(a.z-c.z)+6*v*u*(b.z-a.z)+3*u*u*(p.z-b.z),yaw=Math.atan2(dx*direction,-dz*direction);
+          const step=dist(points.at(-1),{x,z});
+          if(Math.abs(angleDelta(yaw,points.at(-1).yaw))>Math.max(.10,step*.55)||!clearPose(c,{x,z,yaw},player)){valid=false;break;}
+          length+=step;points.push({x,z,yaw,s:length});
+        }
+        if(valid){c.crash.recovery={points,length,p,at:0,index:0};return true;}
+      }
+    }
+    return false;
+  }
   function advanceCrash(c,h,player){
     const v=c.crash;if(!v)return;
+    if(v.recovery){
+      const r=v.recovery,speed=Math.min(2.2,c.speed+2*h),at=Math.min(r.length,r.at+speed*h);
+      while(r.index+1<r.points.length-1&&r.points[r.index+1].s<at)r.index++;
+      const a=r.points[r.index],b=r.points[r.index+1],f=clamp((at-a.s)/(b.s-a.s||1),0,1);
+      const p={x:mix(a.x,b.x,f),z:mix(a.z,b.z,f),yaw:a.yaw+angleDelta(b.yaw,a.yaw)*f};
+      if(!clearPose(c,p,player)){
+        c.speed=v.vx=v.vz=0;v.recovery=null;v.wait=.75;return;
+      }
+      v.vx=(p.x-c.x)/h;v.vz=(p.z-c.z)/h;c.speed=speed;Object.assign(c,p);r.at=at;
+      if(at>=r.length){
+        c.lane=r.p.lane;c.t=r.p.t;c.crash=null;c.stalled=0;c.speed=0;Object.assign(c,r.p);c.prev={...r.p};choose(c);
+      }
+      return;
+    }
     const old={x:c.x,z:c.z,yaw:c.yaw};
     c.x+=v.vx*h;c.z+=v.vz*h;c.yaw+=v.spin*h;
     if((v.vx||v.vz||v.spin)&&!validPosition(c)){Object.assign(c,old);v.vx=v.vz=v.spin=0;}
@@ -532,19 +639,8 @@ export function createTrafficSimulation(graph,{maxCars=24,random=Math.random}={}
     v.vx*=fraction;v.vz*=fraction;v.spin*=Math.exp(-h*2.4);
     if(Math.abs(v.spin)<.02)v.spin=0;
     c.speed=Math.hypot(v.vx,v.vz);v.wait-=h;
-    // Minor straight impacts can rejoin their lane from the actual resting
-    // position. A badly displaced wreck remains stopped until streamed out.
     if(!v.severe&&v.wait<=0&&c.speed<.1&&!v.spin){
-      const from=Math.max(0,c.t-25),to=Math.min(c.lane.length,c.t+35);
-      let best=null,bestD=Infinity;
-      for(let t=from;t<=to;t+=.2){
-        const p=lanePose(c.lane,t),d=dist(c,p);
-        if(d<bestD){bestD=d;best={t,p};}
-      }
-      if(bestD<.22&&Math.abs(Math.atan2(Math.sin(c.yaw-best.p.yaw),Math.cos(c.yaw-best.p.yaw)))<.13&&
-        !cars.some(o=>o!==c&&occupied(best.p,o))&&(!player||!occupied(best.p,player))){
-        c.t=best.t;c.crash=null;c.stalled=0;Object.assign(c,best.p);c.prev={...best.p};choose(c);
-      }else v.severe=true;
+      if(!startRecovery(c,player))v.wait=1.2+(c.id%7)*.13;
     }
   }
   // Called at the player's existing 120 Hz physics rate. Dynamic bodies

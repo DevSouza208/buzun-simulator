@@ -239,3 +239,24 @@ test('retorno no canteiro espera tráfego contrário passar e não cria bloqueio
   for(let i=0;i<300;i++){sim.step(.1,null,0);for(const c of cars)if(c.lane.median)entered.add(c.id);}
   assert.equal(entered.size,2);
 });
+
+test('Praça da Luz: fila no verde atravessa enquanto a alça aguarda no PARE e depois entra',()=>{
+  const ramp=graph.lanes.find(l=>l.road.oneWay),exit=ramp.next[0].to;
+  const main=graph.lanes.find(l=>l.signal&&l.road.id==='road-9'&&l.next.some(e=>e.to.next[0]?.to===exit));
+  const edge=main.next.find(e=>e.to.next[0]?.to===exit);
+  let green=0;while(lightAt(main.signal.plan,main.signal.group,green)!=='green')green++;
+  const sim=createTrafficSimulation(graph,{random:()=>.2});
+  const first=sim.addCar(main,main.length-3,0),second=sim.addCar(main,main.length-10,0);
+  const entry=sim.addCar(ramp,ramp.stopAt-2.6,0);
+  for(const c of [first,second]){c.planned=edge;c.decision=1e6;}entry.decision=1e6;
+  let firstPassed=false,secondPassed=false,rampPassed=false,halted=false;
+  for(let i=0;i<260;i++){
+    sim.step(.1,null,green);
+    if(entry.lane===ramp&&entry.speed<.1&&entry.stopSatisfied)halted=true;
+    if(first.lane===exit)firstPassed=true;
+    if(second.lane===exit)secondPassed=true;
+    if(entry.lane!==ramp){assert.ok(firstPassed&&secondPassed);rampPassed=true;break;}
+  }
+  assert.ok(halted&&rampPassed&&!sim.cars.some(c=>c.crash));
+  assert.ok(edge.to.duration<12,'não aplicar velocidade da curva mais apertada à travessia toda');
+});
