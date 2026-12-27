@@ -1,5 +1,5 @@
 import * as T from 'three';
-import { createFinish } from './finish.js?v=0.0.100';
+import { createFinish } from './finish.js?v=0.0.101';
 
 const options=[
   ['sun','Sol baixo e sombras suaves','Sol quente a 14° durante o dia.'],
@@ -152,7 +152,7 @@ function normalTexture(){
 }
 
 function surface(base,asphalt,uniforms){
-  const mat=new T.MeshStandardMaterial({color:base.color,roughness:asphalt?.85:.93,
+  const mat=new T.MeshStandardMaterial({color:base.color,map:base.map,roughness:asphalt?.85:.93,
     polygonOffset:true,polygonOffsetFactor:-1,polygonOffsetUnits:-1,side:base.side});
   mat.userData.baseRoad=base;
   mat.customProgramCacheKey=()=>asphalt?'pavement':'stone';

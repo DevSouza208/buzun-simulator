@@ -1,19 +1,37 @@
-import {walkContacts} from './walk-network.js?v=0.0.100';
-import {pointInConvex} from './road-surface.js?v=0.0.100';
+import {walkContacts} from './walk-network.js?v=0.0.101';
+import {pointInConvex} from './road-surface.js?v=0.0.101';
 import * as THREE from 'https://cdn.jsdelivr.net/npm/three@0.180.0/build/three.module.js';
-import { createChunkStream,chunkAt,chunkKey } from './chunks.js?v=0.0.100';
-import { officialRoadChunk,officialDrivingHeight,officialRoadBase,PAVEMENT_LIFT } from './official-roads.js?v=0.0.100';
-import { createRoadWorker } from './road-worker-client.js?v=0.0.100';
-import { createTrafficSignals } from './traffic-signals.js?v=0.0.100';
-import { officialTerrainHeight } from './official-map.js?v=0.0.100';
+import { createChunkStream,chunkAt,chunkKey } from './chunks.js?v=0.0.101';
+import { officialRoadChunk,officialDrivingHeight,officialRoadBase,PAVEMENT_LIFT } from './official-roads.js?v=0.0.101';
+import { createRoadWorker } from './road-worker-client.js?v=0.0.101';
+import { createTrafficSignals } from './traffic-signals.js?v=0.0.101';
+import { officialTerrainHeight } from './official-map.js?v=0.0.101';
 
 // The same material/geometry resources are reused by every active chunk.
-// Only the tiny visible section of the 115 km network is triangulated.
+// A shared world-aligned tile keeps the wave continuous at chunk seams.
+function promenadeTile(){
+  const canvas=document.createElement('canvas');
+  canvas.width=canvas.height=512;
+  const ctx=canvas.getContext('2d');
+  ctx.fillStyle='#dedacf';ctx.fillRect(0,0,512,512);
+  for(const y of [152,256,360]){
+    ctx.beginPath();
+    for(let x=0;x<=512;x++)ctx.lineTo(x,y+32*Math.sin(x*Math.PI/256));
+    ctx.lineWidth=28;ctx.strokeStyle='#3d5960';ctx.stroke();
+  }
+  ctx.fillStyle='#bd9569';
+  for(const y of [60,449])ctx.fillRect(0,y,512,4);
+  const tile=new THREE.CanvasTexture(canvas);
+  tile.wrapS=THREE.RepeatWrapping;tile.colorSpace=THREE.SRGBColorSpace;
+  return tile;
+}
 export function createOfficialRoadRender(scene,network){
   const group=new THREE.Group();group.name='official-road-chunks';scene.add(group);
   const palette={asphalt:'#42494a',sidewalk:'#b9b9ab',white:'#f1f0df',yellow:'#e0b953'};
   const materials=Object.fromEntries(Object.entries(palette).map(([k,color])=>[k,new THREE.MeshLambertMaterial({color,polygonOffset:true,polygonOffsetFactor:-1,polygonOffsetUnits:-1})]));
   materials.sidewalk.side=THREE.DoubleSide;
+  materials.sidewalk.map=promenadeTile();
+  materials.sidewalk.color.set(0xffffff);
   const metal=new THREE.MeshLambertMaterial({color:'#5a6864'});
   const concrete=new THREE.MeshLambertMaterial({color:'#9a9b92'});
   const lampMaterial=new THREE.MeshLambertMaterial({color:'#e0e0c8'});
@@ -38,6 +56,14 @@ export function createOfficialRoadRender(scene,network){
     if(!data.indices.length)return;
     const geometry=new THREE.BufferGeometry();
     geometry.setAttribute('position',new THREE.Float32BufferAttribute(data.positions,3));
+    if(name==='sidewalk'){
+      const p=geometry.attributes.position,uv=new Float32Array(p.count*2);
+      for(let i=0;i<p.count;i++){
+        uv[i*2]=p.getX(i)/9;
+        uv[i*2+1]=Math.max(0,Math.min(1,(p.getZ(i)-6.8)/9));
+      }
+      geometry.setAttribute('uv',new THREE.BufferAttribute(uv,2));
+    }
     geometry.setIndex(ArrayBuffer.isView(data.indices)?new THREE.BufferAttribute(data.indices,1):data.indices);geometry.computeVertexNormals();
     const m=new THREE.Mesh(geometry,group.userData.roadMaterial?.(materials[name],name)??materials[name]);m.name=name;m.receiveShadow=true;parent.add(m);
   }

@@ -1,14 +1,14 @@
 import * as THREE from 'https://cdn.jsdelivr.net/npm/three@0.180.0/build/three.module.js';
-import {pointInConvex} from './road-surface.js?v=0.0.100';
-import {partsOf} from './paving.js?v=0.0.100';
-import {CITY_MODELS} from './city-models.js?v=0.0.100';
-import {dimensions,keyOf,props,storageKey} from './map-edits.js?v=0.0.100';
+import {pointInConvex} from './road-surface.js?v=0.0.101';
+import {partsOf} from './paving.js?v=0.0.101';
+import {ORLA_CATALOG as CITY_MODELS} from './orla-catalog.js?v=0.0.101';
+import {dimensions,keyOf,props,storageKey} from './map-edits.js?v=0.0.101';
 
 export function bindEditor({canvas,scene,edits,player,heightAt,pause,resume,refresh,focus,canOpen}){
   const button=document.getElementById('edit-map'),panel=document.createElement('aside');
   button.hidden=false;panel.id='urban-editor';panel.hidden=true;
   document.body.append(panel);
-  const names=['Casa térrea A','Casa térrea H','Sobrado K','Casa com garagem','Comércio A','Comércio C','Comércio E','Torre A','Torre E','Galpão G','Galpão H','Galpão P'];
+  const names=['Casa térrea A','Casa térrea H','Sobrado K','Casa com garagem','Comércio A','Comércio C','Comércio E','Torre A','Torre E','Galpão G','Galpão H','Galpão P',...CITY_MODELS.filter(m=>m.modular).map((m,i)=>'Orla '+(i+1)+' · '+m.floors+' andares')];
   panel.innerHTML=`
     <div class="ed-row"><strong>Editar cidade</strong><button id="leave">Voltar ao jogo</button></div>
     <select aria-label="Ferramenta" id="tool"><option value="pick">Selecionar e mover</option><option value="path">Desenhar viela / calçada</option><option value="fill">Preencher área</option><option value="erase">Apagar calçada automática</option><option value="walk" hidden>Calçada antiga</option>
@@ -227,7 +227,7 @@ export function bindEditor({canvas,scene,edits,player,heightAt,pause,resume,refr
     mouse.set(e.clientX/innerWidth*2-1,1-e.clientY/innerHeight*2);ray.setFromCamera(mouse,camera);
     if(draft?.type==='path')return;
     if(!draft){
-      const hit=ray.intersectObject(scene.getObjectByName('city-chunks'),true).find(h=>h.object.userData.items);
+      const hit=ray.intersectObject(scene.getObjectByName('city-chunks'),true).find(h=>h.object.userData.items?.[h.instanceId]);
       const floor=ray.intersectObject(scene.getObjectByName('official-road-chunks'),true).find(h=>h.object.name==='sidewalk');
       if(floor&&(!hit||floor.distance<hit.distance)){
         const {x,z}=floor.point;

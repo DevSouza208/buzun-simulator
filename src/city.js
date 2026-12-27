@@ -1,9 +1,10 @@
 import * as THREE from 'https://cdn.jsdelivr.net/npm/three@0.180.0/build/three.module.js';
-import {props,keyOf} from './map-edits.js?v=0.0.100';
-import { accessGeometry } from './city-access.js?v=0.0.100';
-import { terrainHeight } from './world.js?v=0.0.100';
-import { landscapeChunk } from './official-landscape.js?v=0.0.100';
-import { createChunkStream, chunkKey } from './chunks.js?v=0.0.100';
+import {facade} from './orla.js?v=0.0.101';
+import {props,keyOf} from './map-edits.js?v=0.0.101';
+import { accessGeometry } from './city-access.js?v=0.0.101';
+import { terrainHeight } from './world.js?v=0.0.101';
+import { landscapeChunk } from './official-landscape.js?v=0.0.101';
+import { createChunkStream, chunkKey } from './chunks.js?v=0.0.101';
 
 // Modelos GLB são carregados uma vez por tipo; cada chunk usa instâncias
 // que compartilham geometria e materiais. A direção não depende da rede.
@@ -91,7 +92,7 @@ export function createCity(scene,index,{shadows=true,heightAt=terrainHeight,netw
     create(cx,cz){
       const lots=index.byChunk.get(chunkKey(cx,cz))??[];
       const edits=index.objects?.get(chunkKey(cx,cz))??[];
-      const landscape=network?landscapeChunk(cx,cz,index,network,heightAt).filter(o=>!index.removed?.has(keyOf(o))&&!index.coveredByEdit?.(o)):[];
+      const landscape=network&&!network.beachfront?landscapeChunk(cx,cz,index,network,heightAt).filter(o=>!index.removed?.has(keyOf(o))&&!index.coveredByEdit?.(o)):[];
       for(const o of edits)if(o.type==='prop'){
         const model=props[o.modelIndex];
         landscape.push({...o,model,scale:model.scale,y:heightAt(o.x,o.z)});
@@ -100,19 +101,29 @@ export function createCity(scene,index,{shadows=true,heightAt=terrainHeight,netw
       const sites=index.siteChunks?.get(chunkKey(cx,cz))??[];
       if(!lots.length&&!landscape.length&&!sites.length)return null;
       const chunk=new THREE.Group();chunk.name='city:'+cx+','+cz;group.add(chunk);
+      const modules=[];
+      for(const lot of lots)if(lot.model.modular){
+        const c=Math.cos(lot.yaw),s=Math.sin(lot.yaw);
+        facade(lot.model,(x,y,z,w,h,d,color)=>modules.push({
+          shape:'box',x:lot.x+c*x+s*z,z:lot.z-s*x+c*z,w,h,d,color,
+          y:y-h/2,base:lot.base,angle:0,yaw:lot.yaw,lot
+        }));
+      }
       for(const [shape,geometry] of Object.entries(shapes)){
         const parts=sites.filter(o=>o.shape===shape);
+        if(shape==="box")parts.push(...modules);
         if(!parts.length)continue;
         const mesh=new THREE.InstancedMesh(geometry,siteMaterial,parts.length);
         parts.forEach((o,i)=>{
           const base=Array.isArray(o.base)?heightAt(...o.base):o.base??heightAt(o.x,o.z);
           helper.position.set(o.x,base+o.y+o.h/2,o.z);
-          helper.rotation.set(0,0,o.angle);
+          helper.rotation.set(0,o.yaw??0,o.angle,'YXZ');
           helper.scale.set(o.w,o.h,o.d);
           helper.updateMatrix();
           mesh.setMatrixAt(i,helper.matrix);
           mesh.setColorAt(i,new THREE.Color(o.color));
         });
+        if(parts.some(o=>o.lot))mesh.userData.items=parts.map(o=>o.lot);
         mesh.castShadow=typeof shadows==='function'?shadows():shadows;mesh.userData.buildingShadow=true;mesh.receiveShadow=true;chunk.add(mesh);
       }
       if(lots.length)instance(chunk,unitBox,foundationMaterial,lots,l=>({
@@ -129,6 +140,7 @@ export function createCity(scene,index,{shadows=true,heightAt=terrainHeight,netw
       }
       const models=new Map();
       for(const lot of lots){
+        if(lot.model.modular)continue;
         if(!models.has(lot.model.id))models.set(lot.model.id,[]);
         models.get(lot.model.id).push(lot);
       }

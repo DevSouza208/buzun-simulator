@@ -1,8 +1,8 @@
-import {mapView,zoomMap,chooseTeleport} from './map-navigation.js?v=0.0.100';
-import {MAP_SIZE,HALF_MAP,OFFICIAL_SPAWNS,officialColorAt} from './official-map.js?v=0.0.100';
-import {urbanBaseElevation,urbanZoneAt,ZONES} from './official-urban.js?v=0.0.100';
-import {CHUNK_SIZE,chunkAt,chunkKey} from './chunks.js?v=0.0.100';
-import {ROADS,roadLength,sampleRoadRange} from './world.js?v=0.0.100';
+import {mapView,zoomMap,chooseTeleport} from './map-navigation.js?v=0.0.101';
+import {MAP_SIZE,HALF_MAP,OFFICIAL_SPAWNS,officialColorAt} from './official-map.js?v=0.0.101';
+import {urbanBaseElevation,urbanZoneAt,ZONES} from './official-urban.js?v=0.0.101';
+import {CHUNK_SIZE,chunkAt,chunkKey} from './chunks.js?v=0.0.101';
+import {ROADS,roadLength,sampleRoadRange} from './world.js?v=0.0.101';
 
 const clamp=(v,a,b)=>Math.max(a,Math.min(b,v));
 const cssSize=canvas=>{
@@ -52,7 +52,7 @@ function mapScale(ctx,w,h,scale){
 export function bindNavigationMap({official,network,cityIndex,getPlayer,validTeleport,onTeleport,onOpen,onClose}){
   const $=id=>document.getElementById(id);
   const mini=$('minimap-canvas'),button=$('minimap-button'),dialog=$('navigation-dialog'),full=$('navigation-canvas'),notice=$('navigation-notice');
-  const title=$('navigation-title');title.textContent=official?'Enseada das Pontes':'Zona de teste';
+  const title=$('navigation-title');title.textContent=official?'Orla da Enseada':'Zona de teste';
   const roads=official?network.roads:ROADS.map(r=>({...r,lanes:1,samples:sampleRoadRange(r,0,roadLength(r),1.5)}));
   const layers=[
     {kind:'neighborhood',width:4.6,fill:'#d6dac8'},
@@ -153,7 +153,7 @@ export function bindNavigationMap({official,network,cityIndex,getPlayer,validTel
   }
   function fit(){
     const p=getPlayer();
-    viewState=official?{x:470,z:-600,span:Math.max(3400,2*Math.abs(p.x-470)+160,2*Math.abs(p.z+600)+160)}:{x:(p.x+Math.max(-95,Math.min(65,p.x)))/2,z:(p.z+Math.max(-65,Math.min(65,p.z)))/2,span:Math.max(280,Math.abs(p.x)*2.3,Math.abs(p.z)*2.3)};
+    viewState=official?{x:0,z:0,span:Math.max(1750,2*Math.abs(p.x)+100,2*Math.abs(p.z)+100)}:{x:(p.x+Math.max(-95,Math.min(65,p.x)))/2,z:(p.z+Math.max(-65,Math.min(65,p.z)))/2,span:Math.max(280,Math.abs(p.x)*2.3,Math.abs(p.z)*2.3)};
   }
   function open(){
     if(dialog.open)return;

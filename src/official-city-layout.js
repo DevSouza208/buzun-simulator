@@ -1,15 +1,15 @@
-import {siteParts} from './coastal-sites.js?v=0.0.100';
-import {doorLink} from './door-links.js?v=0.0.100';
-import {alleyHeight,projection} from './paving.js?v=0.0.100';
-import {coastDistance,constrainCoast} from './official-map.js?v=0.0.100';
+import {siteParts,frontages} from './orla.js?v=0.0.101';
+import {doorLink} from './door-links.js?v=0.0.101';
+import {alleyHeight,projection} from './paving.js?v=0.0.101';
+import {coastDistance,constrainCoast} from './official-map.js?v=0.0.101';
 // Fixed metric lots for the authored road network. Low-cost CPU descriptors;
 // buildings, pads and entrances are rendered only in the active chunks.
-import {CITY_MODELS} from './city-models.js?v=0.0.100';
-import {rectangle,indexCity} from './city-layout.js?v=0.0.100';
-import {facadeSize,localToWorld} from './city-access.js?v=0.0.100';
-import {addCurbCut,pointAtRoad,roadTerrainElevation,isOfficialPaved} from './official-roads.js?v=0.0.100';
-import {chunkAt,chunkKey,CHUNK_SIZE} from './chunks.js?v=0.0.100';
-import {intersectConvex,pointInConvex} from './road-surface.js?v=0.0.100';
+import {ORLA_CATALOG as CITY_MODELS} from './orla-catalog.js?v=0.0.101';
+import {rectangle,indexCity} from './city-layout.js?v=0.0.101';
+import {facadeSize,localToWorld} from './city-access.js?v=0.0.101';
+import {addCurbCut,pointAtRoad,roadTerrainElevation,isOfficialPaved} from './official-roads.js?v=0.0.101';
+import {chunkAt,chunkKey,CHUNK_SIZE} from './chunks.js?v=0.0.101';
+import {intersectConvex,pointInConvex} from './road-surface.js?v=0.0.101';
 
 export const LOT_RECORD_BYTES=9;
 const PAD_MARGIN=.75,PAD_BLEND=4.5;
@@ -34,6 +34,9 @@ export function intersectsRoad(poly,network){
     if(intersectConvex(poly,e.polygon).length)return true;
   }
   return false;
+}
+export function beachfrontLots(network){
+  return frontages().map((record,id)=>makeOfficialLot(network,{...record,modelIndex:CITY_MODELS.indexOf(record.model)},id));
 }
 export function makeOfficialLot(network,record,id){
   const {roadIndex,s,side,modelIndex,setback,pad}=record,road=network.roads[roadIndex],model=CITY_MODELS[modelIndex],p=pointAtRoad(road,s);

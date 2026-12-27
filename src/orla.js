@@ -1,0 +1,92 @@
+// Metres. Positive Z faces the sea, negative Z is the building frontage.
+export const END=800,LEVEL=3.55,PROMENADE=9;
+export const places=[
+  ['south','Orla Oeste',-710],['center','Praia Central',0],['east','Orla Leste',690]
+].map(([id,name,x])=>({id,name,x,z:5,yaw:Math.PI/2}));
+export function coastalGraph(){
+  const nodes=[-END,END].map((x,id)=>({id,x,z:0,roads:[],radius:0}));
+  return {nodes,edges:[{kind:'collector',a:0,b:1,points:nodes.map(({x,z})=>({x,z}))}]};
+}
+
+const colors=[0xf3d3a0,0xf7ebcd,0x9bc7c4,0xe3a28a,0xb6c9df,0xecbe75,0xe8dfd4,0xb1c7a3];
+const trims=[0x237c81,0xb55740,0x41638b,0x4c6862,0x975c42];
+export const towers=Array.from({length:24},(_,i)=>{
+  const floors=[4,7,5,10,3,8,6,12,5,9,4,6][i%12];
+  const width=[14,18,16,21,15][i%5],depth=12+(i*7)%5;
+  return {id:'orla-'+i,modular:true,category:'commercial',width,depth,height:4+floors*3,
+    floors,frontYaw:0,style:i%4,wall:colors[i%8],trim:trims[i%5],
+    entrances:[{x:0,z:depth/2,width:2,sill:.06,kind:'pedestrian'}]};
+});
+export function frontages(){
+  const records=[];
+  let x=-END+22,seed=315;
+  const roll=()=>((seed=Math.imul(seed,1664525)+1013904223>>>0)/4294967296);
+  while(x<END-23){
+    let i=Math.floor(roll()*towers.length);
+    const last=records.at(-1)?.model;
+    while(last&&(last.wall===towers[i].wall||last.floors===towers[i].floors))i=(i+1)%towers.length;
+    const model=towers[i];
+    if(x+model.width>END-18)break;
+    records.push({model,roadIndex:0,s:x+model.width/2+END,side:-1,
+      setback:12+model.depth/2+roll()*1.8,pad:LEVEL});
+    x+=model.width+2+roll()*3;
+  }
+  return records;
+}
+
+// All dimensions relative to the lot base. One colored box batch per chunk.
+export function facade(m,box){
+  const {width:w,depth:d,height:h,wall,trim,style,floors}=m;
+  const glass=0x345866,white=0xfff4df,front=d/2;
+  box(0,h/2,0,w,h,d,wall);
+  box(0,1.9,front+.06,w-.6,3.5,.16,glass);
+  box(0,1.52,front+.21,2.3,3,.17,0x182f40);
+  for(const side of [-1,1]){
+    box(side*1.25,1.62,front+.25,.21,3.25,.35,white);
+    box(side*w*.42,1.9,front+.2,.55,3.8,.5,white);
+    box(side*(w/2+.03),h/2,0,.13,h,d*.17,trim);
+    box(side*w*.26,h/2,-front-.04,w*.28,h-3,.12,glass);
+  }
+  box(0,3.63,front+.65,w+.12,.38,1.7,trim);
+  box(0,3.39,front+1.4,w,.14,.16,white);
+  const bays=style===1?4:3;
+  for(let f=0;f<floors;f++){
+    const y=4+f*3;
+    for(let j=0;j<bays;j++){
+      const x=(j-(bays-1)/2)*w/bays;
+      box(x,y+1.42,front+.05,w/bays*.73,1.93,.14,glass);
+      box(x,y+1.42,front+.15,.105,1.94,.09,white);
+    }
+    const span=style===0?w*.94:style===1?w*.46:w*.31;
+    const offset=style===0?0:(style===2||f%2===0?1:-1)*(w-span)*.47;
+    box(offset,y+.1,front+.57,span,.23,1.39,white);
+    box(offset,y+.63,front+1.17,span,.89,.14,style===3?trim:0x88afb2);
+    box(offset,y+1.1,front+1.17,span,.1,.17,white);
+  }
+  if(style===2)box(-w*.44,h/2+2,front+.26,.8,h-3,.6,trim);
+  box(0,h+.18,0,w+.65,.36,d+.65,white);
+  box(-w*.17,h+1.2,-1,w*.42,2.2,d*.48,trim);
+  box(-w*.17,h+2.37,-1,w*.44,.2,d*.5,white);
+}
+
+export function siteParts(){
+  const out=[];
+  function part(shape,x,z,w,h,d,color,y,angle=0,yaw=0,solid=false,base=null){
+    out.push({shape,x,z,w,h,d,color,y,angle,yaw,solid,base});
+  }
+  for(let x=-775;x<=775;x+=25){
+    const z=14.65,h=5.7+Math.cos(x)*.8,base=LEVEL+.205;
+    part('round',x,z,.44,h,.44,0x956c49,0,0,0,true,base);
+    for(let i=0;i<9;i++){
+      const a=i*Math.PI*2/9;
+      part('box',x+1.07*Math.cos(a),z-1.07*Math.sin(a),2.55,.22,.76,
+        [0x287955,0x469652,0x72ac50][i%3],h-.15+(i%2?-.2:.19),i%2?-.25:.26,a,false,base);
+    }
+  }
+  for(let x=-765;x<780;x+=34){
+    const z=25+3*Math.sin(x*.09),color=[0xe36248,0x269baf,0xeeb945][Math.abs(x)%3];
+    part('round',x,z,.095,2.3,.095,0xf5e6c6,-.12);
+    part('cone',x,z,3.9,.85,3.9,color,2.12);
+  }
+  return out;
+}

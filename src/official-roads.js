@@ -1,17 +1,17 @@
-// Metric road network for Enseada das Pontes.
+// Boulevard and beachfront promenade.
 // Independent of WebGL. The index contains only vector geometry, never
 // millions of world cells; fine triangulation is generated per active chunk.
-import {curbHeight,curbWalls} from './curbs.js?v=0.0.100';
-import {coastalGraph} from './coastal-plan.js?v=0.0.100';
-import { CHUNK_SIZE, chunkAt,chunkKey } from './chunks.js?v=0.0.100';
-import { MAP_SIZE, HALF_MAP, SEA_LEVEL, OFFICIAL_SPAWNS, officialElevation, officialTerrainHeight, constrainCoast, coastDistance, isOfficialLand, canDriveOfficial, stopAtOfficialBoundary } from './official-map.js?v=0.0.100';
+import {curbHeight,curbWalls} from './curbs.js?v=0.0.101';
+import {coastalGraph,PROMENADE,END} from './orla.js?v=0.0.101';
+import { CHUNK_SIZE, chunkAt,chunkKey } from './chunks.js?v=0.0.101';
+import { MAP_SIZE, HALF_MAP, SEA_LEVEL, OFFICIAL_SPAWNS, officialElevation, officialTerrainHeight, constrainCoast, coastDistance, isOfficialLand, canDriveOfficial, stopAtOfficialBoundary } from './official-map.js?v=0.0.101';
 
-import { urbanBaseElevation,officialDistrictAt } from './official-urban.js?v=0.0.100';
-import { ribbonPolygons,isCovered,pointInConvex,indexFootprints,surfaceTiles,meshFromTiles } from './road-surface.js?v=0.0.100';
+import { urbanBaseElevation,officialDistrictAt } from './official-urban.js?v=0.0.101';
+import { ribbonPolygons,isCovered,pointInConvex,indexFootprints,surfaceTiles,meshFromTiles } from './road-surface.js?v=0.0.101';
 
 export const ROAD_TYPES=Object.freeze({
   avenue:{width:20.4,lanes:3,sidewalk:2.5},
-  collector:{width:13.6,lanes:2,sidewalk:2},
+  collector:{width:13.6,lanes:2,sidewalk:3},
   local:{width:7.2,lanes:1,sidewalk:2},
   neighborhood:{width:4.6,lanes:1,sidewalk:1.4},
 });
@@ -285,7 +285,7 @@ export function createOfficialNetwork(){
       const margin=outer+58;
       const bounds=[{x:Math.min(a.x,b.x)-margin,z:Math.min(a.z,b.z)-margin},{x:Math.max(a.x,b.x)+margin,z:Math.max(a.z,b.z)+margin}];
       put(profileIndex,{road,a,b},bounds);
-      const piece=section(a,b,-half,half,road.id),walk=section(a,b,-outer,outer,'sidewalk');
+      const piece=section(a,b,-half,half,road.id),walk=section(a,b,-outer,half+PROMENADE,'sidewalk');
       if(piece)put(asphalt,piece);
       if(walk){
         put(sidewalk,walk);
@@ -304,10 +304,21 @@ export function createOfficialNetwork(){
     // A folga para sinalização não deve alargar a pista nem o passeio.
     const halfWidth=Math.max(...node.roads.map(r=>r.width/2));
     const outerWidth=Math.max(...node.roads.map(r=>r.width/2+r.sidewalk));
-    put(asphalt,disk(node,halfWidth,"node-"+node.id));
-    put(sidewalk,disk(node,outerWidth,"sidewalk"));
+    put(asphalt,disk(node,halfWidth+5,"node-"+node.id));
+    put(sidewalk,disk(node,outerWidth+5,"sidewalk"));
   }
   const approaches=[],plans=[],crossings=new Map();
+  const boulevard=roads[0],half= boulevard.width/2;
+  boulevard.markStart=13;boulevard.markEnd=boulevard.length-13;
+  for(let x=-700;x<=700;x+=140){
+    const p=pointAtRoad(boulevard,x+END);
+    for(const side of [-1,1]){
+      const q=across(p,side*(half+1.5));
+      addCurbCut(crossings,q,p,1.8,2.2);
+    }
+    for(let z=-6.3;z<6.3;z+=.85)
+      for(const stripe of band(boulevard,p.s-1.6,p.s+1.6,z,z+.43))put(paint,stripe);
+  }
   for(const node of nodes){
     if(node.roads.length<3||node.roads.some(r=>r.kind==='neighborhood'))continue;
     const signalized=!node.infill||node.roads.some(r=>r.kind==='avenue');
@@ -357,7 +368,7 @@ export function createOfficialNetwork(){
   for(const road of roads){
     if(nodes[road.a].roads.length>1)road.markStart=Math.max(road.markStart,nodes[road.a].radius+1);
     if(nodes[road.b].roads.length>1)road.markEnd=Math.min(road.markEnd,road.length-nodes[road.b].radius-1);
-    const interval=road.kind==='avenue'?45:65;
+    const interval=35;
     for(let s=Math.max(12,road.markStart+8);s<Math.min(road.length-10,road.markEnd-7);s+=interval){
       const p=pointAtRoad(road,s);
       for(const side of [-1,1]){
@@ -368,7 +379,7 @@ export function createOfficialNetwork(){
       }
     }
   }
-  const network={crossings,garages:new Map(),nodes,roads,parents,profileIndex,profileCache,asphalt,sidewalk,segments,paint,approaches,plans,signalIndex,lampIndex,bridgeIndex};
+  const network={beachfront:true,crossings,garages:new Map(),nodes,roads,parents,profileIndex,profileCache,asphalt,sidewalk,segments,paint,approaches,plans,signalIndex,lampIndex,bridgeIndex};
   installResidentialHumps(network);return network;
 }
 
@@ -459,8 +470,13 @@ function dashPieces(seg,left,right,period,on,tag){
   for(let s=Math.floor(s0/period)*period;s<s1;s+=period){
     const from=Math.max(s0,s),to=Math.min(s1,s+on);
     if(to<=from)continue;
-    const e=section(subSegment(a,b,from),subSegment(a,b,to),left,right,tag);
-    if(e)out.push(e);
+    // Interrupt lane paint at the pedestrian crossings.
+    const cross=100+140*Math.round(((from+to)*.5-100)/140);
+    const spans=to<=cross-2||from>=cross+2?[[from,to]]:[[from,cross-2],[cross+2,to]];
+    for(const [l,r] of spans)if(r>l){
+      const e=section(subSegment(a,b,l),subSegment(a,b,r),left,right,tag);
+      if(e)out.push(e);
+    }
   }
   return out;
 }

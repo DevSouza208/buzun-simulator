@@ -1,6 +1,6 @@
-import { MAP_SIZE, HALF_MAP, OFFICIAL_SPAWNS, officialElevation, officialColorAt, readMapSelection } from './official-map.js?v=0.0.100';
+import { MAP_SIZE, HALF_MAP, OFFICIAL_SPAWNS, officialElevation, officialColorAt, readMapSelection } from './official-map.js?v=0.0.101';
 
-import {getRoadMapSpawn,getOfficialNetwork} from './official-roads.js?v=0.0.100';
+import {getRoadMapSpawn,getOfficialNetwork} from './official-roads.js?v=0.0.101';
 
 function drawOverview(canvas,spawnId) {
   const ctx=canvas.getContext('2d'),size=canvas.width;
@@ -41,7 +41,7 @@ export function bindMapPicker({selection=readMapSelection(location.search),onOpe
     const option=document.createElement('option');option.value=spawn.id;option.textContent=spawn.name;select.append(option);
   }
   select.value=selection.spawn;
-  document.getElementById('map-current').textContent=selection.id==='official'?'Enseada das Pontes':'Zona de teste';
+  document.getElementById('map-current').textContent=selection.id==='official'?'Orla da Enseada':'Zona de teste';
   test.textContent=selection.id==='test'?'Reiniciar zona de teste':'Entrar na zona de teste';
   official.textContent=selection.id==='official'?'Explorar região':'Entrar no mapa oficial';
   function open(){
