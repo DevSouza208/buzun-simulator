@@ -1,8 +1,8 @@
 import * as THREE from 'https://cdn.jsdelivr.net/npm/three@0.180.0/build/three.module.js';
-import {pointInConvex} from './road-surface.js?v=0.0.97';
-import {partsOf} from './paving.js?v=0.0.97';
-import {CITY_MODELS} from './city-models.js?v=0.0.97';
-import {dimensions,keyOf,props,storageKey} from './map-edits.js?v=0.0.97';
+import {pointInConvex} from './road-surface.js?v=0.0.98';
+import {partsOf} from './paving.js?v=0.0.98';
+import {CITY_MODELS} from './city-models.js?v=0.0.98';
+import {dimensions,keyOf,props,storageKey} from './map-edits.js?v=0.0.98';
 
 export function bindEditor({canvas,scene,edits,player,heightAt,pause,resume,refresh,focus,canOpen}){
   const button=document.getElementById('edit-map'),panel=document.createElement('aside');

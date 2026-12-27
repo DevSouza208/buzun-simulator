@@ -1,4 +1,4 @@
-// Menu principal estilo blocos (v0.0.97): casinha no canto, tiles grandes,
+// Menu principal estilo blocos (v0.0.98): casinha no canto, tiles grandes,
 // pausa a simulação e volta pra cá ao fechar um submenu.
 export function bindMainMenu({onOpen,onClose,canOpen}){
   const overlay=document.getElementById('main-menu');
