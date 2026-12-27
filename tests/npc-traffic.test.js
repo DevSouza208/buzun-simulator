@@ -184,3 +184,58 @@ test('cruzamento sem semáforo dá passagem ao primeiro e impede movimentos conf
   }
   assert.ok(firstEntry&&secondEntry);
 });
+
+test('três pontas de avenida e dois retornos centrais completam todas as faixas da malha',()=>{
+  assert.equal(network.turnarounds.length,3);
+  assert.equal(network.medianTurnarounds.length,2);
+  assert.equal(graph.turns.filter(p=>p.uturn&&!p.median).length,6);
+  assert.equal(graph.turns.filter(p=>p.median).length,4);
+  assert.ok(graph.lanes.every(l=>l.next.length));
+  // Include legal adjacent-lane changes: every direction can eventually
+  // reach every other direction via the existing street network.
+  for(const root of graph.lanes){
+    const visited=new Set([root]),queue=[root];
+    for(const l of queue)for(const next of [...l.next.map(e=>e.to),...l.adjacent??[]])
+      if(!visited.has(next)){visited.add(next);queue.push(next);}
+    assert.ok(graph.lanes.every(l=>visited.has(l)),root.id);
+  }
+});
+
+test('NPC percorre cada retorno terminal sem desaparecer nem sair do asfalto',()=>{
+  for(const lane of graph.lanes.filter(l=>l.next.some(e=>e.to.uturn&&!e.to.median))){
+    const edge=lane.next.find(e=>e.to.uturn),sim=createTrafficSimulation(graph,{random:()=>.2}),car=sim.addCar(lane,lane.length-4,2);
+    car.planned=edge;car.decision=1e6;
+    let entered=false,exited=false;
+    for(let i=0;i<250;i++){
+      sim.step(.1,null,0);
+      assert.equal(sim.cars[0],car);
+      assert.ok(asphalt(car.x,car.z));
+      if(car.lane===edge.to){entered=true;assert.equal(car.signal,-1);}
+      if(car.lane===edge.to.next[0].to){exited=true;break;}
+    }
+    assert.ok(entered&&exited,lane.id);
+  }
+});
+
+test('retorno no canteiro espera tráfego contrário passar e não cria bloqueio mútuo',()=>{
+  const incoming=graph.lanes.find(l=>l.next.some(e=>e.to.node==='median-return-0'&&e.to.median)&&l.dir===1);
+  const e=incoming.next.find(e=>e.to.median),exit=e.to.next[0].to;
+  const opposing=graph.lanes.find(l=>l.next.some(e=>e.to===exit));
+  const sim=createTrafficSimulation(graph,{random:()=>.2}),car=sim.addCar(incoming,incoming.length-3,0),other=sim.addCar(opposing,1,12);
+  car.planned=e;car.decision=1e6;other.planned=opposing.next.find(e=>e.to===exit);other.decision=1e6;
+  let passed=false,turned=false;
+  for(let i=0;i<250;i++){
+    sim.step(.1,null,0);
+    if(other.lane===exit&&other.t>12)passed=true;
+    if(car.lane===e.to){assert.ok(passed);turned=true;break;}
+  }
+  assert.ok(turned);
+  // Vehicles from opposite directions that both want to turn must take
+  // turns instead of blocking the opening indefinitely.
+  const pair=graph.lanes.filter(l=>l.next.some(e=>e.to.node==='median-return-0'&&e.to.median));
+  sim.clear();
+  const cars=pair.map(l=>{const c=sim.addCar(l,l.length-5,0);c.planned=l.next.find(e=>e.to.median);c.decision=1e6;return c;});
+  const entered=new Set();
+  for(let i=0;i<300;i++){sim.step(.1,null,0);for(const c of cars)if(c.lane.median)entered.add(c.id);}
+  assert.equal(entered.size,2);
+});

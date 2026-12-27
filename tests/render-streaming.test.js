@@ -201,3 +201,28 @@ test('catálogo usa IDs estáveis mesmo se o navegador carregar duas versões do
   assert.deepEqual(recovered.map(l=>[l.id,l.model.id,l.modelIndex]),normal.map(l=>[l.id,l.model.id,l.modelIndex]));
   assert.ok(recovered.every(l=>l.modelIndex>=0&&Number.isFinite(l.width)&&Number.isFinite(l.depth)));
 });
+
+test('retornos têm sinalização, espaço sem canteiro e carro inteiro livre de colisões',async()=>{
+  const {buildTrafficGraph,lanePose}=await import('../src/npc-traffic.js');
+  const {collidesWithCity}=await import('../src/city-layout.js');
+  const {gardens,breaks}=await import('../src/boulevard.js');
+  const {canDriveRoadMap}=await import('../src/official-roads.js');
+  const g=buildTrafficGraph(network);
+  const vehicle={width:1.78,length:3.8};
+  const painted=[...new Set([...network.paint.values()].flat())];
+  for(const r of network.medianTurnarounds){
+    assert.ok(gardens.every(([a,b])=>b<=r.s-r.half||a>=r.s+r.half));
+    assert.ok(breaks.every(s=>Math.abs(s-r.s)>r.half+5));
+  }
+  for(const t of g.turns.filter(t=>t.uturn)){
+    const to=t.next[0].to;
+    assert.ok(painted.some(e=>e.roadId==='turnaround:'+to.road.id));
+    for(let s=0;s<=t.length;s+=.35){
+      const p=lanePose(t,s);
+      assert.equal(collidesWithCity(index,p.x,p.z,p.yaw,vehicle),false,t.id);
+      assert.ok(canDriveRoadMap(p,vehicle,network),t.id);
+    }
+    const p=lanePose(t,t.length/2),c=chunkAt(p.x,p.z),mesh=buildOfficialRoadChunk(prepareOfficialRoadChunk(c.x,c.z,network));
+    assert.ok(mesh.asphalt.indices.length&&mesh.asphalt.positions.every(Number.isFinite));
+  }
+});

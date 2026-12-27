@@ -1,13 +1,13 @@
 // Pure traffic network and bounded simulator. Distances are world metres;
 // limits are authored in dashboard km/h, converted with the same driving curve.
-import {pointAtRoad} from './official-roads.js?v=0.0.129';
-import {chunkAt,chunkKey} from './chunks.js?v=0.0.129';
-import {pointInConvex,intersectConvex} from './road-surface.js?v=0.0.129';
-import {rectangle} from './city-layout.js?v=0.0.129';
-import {lightAt} from './traffic.js?v=0.0.129';
-import {gameKphToWorldKph,worldKphToGameKph} from './driving.js?v=0.0.129';
+import {pointAtRoad} from './official-roads.js?v=0.0.130';
+import {chunkAt,chunkKey} from './chunks.js?v=0.0.130';
+import {pointInConvex,intersectConvex} from './road-surface.js?v=0.0.130';
+import {rectangle} from './city-layout.js?v=0.0.130';
+import {lightAt} from './traffic.js?v=0.0.130';
+import {gameKphToWorldKph,worldKphToGameKph} from './driving.js?v=0.0.130';
 
-import {collisionBody,bodyPosition,resolveVehicleContact} from './vehicle-collision.js?v=0.0.129';
+import {collisionBody,bodyPosition,resolveVehicleContact} from './vehicle-collision.js?v=0.0.130';
 
 const clamp=(v,a,b)=>Math.max(a,Math.min(b,v));
 const mix=(a,b,t)=>a+(b-a)*t;
@@ -43,19 +43,23 @@ function asphaltAt(network,x,z){
 function connector(network,a,b,node,turn){
   const from=lanePose(a,a.length),to=lanePose(b,0),span=dist(from,to);
   // Try several tangent lengths; accept only a path entirely on asphalt.
-  for(const ratio of [.46,.32,.60,.82,.18]){
-    const h=Math.max(3,span*ratio),c={x:from.x+from.tx*h,z:from.z+from.tz*h},d={x:to.x-to.tx*h,z:to.z-to.tz*h};
-    const points=[],n=Math.max(12,Math.ceil(span/1.3));let length=0,valid=true,curvature=0;
+  for(const ratio of (node.turnaround?[.67,.72,.82,.9,1.15,.6,.46,.32,1.45]:[.46,.32,.60,.82,.18])){
+    const h=Math.max(node.turnaround?5:3,span*ratio),c={x:from.x+from.tx*h,z:from.z+from.tz*h},d={x:to.x-to.tx*h,z:to.z-to.tz*h};
+    const points=[],n=Math.max(node.turnaround?36:12,Math.ceil(span/1.3));let length=0,valid=true,curvature=0;
     for(let i=0;i<=n;i++){
       const t=i/n,u=1-t,x=u*u*u*from.x+3*u*u*t*c.x+3*u*t*t*d.x+t*t*t*to.x,z=u*u*u*from.z+3*u*u*t*c.z+3*u*t*t*d.z+t*t*t*to.z;
       const dx=3*u*u*(c.x-from.x)+6*u*t*(d.x-c.x)+3*t*t*(to.x-d.x),dz=3*u*u*(c.z-from.z)+6*u*t*(d.z-c.z)+3*t*t*(to.z-d.z),l=Math.hypot(dx,dz)||1,tx=dx/l,tz=dz/l;
       if(![-.76,0,.76].every(k=>asphaltAt(network,x-tz*k,z+tx*k))){valid=false;break;}
+      if(node.turnaround&&![-1.9,1.9].every(f=>[-.89,.89].every(k=>{
+        const px=x+tx*f-tz*k,pz=z+tz*f+tx*k;
+        return asphaltAt(network,px,pz)&&(!node.clear||node.clear(px,pz));
+      }))){valid=false;break;}
       if(i){const prev=points.at(-1),step=dist(prev,{x,z});length+=step;
         curvature=Math.max(curvature,Math.acos(clamp(prev.tx*tx+prev.tz*tz,-1,1))/Math.max(.1,step));}
       points.push({x,z,tx,tz,s:length});
     }
     if(valid&&length>1)return {id:'turn:'+a.id+'>'+b.id,kind:'turn',node:node.id,points,length,turn,
-      limit:Math.min(a.limit,b.limit,world(turn?25:40),Math.sqrt(3/Math.max(.003,curvature))),next:[{to:b,turn:0}]};
+      limit:Math.min(a.limit,b.limit,world(node.turnaround?15:turn?25:40),Math.sqrt(3/Math.max(.003,curvature))),next:[{to:b,turn:0}]};
   }
   return null;
 }
@@ -66,6 +70,10 @@ export function buildTrafficGraph(network){
     if(!link)continue;
     if(!splits.has(link.roadId))splits.set(link.roadId,[]);
     splits.get(link.roadId).push(link.s);
+  }
+  for(const r of network.medianTurnarounds??[]){
+    if(!splits.has(r.roadId))splits.set(r.roadId,[]);
+    splits.get(r.roadId).push(...r.stations.map(a=>a.s));
   }
   function add(map,key,item){if(!map.has(key))map.set(key,[]);map.get(key).push(item);}
   for(const r of network.roads){
@@ -106,8 +114,18 @@ export function buildTrafficGraph(network){
     for(const a of ins){
       const approach=network.approaches.find(p=>p.nodeId===node.id&&p.road.id===a.road.id);
       a.signal=approach?.groupId?{plan:plans.get(node.id),group:approach.groupId}:null;
+      if(node.turnaround){
+        // Prefer the wider turning radius, keeping the opposing exit lane.
+        // All incoming lanes must be able to leave the temporary endpoint.
+        for(const b of [...outs].sort((x,y)=>y.index-x.index)){
+          if(a.road!==b.road||a.dir===b.dir)continue;
+          const path=connector(network,a,b,node,-1);
+          if(path){path.uturn=true;turns.push(path);a.next.push({to:path,turn:-1});break;}
+        }
+        continue;
+      }
       for(const b of outs){
-        if(a.road===b.road)continue; // no invented U-turns
+        if(a.road===b.road)continue; // no unmarked U-turns inside junctions
         const p=lanePose(a,a.length),q=lanePose(b,0),angle=Math.atan2(p.tx*q.tz-p.tz*q.tx,p.tx*q.tx+p.tz*q.tz);
         const turn=Math.abs(angle)<.32?0:Math.sign(angle);
         // Use appropriate turning lanes; preserve all legitimate movements.
@@ -138,6 +156,19 @@ export function buildTrafficGraph(network){
     const to=(byRoad.get(t.roadId)??[]).find(l=>l.dir===t.dir&&l.index===l.road.lanes-1&&Math.abs(l.startS-t.s)<.01);
     if(from&&to){from.next.push({to:slip,turn:1,merge:true});slip.next.push({to,turn:0,merge:true});}
   }
+  for(const r of network.medianTurnarounds??[]){
+    const siblings=byRoad.get(r.roadId)??[],road=siblings[0]?.road;
+    if(!road)continue;
+    const center=pointAtRoad(road,r.s);
+    const node={id:r.id,turnaround:true,clear:(x,z)=>Math.abs((x-center.x)*center.tx+(z-center.z)*center.tz)<r.half-.35};
+    for(const {dir,s} of r.stations){
+      const from=siblings.find(l=>l.dir===dir&&l.index===0&&Math.abs(l.endS-s)<.01);
+      const to=siblings.find(l=>l.dir===-dir&&l.index===0&&Math.abs(l.startS-s)<.01);
+      if(!from||!to)continue;
+      const path=connector(network,from,to,node,-1);
+      if(path){path.uturn=true;path.median=true;turns.push(path);from.next.push({to:path,turn:-1,optional:true});}
+    }
+  }
   // Conflicting centreline envelopes cannot occupy a junction together.
   // Independent movements (e.g. opposite straight lanes) may proceed.
   for(const path of turns)path.conflicts=new Set();
@@ -162,7 +193,9 @@ export function createTrafficSimulation(graph,{maxCars=24,random=Math.random}={}
   const movement=e=>e?.to.kind==='turn'?e.to.next[0]?.to.road.id:e?.to.road.id;
   function choose(car){
     const all=car.lane.next,live=all.filter(e=>e.to.kind==='turn'?e.to.next[0]?.to.next.length:e.to.next.length),list=live.length?live:all;
-    car.planned=list.length?list[Math.floor(random()*list.length)]:null;
+    const normal=list.filter(e=>!e.optional),optional=list.filter(e=>e.optional);
+    const choices=optional.length&&normal.length?(random()<.14?optional:normal):list;
+    car.planned=choices.length?choices[Math.floor(random()*choices.length)]:null;
     car.intent=null;car.approachAt=null;car.prepared=false;
     return car.planned;
   }
@@ -238,7 +271,15 @@ export function createTrafficSimulation(graph,{maxCars=24,random=Math.random}={}
       // Don't enter a blocked intersection: leave room on its exit lane.
       const exit=path.next[0]?.to;
       if(exit&&!entryFree(car,exit,player,9))return false;
-    }else if(edge.merge&&!entryFree(car,path,player,8))return false;
+      if(path.median&&exit){
+        const gap=gapInfo(car,exit,0,player);
+        const crossingTime=path.length/Math.max(2,path.limit)+1.2;
+        if(gap.rear<Math.max(9,gap.rearSpeed*crossingTime))return false;
+      }
+    }else{
+      if(edge.merge&&!entryFree(car,path,player,8))return false;
+      if(cars.some(o=>o!==car&&o.lane.median&&o.lane.next[0]?.to===path))return false;
+    }
     return true;
   }
   function laneChangeSafe(car,to,player){

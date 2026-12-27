@@ -1,16 +1,16 @@
-import {canalDistance} from './canal-avenues.js?v=0.0.129';
-import {EAST,plaza} from './diagonal.js?v=0.0.129';
-import {AXIS,LENGTH,ISLAND,LANE,WALK,breaks,gardens} from './boulevard.js?v=0.0.129';
+import {canalDistance} from './canal-avenues.js?v=0.0.130';
+import {EAST,plaza} from './diagonal.js?v=0.0.130';
+import {AXIS,LENGTH,ISLAND,LANE,WALK,breaks,gardens,medianReturns} from './boulevard.js?v=0.0.130';
 // Boulevard and beachfront promenade.
 // Independent of WebGL. The index contains only vector geometry, never
 // millions of world cells; fine triangulation is generated per active chunk.
-import {curbHeight,curbWalls} from './curbs.js?v=0.0.129';
-import {coastalGraph,PROMENADE,END} from './orla.js?v=0.0.129';
-import { CHUNK_SIZE, chunkAt,chunkKey } from './chunks.js?v=0.0.129';
-import { MAP_SIZE, HALF_MAP, SEA_LEVEL, OFFICIAL_SPAWNS, officialElevation, officialTerrainHeight, constrainCoast, coastDistance, isOfficialLand, canDriveOfficial, stopAtOfficialBoundary } from './official-map.js?v=0.0.129';
+import {curbHeight,curbWalls} from './curbs.js?v=0.0.130';
+import {coastalGraph,PROMENADE,END} from './orla.js?v=0.0.130';
+import { CHUNK_SIZE, chunkAt,chunkKey } from './chunks.js?v=0.0.130';
+import { MAP_SIZE, HALF_MAP, SEA_LEVEL, OFFICIAL_SPAWNS, officialElevation, officialTerrainHeight, constrainCoast, coastDistance, isOfficialLand, canDriveOfficial, stopAtOfficialBoundary } from './official-map.js?v=0.0.130';
 
-import { urbanBaseElevation,officialDistrictAt } from './official-urban.js?v=0.0.129';
-import { ribbonPolygons,isCovered,pointInConvex,indexFootprints,surfaceTiles,meshFromTiles,intersectConvex,polygonArea,subtractConvex } from './road-surface.js?v=0.0.129';
+import { urbanBaseElevation,officialDistrictAt } from './official-urban.js?v=0.0.130';
+import { ribbonPolygons,isCovered,pointInConvex,indexFootprints,surfaceTiles,meshFromTiles,intersectConvex,polygonArea,subtractConvex } from './road-surface.js?v=0.0.130';
 
 export const ROAD_TYPES=Object.freeze({
   diagonal:{width:21,lanes:3,laneWidth:3.5,sidewalk:7},
@@ -447,9 +447,23 @@ export function createOfficialNetwork(){
   const approaches=[],plans=[],crossings=new Map();
   const [west,east,inland,,northwest,tip]=roads;
   put(sidewalk,{roadId:'sidewalk',polygon:plaza});
+  // The three unfinished endpoints are real two-way turning bays.
+  // Stop longitudinal paint before the manoeuvre zone; no new street or
+  // artificial teleport is needed. The existing rounded asphalt cap stays.
+  const turnarounds=[];
+  for(const node of nodes){
+    if(node.merge||node.roads.length!==1)continue;
+    const road=node.roads[0];if(road.oneWay)continue;
+    const atStart=road.a===node.id,approach=Math.min(13,road.length*.30);
+    const station=atStart?approach:road.length-approach;
+    if(atStart)road.markStart=Math.max(road.markStart,station);
+    else road.markEnd=Math.min(road.markEnd,station);
+    node.turnaround=true;
+    turnarounds.push({nodeId:node.id,roadId:road.id,station,atStart});
+  }
   northwest.markStart=16;
   // Praça da Luz: apenas travessias transversais nas aproximações.
-  west.markStart=13;tip.markEnd=tip.length-13;
+  west.markStart=13;tip.markEnd=Math.min(tip.markEnd,tip.length-13);
   inland.markEnd=LENGTH-40;
   for(const s of breaks){
     const p=pointAtRoad(inland,s);
@@ -514,6 +528,34 @@ export function createOfficialNetwork(){
     if(node.id===3)groups.push("plaza-pedestrians");
     if(groups.length)plans.push({id:node.id,groups,offset:node.id*6});
   }
+  // A U-shaped stripe made of convex quads and one arrowhead. The
+  // arrow and exact turning entries are derived from the same stations.
+  function returnArrow(road,station,dir,index){
+    const p=pointAtRoad(road,station-dir*6),laneWidth=road.laneWidth??road.width/(2*road.lanes);
+    const c=across(p,dir*(road.width/2-(road.lanes-index-.5)*laneWidth)),tx=p.tx*dir,tz=p.tz*dir;
+    const at=(u,v)=>({x:c.x+tx*u-tz*v,z:c.z+tz*u+tx*v});
+    const mark=coords=>{
+      const polygon=coords.map(([u,v])=>at(u,v));
+      if(polygonArea(polygon)<0)polygon.reverse();
+      put(paint,{roadId:'turnaround:'+road.id,polygon});
+    };
+    mark([[-1.65,.41],[.35,.41],[.35,.59],[-1.65,.59]]);
+    for(let i=0;i<12;i++){
+      const a=Math.PI*i/12,b=Math.PI*(i+1)/12;
+      const arc=(t,r)=>[.35+Math.sin(t)*r,Math.cos(t)*r];
+      mark([arc(a,.41),arc(b,.41),arc(b,.59),arc(a,.59)]);
+    }
+    mark([[-.30,-.59],[.35,-.59],[.35,-.41],[-.30,-.41]]);
+    mark([[-.92,-.50],[-.19,-.90],[-.19,-.10]]);
+  }
+  for(const entry of turnarounds){
+    const road=roads.find(r=>r.id===entry.roadId),dir=entry.atStart?-1:1;
+    for(let i=0;i<road.lanes;i++)returnArrow(road,entry.station,dir,i);
+  }
+  const medianTurnarounds=medianReturns.map(({s,half},i)=>({
+    id:'median-return-'+i,roadId:inland.id,s,half,stations:[{dir:1,s:s-6},{dir:-1,s:s+6}]
+  }));
+  for(const entry of medianTurnarounds)for(const approach of entry.stations)returnArrow(inland,approach.s,approach.dir,0);
   for(const road of roads)if(road.oneWay)slipMarkings(road,asphalt,paint,crossings,stopIndex);
   // Do not let ordinary lane markings enter junction caps even when there
   // is too little room for a zebra crossing.
@@ -532,7 +574,7 @@ export function createOfficialNetwork(){
       }
     }
   }
-  const network={beachfront:true,crossings,garages:new Map(),nodes,roads,parents,profileIndex,profileCache,asphalt,sidewalk,segments,paint,approaches,plans,signalIndex,lampIndex,bridgeIndex,stopIndex};
+  const network={beachfront:true,crossings,garages:new Map(),nodes,roads,parents,profileIndex,profileCache,asphalt,sidewalk,segments,paint,approaches,plans,signalIndex,lampIndex,bridgeIndex,stopIndex,turnarounds,medianTurnarounds};
   installResidentialHumps(network);return network;
 }
 
