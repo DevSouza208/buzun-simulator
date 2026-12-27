@@ -59,12 +59,29 @@ export function chunksAround(cx, cz, distance) {
 export function createChunkStream({create,dispose,deferred=false,prepare=null}) {
   const active=new Map();
   let wanted=new Map(),signature=null,inFlight=null,ready=null,epoch=0;
-  function update(x,z,distance){
+  function update(x,z,distance,heading=null){
     const center=chunkAt(x,z),radius=normalizeRenderDistance(distance);
-    const next=chunkKey(center.x,center.z)+':'+radius;
+    const sector=Number.isFinite(heading)?Math.round(heading*8/Math.PI):null;
+    const next=chunkKey(center.x,center.z)+':'+radius+':'+sector;
     if(signature===next)return false;
     signature=next;
-    wanted=new Map(chunksAround(center.x,center.z,radius).map(p=>[chunkKey(p.x,p.z),p]));
+    const queue=chunksAround(center.x,center.z,radius);
+    if(sector!==null){
+      // Preserve the entire visible square (including free look). Only
+      // prefetch a narrow strip ahead, up to two more 32 m blocks.
+      const fx=Math.sin(sector*Math.PI/8),fz=-Math.cos(sector*Math.PI/8);
+      for(let dx=-radius-2;dx<=radius+2;dx++)for(let dz=-radius-2;dz<=radius+2;dz++){
+        if(Math.max(Math.abs(dx),Math.abs(dz))<=radius)continue;
+        if(dx*fx+dz*fz<=0||Math.abs(dx*fz-dz*fx)>1.55)continue;
+        queue.push({x:center.x+dx,z:center.z+dz,offset:dx*dx+dz*dz});
+      }
+      for(const p of queue){
+        const forward=(p.x-center.x)*fx+(p.z-center.z)*fz;
+        if(p.offset>2)p.offset=Math.max(2.1,p.offset-.68*forward*Math.abs(forward));
+      }
+      queue.sort((a,b)=>a.offset-b.offset);
+    }
+    wanted=new Map(queue.map(p=>[chunkKey(p.x,p.z),p]));
     // Remove GPU objects immediately, including when the radius shrinks or
     // the player teleports. Unfinished work never installs outside the window.
     for(const [key,chunk] of active)if(!wanted.has(key)){

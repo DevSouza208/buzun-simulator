@@ -79,10 +79,14 @@ export function screensForChunk(chunk,lots,material,modules){
         uv.push((i%2*512+3+506*a)/1024,1-(Math.floor(i/2)*256+3+250*(1-b))/1024);
       }
     }
-    const h=l.screen%2?13:10;
-    panel(l.screen,5.4+h/2,20,h);
-    panel((l.screen+3)%8,11.1+h,19,9.6);
-    if(l.screen%3===0)panel((l.screen+5)%8,21.9+h,17,10);
+    // Stagger the screens so shopfronts and window bays remain legible.
+    const w=[19,15,18,14,20,16,19,15][l.screen];
+    const bottom=[6,9,7,11,5.5,8,6,10][l.screen];
+    const h=w*.51;
+    panel(l.screen,bottom+h/2,w,h);
+    const upper=bottom+h+1.6;
+    panel((l.screen+3)%8,upper+4.3,16,8.6);
+    if(l.screen%3===0)panel((l.screen+5)%8,upper+14,15,8);
   }
   if(!positions.length)return;
   const geometry=new T.BufferGeometry();

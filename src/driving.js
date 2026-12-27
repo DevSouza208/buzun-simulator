@@ -1,4 +1,4 @@
-import { spring } from './comfort.js?v=0.0.113';
+import { spring } from './comfort.js?v=0.0.114';
 // Unidades do mundo: metros, segundos e radianos. A velocidade interna
 // é em m/s indicados no jogo; o deslocamento usa a curva arcade e um multiplicador global.
 // Cabeçalho 0 aponta para -Z; +PI/2 aponta para +X.
@@ -175,7 +175,12 @@ export function stepVehicle(state, input, dt, grade = 0, smooth = false) {
     const rate=7-2*Math.min(1,kph/90);
     state.padTravel=Math.sign(request)*Math.min(Math.abs(request),previous+rate*dt);
     const authority=1/(1+(kph/40)**2);
-    steer+=assist*(state.padTravel*authority-request);
+    // Above city speeds, take the direct component out of short taps
+    // and small corrections. Restore it at sustained full lock.
+    const t=clamp((kph-60)/30,0,1);
+    const precision=t*t*(3-2*t)*(1-state.padTravel**2);
+    const blend=assist+1.65*assist*(1-assist)*precision;
+    steer+=Math.min(1,blend)*(state.padTravel*authority-request);
   }else state.padTravel=0;
   state.padActive=assist>0||Boolean(returning&&Math.abs(state.steerAngle)>.00001);
   const targetAngle = steer * angleLimit;

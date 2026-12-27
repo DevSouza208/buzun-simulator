@@ -67,7 +67,7 @@ export function ribbonPolygons(samples,left,right,roadId) {
   }
   return out;
 }
-export function indexFootprints(footprints) {
+export function indexFootprints(footprints,bounds=null) {
   const cells=new Map();
   for(const entry of footprints){
     const {polygon}=entry;
@@ -75,7 +75,9 @@ export function indexFootprints(footprints) {
     const maxX=Math.floor(Math.max(...polygon.map(p=>p.x)));
     const minZ=Math.floor(Math.min(...polygon.map(p=>p.z)));
     const maxZ=Math.floor(Math.max(...polygon.map(p=>p.z)));
-    for(let z=minZ;z<=maxZ;z++)for(let x=minX;x<=maxX;x++){
+    const left=bounds?Math.max(minX,bounds.x):minX,right=bounds?Math.min(maxX,bounds.right):maxX;
+    const top=bounds?Math.max(minZ,bounds.z):minZ,bottom=bounds?Math.min(maxZ,bounds.bottom):maxZ;
+    for(let z=top;z<=bottom;z++)for(let x=left;x<=right;x++){
       const key=cellKey(x,z);
       let cell=cells.get(key);
       if(!cell)cells.set(key,cell={x,z,entries:[]});

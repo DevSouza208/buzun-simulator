@@ -1,15 +1,15 @@
-import {EAST,plaza,along,tx,tz} from './diagonal.js?v=0.0.113';
-import {AXIS,LENGTH,ISLAND,LANE,WALK,breaks,gardens} from './boulevard.js?v=0.0.113';
+import {EAST,plaza,along,tx,tz} from './diagonal.js?v=0.0.114';
+import {AXIS,LENGTH,ISLAND,LANE,WALK,breaks,gardens} from './boulevard.js?v=0.0.114';
 // Boulevard and beachfront promenade.
 // Independent of WebGL. The index contains only vector geometry, never
 // millions of world cells; fine triangulation is generated per active chunk.
-import {curbHeight,curbWalls} from './curbs.js?v=0.0.113';
-import {coastalGraph,PROMENADE,END} from './orla.js?v=0.0.113';
-import { CHUNK_SIZE, chunkAt,chunkKey } from './chunks.js?v=0.0.113';
-import { MAP_SIZE, HALF_MAP, SEA_LEVEL, OFFICIAL_SPAWNS, officialElevation, officialTerrainHeight, constrainCoast, coastDistance, isOfficialLand, canDriveOfficial, stopAtOfficialBoundary } from './official-map.js?v=0.0.113';
+import {curbHeight,curbWalls} from './curbs.js?v=0.0.114';
+import {coastalGraph,PROMENADE,END} from './orla.js?v=0.0.114';
+import { CHUNK_SIZE, chunkAt,chunkKey } from './chunks.js?v=0.0.114';
+import { MAP_SIZE, HALF_MAP, SEA_LEVEL, OFFICIAL_SPAWNS, officialElevation, officialTerrainHeight, constrainCoast, coastDistance, isOfficialLand, canDriveOfficial, stopAtOfficialBoundary } from './official-map.js?v=0.0.114';
 
-import { urbanBaseElevation,officialDistrictAt } from './official-urban.js?v=0.0.113';
-import { ribbonPolygons,isCovered,pointInConvex,indexFootprints,surfaceTiles,meshFromTiles } from './road-surface.js?v=0.0.113';
+import { urbanBaseElevation,officialDistrictAt } from './official-urban.js?v=0.0.114';
+import { ribbonPolygons,isCovered,pointInConvex,indexFootprints,surfaceTiles,meshFromTiles } from './road-surface.js?v=0.0.114';
 
 export const ROAD_TYPES=Object.freeze({
   diagonal:{width:21,lanes:3,laneWidth:3.5,sidewalk:7},
@@ -477,14 +477,12 @@ export function getRoadMapSpawn(id,network=getOfficialNetwork()){
   return best??{...target,speed:0};
 }
 
-function restrictCells(index,cx,cz){
+function chunkCells(entries,cx,cz){
   const x=cx*CHUNK_SIZE,z=cz*CHUNK_SIZE;
-  for(const [key,cell] of index)
-    if(cell.x<x||cell.x>=x+CHUNK_SIZE||cell.z<z||cell.z>=z+CHUNK_SIZE)index.delete(key);
-  return index;
+  return indexFootprints(entries,{x,z,right:x+CHUNK_SIZE-1,bottom:z+CHUNK_SIZE-1});
 }
 function tilesFor(entries,cx,cz,exclusions,lift,heightAt){
-  const index=restrictCells(indexFootprints(entries),cx,cz);
+  const index=chunkCells(entries,cx,cz);
   return meshFromTiles(surfaceTiles(index,exclusions),heightAt,lift);
 }
 function subSegment(a,b,s){
@@ -564,12 +562,12 @@ export function buildOfficialRoadChunk(input){
       yellow.push(...dashPieces(seg,side*.14-.065,side*.14+.065,solid,solid,road.id));
     }
   }
-  const walkIndex=restrictCells(indexFootprints(sidewalk),cx,cz);
+  const walkIndex=chunkCells(sidewalk,cx,cz);
   const paved=(x,z)=>isCovered(walkIndex,x,z)&&!isCovered(asphaltIndex,x,z);
   const walkTop=input.top?(x,z)=>heightAt(x,z,'top'):
     (x,z)=>heightAt(x,z,'walk')+curbHeight(x,z,input.cuts)+PAVEMENT_LIFT;
   const bottom=input.ground?(x,z)=>heightAt(x,z,'ground'):heightAt;
-  const asphaltIndex=restrictCells(indexFootprints(all),cx,cz);
+  const asphaltIndex=chunkCells(all,cx,cz);
   return {
     asphalt:meshFromTiles(surfaceTiles(asphaltIndex),surfaceAt,PAVEMENT_LIFT),
     sidewalk:curbWalls(meshFromTiles(surfaceTiles(walkIndex,asphaltIndex),walkTop,0),bottom,cx*CHUNK_SIZE,cz*CHUNK_SIZE,CHUNK_SIZE,paved),

@@ -1,5 +1,5 @@
-import {EAST,NW,along,diagonalLots,skyline,highrise} from './diagonal.js?v=0.0.113';
-import {AXIS,LENGTH,addGardens,shops} from './boulevard.js?v=0.0.113';
+import {EAST,NW,along,diagonalLots,skyline,highrise} from './diagonal.js?v=0.0.114';
+import {AXIS,LENGTH,addGardens,shops} from './boulevard.js?v=0.0.114';
 // Metres. Positive Z faces the sea, negative Z is the building frontage.
 export const END=800,LEVEL=3.55,PROMENADE=9;
 export const places=[
@@ -131,5 +131,16 @@ export function siteParts(){
     part('cone',x,z,3.9,.85,3.9,color,2.12);
   }
   addGardens(part,LEVEL);
+  // Small planted islands frame the plaza without blocking either crossing.
+  for(const s of [-56,-34,48,60]){
+    const {x,z}=along(s,-23);
+    part('round',x,z,3.8,.51,3.8,0x66737b,0,0,0,true,LEVEL+.17);
+    part('round',x,z,3.48,.2,3.48,0x3e815b,.5,0,0,false,LEVEL+.17);
+    for(let i=0;i<9;i++){
+      const a=i*Math.PI*2/9;
+      part('crown',x+Math.cos(a)*1.15,z+Math.sin(a)*1.15,.85,.57,.85,
+        i%3?0xef8292:0xffcd72,.6,0,a,false,LEVEL+.17);
+    }
+  }
   return out;
 }

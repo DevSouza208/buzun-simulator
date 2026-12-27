@@ -1,13 +1,13 @@
-import {screenMaterial,screensForChunk} from './light-square.js?v=0.0.113';
-import {signMaterial,shopsForChunk} from './storefronts.js?v=0.0.113';
+import {screenMaterial,screensForChunk} from './light-square.js?v=0.0.114';
+import {signMaterial,shopsForChunk} from './storefronts.js?v=0.0.114';
 import * as THREE from 'https://cdn.jsdelivr.net/npm/three@0.180.0/build/three.module.js';
-import {frondGeometry,parasolGeometry} from './seafront-materials.js?v=0.0.113';
-import {facade} from './orla.js?v=0.0.113';
-import {props,keyOf} from './map-edits.js?v=0.0.113';
-import { accessGeometry } from './city-access.js?v=0.0.113';
-import { terrainHeight } from './world.js?v=0.0.113';
-import { landscapeChunk } from './official-landscape.js?v=0.0.113';
-import { createChunkStream, chunkKey } from './chunks.js?v=0.0.113';
+import {frondGeometry,parasolGeometry} from './seafront-materials.js?v=0.0.114';
+import {facade} from './orla.js?v=0.0.114';
+import {props,keyOf} from './map-edits.js?v=0.0.114';
+import { accessGeometry } from './city-access.js?v=0.0.114';
+import { terrainHeight } from './world.js?v=0.0.114';
+import { landscapeChunk } from './official-landscape.js?v=0.0.114';
+import { createChunkStream, chunkKey } from './chunks.js?v=0.0.114';
 
 // Modelos GLB são carregados uma vez por tipo; cada chunk usa instâncias
 // que compartilham geometria e materiais. A direção não depende da rede.
@@ -161,6 +161,10 @@ export function createCity(scene,index,{shadows=true,heightAt=terrainHeight,netw
       }
       for(const items of models.values())showModel(chunk,items[0].model,items);
       showLandscape(chunk,landscape);
+      // Static beachfront batches have world-space coordinates. Bound the
+      // complete batch, including pieces that extend into adjacent blocks.
+      if(network?.beachfront&&!models.size&&!landscape.length)
+        chunk.userData.extent=new THREE.Box3().setFromObject(chunk);
       return chunk;
     },
     dispose(chunk){
@@ -174,5 +178,19 @@ export function createCity(scene,index,{shadows=true,heightAt=terrainHeight,netw
       }
     }
   });
-  return {invalidate:stream.invalidate,update:stream.update,pump:stream.pump,get remaining(){return stream.remaining;},get size(){return stream.size;},get targetSize(){return stream.targetSize;}};
+  const view=new THREE.Vector3();
+  function cullBehind(camera){
+    if(!network?.beachfront)return;
+    if(camera)camera.getWorldDirection(view);
+    for(const block of group.children){
+      const b=block.userData.extent;
+      if(!camera||!b||Math.abs(view.y)>.55){block.visible=true;continue;}
+      // Use the support corner facing the camera's direction. Keep a
+      // generous buffer for nearby shadow casters and road reflections.
+      const x=(view.x>=0?b.max.x:b.min.x)-camera.position.x;
+      const z=(view.z>=0?b.max.z:b.min.z)-camera.position.z;
+      block.visible=x*view.x+z*view.z>=-42;
+    }
+  }
+  return {cullBehind,invalidate:stream.invalidate,update:stream.update,pump:stream.pump,get remaining(){return stream.remaining;},get size(){return stream.size;},get targetSize(){return stream.targetSize;}};
 }
