@@ -1,15 +1,15 @@
-import {siteParts,frontages} from './orla.js?v=0.0.119';
-import {doorLink} from './door-links.js?v=0.0.119';
-import {alleyHeight,projection} from './paving.js?v=0.0.119';
-import {coastDistance,constrainCoast} from './official-map.js?v=0.0.119';
+import {siteParts,frontages} from './orla.js?v=0.0.120';
+import {doorLink} from './door-links.js?v=0.0.120';
+import {alleyHeight,projection} from './paving.js?v=0.0.120';
+import {coastDistance,constrainCoast} from './official-map.js?v=0.0.120';
 // Fixed metric lots for the authored road network. Low-cost CPU descriptors;
 // buildings, pads and entrances are rendered only in the active chunks.
-import {ORLA_CATALOG as CITY_MODELS} from './orla-catalog.js?v=0.0.119';
-import {rectangle,indexCity} from './city-layout.js?v=0.0.119';
-import {facadeSize,localToWorld} from './city-access.js?v=0.0.119';
-import {addCurbCut,pointAtRoad,roadTerrainElevation,isOfficialPaved} from './official-roads.js?v=0.0.119';
-import {chunkAt,chunkKey,CHUNK_SIZE} from './chunks.js?v=0.0.119';
-import {intersectConvex,pointInConvex} from './road-surface.js?v=0.0.119';
+import {ORLA_CATALOG as CITY_MODELS} from './orla-catalog.js?v=0.0.120';
+import {rectangle,indexCity} from './city-layout.js?v=0.0.120';
+import {facadeSize,localToWorld} from './city-access.js?v=0.0.120';
+import {addCurbCut,pointAtRoad,roadTerrainElevation,isOfficialPaved} from './official-roads.js?v=0.0.120';
+import {chunkAt,chunkKey,CHUNK_SIZE} from './chunks.js?v=0.0.120';
+import {intersectConvex,pointInConvex} from './road-surface.js?v=0.0.120';
 
 export const LOT_RECORD_BYTES=9;
 const PAD_MARGIN=.75,PAD_BLEND=4.5;
@@ -45,8 +45,13 @@ export function makeOfficialLot(network,record,id){
   const polygon=rectangle(x,z,yaw,width,depth),lotPolygon=rectangle(x,z,yaw,width+1.1,depth+1.1);
   const padBounds=polyBounds(rectangle(x,z,yaw,width+2*(PAD_MARGIN+PAD_BLEND),depth+2*(PAD_MARGIN+PAD_BLEND)));
   const accessBounds=polyBounds(rectangle(x,z,yaw,width+3,depth+2*Math.max(9,setback-road.width/2-road.sidewalk)));
-  return {id:'official-lot-'+id,screen:record.screen,shop:record.shop,roadId:road.id,roadIndex,s,side,modelIndex,model,x,z,yaw,width,depth,polygon,lotPolygon,
+  const lot={id:'official-lot-'+id,screen:record.screen,shop:record.shop,roadId:road.id,roadIndex,s,side,modelIndex,model,x,z,yaw,width,depth,polygon,lotPolygon,
     pad,base:pad+.12,bottom:pad-(road.kind==='collector'?.12:.58),bounds:polyBounds(polygon),padBounds,accessBounds,accesses:[]};
+  if(model.collisionRects)lot.collisionParts=model.collisionRects.map(([u,v,w,d])=>{
+    const center=localToWorld(lot,u,v),polygon=rectangle(center.x,center.z,yaw,w,d);
+    return {...center,id:lot.id,yaw,width:w,depth:d,polygon,bounds:polyBounds(polygon)};
+  });
+  return lot;
 }
 export function decodeOfficialLots(encoded,network){
   const binary=atob(encoded),bytes=Uint8Array.from(binary,c=>c.charCodeAt(0)),view=new DataView(bytes.buffer);
@@ -177,7 +182,7 @@ export function createOfficialCityIndex(lots,network,target={}){
       // A ramp must not cross a neighbor's footprint or the asphalt.
       const seen=new Set();
       for(const key of chunksForBounds(a.bounds))for(const other of index.collisionChunks.get(key)??[]){
-        if(other===lot||seen.has(other))continue;seen.add(other);
+        if(other===lot||other.id===lot.id||seen.has(other))continue;seen.add(other);
         if(a.polygons.some(p=>intersectConvex(p,other.polygon).length))return false;
       }
       // The end of a front access intentionally touches the sidewalk;
@@ -203,4 +208,5 @@ export function createOfficialCityIndex(lots,network,target={}){
   };
   return index;
 }
+
 

@@ -1,4 +1,4 @@
-import { spring } from './comfort.js?v=0.0.119';
+import { spring } from './comfort.js?v=0.0.120';
 // Unidades do mundo: metros, segundos e radianos. A velocidade interna
 // é em m/s indicados no jogo; o deslocamento usa a curva arcade e um multiplicador global.
 // Cabeçalho 0 aponta para -Z; +PI/2 aponta para +X.
@@ -219,4 +219,5 @@ export function stepVehicle(state, input, dt, grade = 0, smooth = false) {
   state.yaw = Math.atan2(Math.sin(state.yaw), Math.cos(state.yaw));
   return state;
 }
+
 

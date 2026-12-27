@@ -1,4 +1,4 @@
-import {createSedan} from './sedan.js?v=0.0.119';
+import {createSedan} from './sedan.js?v=0.0.120';
 import * as THREE from 'https://cdn.jsdelivr.net/npm/three@0.180.0/build/three.module.js';
 
 let loaderPromise;
@@ -62,4 +62,5 @@ export function disposeCar(car){
   });
   geometry.forEach(g=>g.dispose());materials.forEach(m=>m.dispose());textures.forEach(t=>t.dispose());
 }
+
 

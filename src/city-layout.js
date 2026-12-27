@@ -1,9 +1,9 @@
 // Lotes vetoriais em metros: geometria e colisão independentes de Three.js.
-import { ROADS, roadLength, pointOnRoad, roadFootprints, terrainHeight } from './world.js?v=0.0.119';
-import { indexFootprints, intersectConvex } from './road-surface.js?v=0.0.119';
-import { chunkAt, chunkKey, CHUNK_SIZE } from './chunks.js?v=0.0.119';
-import { facadeSize, buildAccesses, accessHeightAt } from './city-access.js?v=0.0.119';
-import { CITY_MODELS } from './city-models.js?v=0.0.119';
+import { ROADS, roadLength, pointOnRoad, roadFootprints, terrainHeight } from './world.js?v=0.0.120';
+import { indexFootprints, intersectConvex } from './road-surface.js?v=0.0.120';
+import { chunkAt, chunkKey, CHUNK_SIZE } from './chunks.js?v=0.0.120';
+import { facadeSize, buildAccesses, accessHeightAt } from './city-access.js?v=0.0.120';
+import { CITY_MODELS } from './city-models.js?v=0.0.120';
 
 export const SIDEWALK_WIDTH = 2;
 export function rectangle(x,z,yaw,width,depth){
@@ -93,9 +93,11 @@ export function indexCity(lots){
       for(let cz=Math.floor(b.minZ/CHUNK_SIZE);cz<=Math.floor(b.maxZ/CHUNK_SIZE);cz++)
         for(let cx=Math.floor(b.minX/CHUNK_SIZE);cx<=Math.floor(b.maxX/CHUNK_SIZE);cx++)add(accessChunks,chunkKey(cx,cz),access);
     }
-    const b=lot.bounds;
-    for(let cz=Math.floor(b.minZ/CHUNK_SIZE);cz<=Math.floor(b.maxZ/CHUNK_SIZE);cz++)
-      for(let cx=Math.floor(b.minX/CHUNK_SIZE);cx<=Math.floor(b.maxX/CHUNK_SIZE);cx++)add(collisionChunks,chunkKey(cx,cz),lot);
+    for(const solid of lot.collisionParts??[lot]){
+      const b=solid.bounds;
+      for(let cz=Math.floor(b.minZ/CHUNK_SIZE);cz<=Math.floor(b.maxZ/CHUNK_SIZE);cz++)
+        for(let cx=Math.floor(b.minX/CHUNK_SIZE);cx<=Math.floor(b.maxX/CHUNK_SIZE);cx++)add(collisionChunks,chunkKey(cx,cz),solid);
+    }
   }
   return {byChunk,collisionChunks,accessChunks};
 }
@@ -126,4 +128,5 @@ export function stopAtBuilding(state,previous,index){
     speed:0,yawRate:0,driveAcceleration:0,longitudinalAcceleration:0});
   return true;
 }
+
 

@@ -54,3 +54,29 @@ test('Praça da Luz conserva faixas transversais nas três avenidas, sem travess
   assert.ok(!cuts.some(c=>c.half===4.1&&Math.hypot(c.x-plaza.x,c.z-plaza.z)<70));
   assert.ok(network.plans.find(p=>p.id===plaza.id)?.groups.includes('plaza-pedestrians'));
 });
+
+
+test('Catedral da Luz tem terreno próprio, sem sobrepor a via ou lotes vizinhos',async()=>{
+  const {cathedral,cathedralFacade}=await import('../src/cathedral.js');
+  const {intersectsRoad}=await import('../src/official-city-layout.js');
+  const {intersectConvex}=await import('../src/road-surface.js');
+  const {localToWorld}=await import('../src/city-access.js');
+  const {collidesWithCity}=await import('../src/city-layout.js');
+  const lots=beachfrontLots(network),lot=lots.find(l=>l.model.id===cathedral.id);
+  assert.ok(lot&&lot.roadIndex===3&&lot.s>350&&lot.s<500);
+  assert.equal(intersectsRoad(lot.polygon,network),false);
+  assert.ok(lots.filter(l=>l!==lot).every(l=>!intersectConvex(l.polygon,lot.polygon).length));
+  assert.ok(collidesWithCity(index,lot.x,lot.z,0));
+  const plaza=localToWorld(lot,0,37),spawn=getRoadMapSpawn('catedral',network);
+  assert.equal(collidesWithCity(index,plaza.x,plaza.z,0),false);
+  assert.equal(collidesWithCity(index,spawn.x,spawn.z,spawn.yaw),false);
+  assert.ok(Math.abs(terrain(plaza.x,plaza.z)-lot.pad)<.15);
+  let top=0,parts=0;const shapes=new Set();
+  cathedralFacade((x,y,z,w,h,d,color,finish,pitch,shape,roll,yaw)=>{
+    assert.ok([x,y,z,w,h,d,color,finish,pitch,roll,yaw].every(Number.isFinite));
+    assert.ok(Math.min(w,h,d)>0);
+    top=Math.max(top,y+h/2);parts++;shapes.add(shape);
+  });
+  assert.equal(top,66);assert.ok(parts<300);
+  assert.ok(shapes.has('gable')&&shapes.has('spire')&&shapes.has('round'));
+});

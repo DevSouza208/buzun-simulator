@@ -1,4 +1,4 @@
-import {executeTimeCommand} from './day-night.js?v=0.0.119';
+import {executeTimeCommand} from './day-night.js?v=0.0.120';
 export function bindDebugTerminal({dialog,button,clock,readout,phase,picker,form,entry,log,close,apply,onOpen,onClose,onTimeChange,canOpen=()=>true}){
   const history=[];let cursor=0;
   function sync(){
@@ -44,4 +44,5 @@ export function bindDebugTerminal({dialog,button,clock,readout,phase,picker,form
   sync();append(['Buzun · console de testes','Digite ajuda para listar os comandos.']);
   return {open,close:dismiss,sync,get isOpen(){return dialog.open;}};
 }
+
 

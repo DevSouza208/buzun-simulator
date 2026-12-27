@@ -1,13 +1,13 @@
-import {screenMaterial,screensForChunk} from './light-square.js?v=0.0.119';
-import {signMaterial,shopsForChunk} from './storefronts.js?v=0.0.119';
+import {screenMaterial,screensForChunk} from './light-square.js?v=0.0.120';
+import {signMaterial,shopsForChunk} from './storefronts.js?v=0.0.120';
 import * as THREE from 'https://cdn.jsdelivr.net/npm/three@0.180.0/build/three.module.js';
-import {frondGeometry,parasolGeometry} from './seafront-materials.js?v=0.0.119';
-import {facade} from './orla.js?v=0.0.119';
-import {props,keyOf} from './map-edits.js?v=0.0.119';
-import { accessGeometry } from './city-access.js?v=0.0.119';
-import { terrainHeight } from './world.js?v=0.0.119';
-import { landscapeChunk } from './official-landscape.js?v=0.0.119';
-import { createChunkStream, chunkKey, finiteInstanceTransform } from './chunks.js?v=0.0.119';
+import {frondGeometry,parasolGeometry} from './seafront-materials.js?v=0.0.120';
+import {facade} from './orla.js?v=0.0.120';
+import {props,keyOf} from './map-edits.js?v=0.0.120';
+import { accessGeometry } from './city-access.js?v=0.0.120';
+import { terrainHeight } from './world.js?v=0.0.120';
+import { landscapeChunk } from './official-landscape.js?v=0.0.120';
+import { createChunkStream, chunkKey, finiteInstanceTransform } from './chunks.js?v=0.0.120';
 
 // Modelos GLB são carregados uma vez por tipo; cada chunk usa instâncias
 // que compartilham geometria e materiais. A direção não depende da rede.
@@ -16,7 +16,11 @@ export function createCity(scene,index,{shadows=true,heightAt=terrainHeight,netw
   const unitBox=new THREE.BoxGeometry(1,1,1);
   const shopSigns=network?.beachfront?signMaterial():null;
   const screens=shopSigns?screenMaterial():null;
-  const shapes={crown:new THREE.IcosahedronGeometry(.5,0),box:unitBox,round:new THREE.CylinderGeometry(.5,.5,1,20),cone:parasolGeometry(),frond:frondGeometry()};
+  const triangle=new THREE.Shape();
+  triangle.moveTo(-.5,-.5);triangle.lineTo(.5,-.5);triangle.lineTo(0,.5);triangle.closePath();
+  const gable=new THREE.ExtrudeGeometry(triangle,{depth:1,bevelEnabled:false}).translate(0,0,-.5);
+  const spire=new THREE.ConeGeometry(Math.SQRT1_2,1,4).rotateY(Math.PI/4);
+  const shapes={gable,spire,crown:new THREE.IcosahedronGeometry(.5,0),box:unitBox,round:new THREE.CylinderGeometry(.5,.5,1,20),cone:parasolGeometry(),frond:frondGeometry()};
   const foliage=new THREE.MeshLambertMaterial({side:THREE.DoubleSide});
   const parasol=new THREE.MeshLambertMaterial({side:THREE.DoubleSide,vertexColors:true});
   const siteMaterial=new THREE.MeshStandardMaterial({roughness:.82});
@@ -118,16 +122,16 @@ export function createCity(scene,index,{shadows=true,heightAt=terrainHeight,netw
       const modules=[];
       for(const lot of lots)if(lot.model.modular){
         const c=Math.cos(lot.yaw),s=Math.sin(lot.yaw);
-        facade(lot.model,(x,y,z,w,h,d,color,finish=0,pitch=0)=>modules.push({
-          shape:'box',x:lot.x+c*x+s*z,z:lot.z-s*x+c*z,w,h,d,color,
-          y:y-h/2,base:lot.base,angle:0,yaw:lot.yaw,lot,finish,pitch
+        facade(lot.model,(x,y,z,w,h,d,color,finish=0,pitch=0,shape='box',angle=0,localYaw=0)=>modules.push({
+          shape,x:lot.x+c*x+s*z,z:lot.z-s*x+c*z,w,h,d,color,
+          y:y-h/2,base:lot.base,angle,yaw:lot.yaw+localYaw,lot,finish,pitch
         }),lot.shop);
       }
       if(shopSigns)shopsForChunk(chunk,lots,shopSigns,modules,network);
       if(screens)screensForChunk(chunk,lots,screens,modules);
       for(const [shape,geometry] of Object.entries(shapes)){
         let parts=sites.filter(o=>o.shape===shape);
-        if(shape==="box")parts.push(...modules);
+        parts.push(...modules.filter(o=>o.shape===shape));
         // Filter invalid coordinates before allocating the batch. Missing
         // rotations are normalized, rather than infecting every building.
         const records=[];
@@ -197,4 +201,5 @@ export function createCity(scene,index,{shadows=true,heightAt=terrainHeight,netw
   });
   return {invalidate:stream.invalidate,update:stream.update,pump:stream.pump,get remaining(){return stream.remaining;},get size(){return stream.size;},get targetSize(){return stream.targetSize;}};
 }
+
 

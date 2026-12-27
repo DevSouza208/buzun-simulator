@@ -1,6 +1,6 @@
-import { MAP_SIZE, HALF_MAP, OFFICIAL_SPAWNS, officialElevation, officialColorAt, readMapSelection } from './official-map.js?v=0.0.119';
+import { MAP_SIZE, HALF_MAP, OFFICIAL_SPAWNS, officialElevation, officialColorAt, readMapSelection } from './official-map.js?v=0.0.120';
 
-import {getRoadMapSpawn,getOfficialNetwork} from './official-roads.js?v=0.0.119';
+import {getRoadMapSpawn,getOfficialNetwork} from './official-roads.js?v=0.0.120';
 
 function drawOverview(canvas,spawnId) {
   const ctx=canvas.getContext('2d'),size=canvas.width;
@@ -65,4 +65,5 @@ export function bindMapPicker({selection=readMapSelection(location.search),onOpe
   official.addEventListener('click',()=>navigate('official'));
   dialog.addEventListener('close',()=>{onClose();button.focus();});
 }
+
 

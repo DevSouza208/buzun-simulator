@@ -1,6 +1,6 @@
-import {fillFaces} from './walk-tools.js?v=0.0.119';
-import {CURB} from './curbs.js?v=0.0.119';
-import {rectangle} from './city-layout.js?v=0.0.119';
+import {fillFaces} from './walk-tools.js?v=0.0.120';
+import {CURB} from './curbs.js?v=0.0.120';
+import {rectangle} from './city-layout.js?v=0.0.120';
 
 export function partsOf(path){
   if(path.mode==='fill')return fillFaces(path.points).map(polygon=>({a:polygon[0],b:polygon[0],polygon,width:0,fill:true,roadId:path.id}));
@@ -53,4 +53,5 @@ export function alleyHeight(parts,x,z,terrain){
   const left=terrain(cx-nx*r,cz-nz*r),right=terrain(cx+nx*r,cz+nz*r);
   return Math.max(left,right,terrain(cx,cz))+CURB;
 }
+
 

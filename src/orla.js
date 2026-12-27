@@ -1,6 +1,7 @@
-import {PLAZA_RISE,floresRise,luzRise} from './avenue-grades.js?v=0.0.119';
-import {EAST,NW,along,diagonalLots,skyline,highrise} from './diagonal.js?v=0.0.119';
-import {AXIS,LENGTH,addGardens,shops} from './boulevard.js?v=0.0.119';
+import {PLAZA_RISE,floresRise,luzRise} from './avenue-grades.js?v=0.0.120';
+import {EAST,NW,along,diagonalLots,skyline,highrise,tx,tz} from './diagonal.js?v=0.0.120';
+import {cathedral,CATHEDRAL_STATION,cathedralFacade} from './cathedral.js?v=0.0.120';
+import {AXIS,LENGTH,addGardens,shops} from './boulevard.js?v=0.0.120';
 // Metres. Positive Z faces the sea, negative Z is the building frontage.
 export const END=800,LEVEL=3.55,PROMENADE=9;
 export const places=[
@@ -8,6 +9,8 @@ export const places=[
 ].map(([id,name,x])=>({id,name,x,z:5,yaw:Math.PI/2}));
 places.push({id:'flores',name:'Avenida das Flores',x:AXIS+7.5,z:-34,yaw:0});
 places.push({id:'luz',name:'Praça da Luz',x:AXIS+7.5,z:-LENGTH+94,yaw:0});
+const cathedralSpawn=along(CATHEDRAL_STATION,-7.1);
+places.push({id:'catedral',name:'Catedral da Luz',...cathedralSpawn,yaw:Math.atan2(-tx,tz)});
 export function coastalGraph(){
   const nodes=[[-END,0],[END,0],[AXIS,0],[AXIS,-LENGTH],[EAST,0],[along(-NW).x,along(-NW).z]].map(([x,z],id)=>({id,x,z,roads:[],radius:0}));
   const edge=(a,b,kind)=>({a,b,kind,points:[a,b].map(i=>({x:nodes[i].x,z:nodes[i].z}))});
@@ -58,11 +61,16 @@ export function frontages(){
     }
   }
   diagonalLots(lots,towers,s=>LEVEL+luzRise(s));
-  return lots;
+  // Make room for the landmark's 56 x 82 m lot on the northeast frontage.
+  const reserved=lots.filter(l=>!(l.roadIndex===3&&l.side===-1&&Math.abs(l.s-CATHEDRAL_STATION)<(cathedral.width+l.model.width)/2+2));
+  reserved.push({id:'catedral-da-luz',model:cathedral,roadIndex:3,s:CATHEDRAL_STATION,side:-1,
+    setback:62,pad:LEVEL+luzRise(CATHEDRAL_STATION)+.35});
+  return reserved;
 }
 
 // All dimensions relative to the lot base. One colored box batch per chunk.
 export function facade(m,box,shop){
+  if(m.id===cathedral.id)return cathedralFacade(box);
   if(skyline.includes(m))return highrise(m,box);
   const {width:w,depth:d,height:h,wall,trim,style,floors}=m;
   const glass=0x345866,white=0xfff4df,front=d/2;
@@ -146,4 +154,5 @@ export function siteParts(){
   }
   return out;
 }
+
 
