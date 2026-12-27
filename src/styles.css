@@ -766,3 +766,82 @@ body.menu-open .dashboard,body.menu-open .map-hud,body.menu-open .touch,body.men
 }
 @media(prefers-reduced-motion:reduce){#garage-dialog *{transition:none!important}}
 
+
+
+/* Compact mobile menus — scoped to touch devices. */
+@media(pointer:coarse) and (max-width:1100px){
+#main-menu{padding:max(8px,env(safe-area-inset-top)) max(8px,env(safe-area-inset-right)) max(8px,env(safe-area-inset-bottom)) max(8px,env(safe-area-inset-left));align-items:safe center}
+#main-menu .menu-shell{width:min(100%,800px);height:auto;padding:12px}
+#main-menu .menu-head{gap:10px;margin-bottom:10px}
+#main-menu .menu-brand strong{font-size:23px}
+#main-menu .menu-meta strong{font-size:13px}
+#main-menu .menu-grid{flex:none;grid-template-columns:repeat(2,minmax(0,1fr));grid-template-rows:none;grid-auto-rows:auto;gap:8px}
+#main-menu .menu-tile{min-width:0;min-height:68px;padding:9px}
+#main-menu .menu-tile strong{font-size:14px;overflow-wrap:anywhere}
+#main-menu .menu-tile.hero{grid-column:1/-1;min-height:100px}
+#main-menu .menu-tile.hero strong{font-size:18px}
+#main-menu .menu-tile.map-tile{grid-column:1/-1;min-height:90px}
+#main-menu .menu-tile.editor-tile{grid-column:1/-1}
+#main-menu .menu-tile.icon-tile{justify-content:center;align-items:center}
+#main-menu .menu-icon{position:static;transform:none;width:30px;height:30px;flex:none}
+#main-menu .menu-icon.small{width:21px;height:21px}
+#main-menu .menu-foot{display:none}
+#map-dialog,#settings-dialog,#radio-dialog{width:calc(100vw - max(8px,env(safe-area-inset-left)) - max(8px,env(safe-area-inset-right)))!important;height:auto;max-height:calc(100dvh - max(8px,env(safe-area-inset-top)) - max(8px,env(safe-area-inset-bottom)));border-radius:12px}
+#garage-dialog h1,#map-dialog h1,#settings-dialog h1,#radio-dialog h1{font-size:18px}
+#map-dialog .settings-header,#settings-dialog .settings-header,#radio-dialog .settings-header{padding:10px 12px 6px}
+#garage-dialog{padding:max(8px,env(safe-area-inset-top)) max(8px,env(safe-area-inset-right)) max(8px,env(safe-area-inset-bottom)) max(8px,env(safe-area-inset-left))}
+#garage-dialog[open]{gap:8px}
+#garage-dialog .settings-header{padding:0 0 5px}
+#garage-dialog .garage-filter{gap:10px}
+#garage-dialog .garage-filter button{padding:7px 4px;font-size:12px}
+#garage-dialog .garage-list{gap:7px;padding:2px 4px;overflow-y:auto;min-height:0}
+#garage-dialog .vehicle-card{padding:7px;gap:3px}
+#garage-dialog .vehicle-card strong{font-size:12px}
+#garage-dialog #garage-preview{padding:9px;gap:6px;min-width:0}
+#garage-dialog #garage-preview-name{font-size:16px}
+#garage-dialog .garage-details{gap:6px}
+#garage-dialog .garage-metric{font-size:11px;gap:3px}
+#garage-dialog #garage-select{min-height:40px;font-size:13px}
+#map-dialog .map-choice{grid-template-columns:minmax(0,1fr);gap:8px;padding:2px 12px 12px;overflow-y:auto}
+#map-dialog .map-option{gap:6px;padding-bottom:10px;min-width:0}
+#map-dialog .map-art,#map-dialog #official-overview{height:min(22dvh,170px)}
+#map-dialog .map-option h2{font-size:14px;padding:8px 10px 0}
+#map-dialog .map-option p,#map-dialog .map-option label{font-size:12px;padding:0 10px}
+#map-dialog #map-spawn{margin:0 10px;width:calc(100% - 20px);padding:8px;font-size:13px}
+#map-dialog .map-option button{margin:2px 10px 0;min-height:40px;font-size:13px}
+#settings-dialog[open]{grid-template-columns:minmax(0,1fr);grid-template-areas:'head' 'tabs' 'panel' 'foot';align-content:start;overflow-y:auto}
+#settings-dialog .settings-tabs{flex-direction:row;flex-wrap:wrap;gap:6px;padding:2px 12px 8px}
+#settings-dialog .settings-tabs button{flex:1;padding:9px;font-size:13px;min-height:40px}
+#settings-dialog [role="tabpanel"]{margin:0 12px 8px;padding:12px;min-width:0}
+#settings-dialog .settings-footer{padding:0 12px 10px}
+#radio-dialog .radio-body{grid-template-columns:minmax(0,1fr);grid-template-areas:'cover' 'display' 'list' 'controls' 'source' 'volume' 'note' 'note2';gap:8px;padding:2px 12px 12px;overflow-y:auto;align-items:start}
+#radio-dialog .radio-cover{aspect-ratio:16/9;max-height:130px;gap:8px}
+#radio-dialog .radio-cover strong{font-size:15px}
+#radio-dialog #radio-track{font-size:19px}
+#radio-dialog #radio-list{padding:9px}
+#radio-dialog .radio-controls{gap:12px}
+#radio-dialog .radio-controls button{font-size:15px;min-height:40px;padding:6px}
+#radio-dialog #radio-power{width:auto;min-width:48px;height:42px;border-radius:22px;font-size:12px;padding:6px 10px}
+#radio-dialog .radio-source{grid-template-columns:repeat(2,minmax(0,1fr));gap:6px}
+#radio-dialog .radio-source button{min-height:40px;font-size:12px;padding:6px;white-space:normal}
+}
+@media(pointer:coarse) and (max-width:1100px) and (orientation:landscape){
+#main-menu .menu-grid{grid-template-columns:repeat(4,minmax(0,1fr))}
+#main-menu .menu-tile.hero,#main-menu .menu-tile.map-tile{grid-column:span 2;min-height:76px}
+#main-menu .menu-tile{min-height:54px}
+#main-menu .menu-tile.editor-tile{grid-column:span 2}
+#main-menu .menu-tile.icon-tile{flex-direction:row;justify-content:flex-start}
+#main-menu .menu-icon{width:25px;height:25px}
+#garage-dialog[open]{grid-template-columns:minmax(0,1.8fr) minmax(0,1fr);grid-template-rows:auto auto minmax(0,1fr) auto}
+#garage-dialog .garage-list{grid-template-columns:repeat(3,minmax(0,1fr));grid-column:1;grid-row:3/5}
+#garage-dialog #garage-preview{grid-column:2;grid-row:3;display:flex;max-height:none}
+#garage-dialog #garage-preview-thumb{width:min(100%,150px);align-self:center}
+#garage-dialog .garage-footer{grid-column:2;grid-row:4}
+#map-dialog .map-choice{grid-template-columns:repeat(2,minmax(0,1fr))}
+#map-dialog .map-art,#map-dialog #official-overview{height:min(25dvh,130px)}
+#settings-dialog[open]{grid-template-columns:minmax(110px,24%) minmax(0,1fr);grid-template-areas:'head head' 'tabs panel' 'foot foot'}
+#settings-dialog .settings-tabs{flex-direction:column;flex-wrap:nowrap}
+#radio-dialog .radio-body{grid-template-columns:minmax(100px,25%) minmax(0,1fr);grid-template-areas:'cover display' 'cover list' 'cover controls' 'source source' 'volume volume' 'note note' 'note2 note2'}
+#radio-dialog .radio-cover{aspect-ratio:1;max-height:140px}
+#radio-dialog .radio-source{grid-template-columns:repeat(3,minmax(0,1fr))}
+}
