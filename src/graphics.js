@@ -1,7 +1,11 @@
 import * as T from 'three';
-import { createFinish } from './finish.js?v=0.0.101';
+import { createFinish } from './finish.js?v=0.0.102';
 
 const options=[
+  ['coast','Materiais da orla','Reboco, vidro, sombras de contato e areia molhada.'],
+  ['depth','Profundidade da orla','Paralaxe de perto. Requer Materiais da orla.'],
+  ['windows','Janelas iluminadas','Luzes variadas do entardecer ao amanhecer.'],
+  ['surf','Mar em movimento','Água turquesa e espuma na beira da praia.'],
   ['sun','Sol baixo e sombras suaves','Sol quente a 14° durante o dia.'],
   ['aces','Cor de cinema · ACES','Suaviza os pontos mais claros.'],
   ['grain','Textura procedural','Manchas suaves e grão fino.'],
@@ -17,7 +21,7 @@ const options=[
 ];
 export function bindGraphics(mobile,hdr){
   const key='buzun.graphics.1',root=document.getElementById('graphics');
-  const defaults={sun:!mobile,aces:true,detail:true,coat:!mobile,normals:!mobile,grain:!mobile};
+  const defaults={coast:true,depth:!mobile,windows:true,surf:true,sun:!mobile,aces:true,detail:true,coat:!mobile,normals:!mobile,grain:!mobile};
   const config={},inputs={};
   let saved={};
   try{saved=JSON.parse(localStorage.getItem(key))||{}}catch{}

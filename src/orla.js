@@ -39,29 +39,43 @@ export function facade(m,box){
   const {width:w,depth:d,height:h,wall,trim,style,floors}=m;
   const glass=0x345866,white=0xfff4df,front=d/2;
   box(0,h/2,0,w,h,d,wall);
-  box(0,1.9,front+.06,w-.6,3.5,.16,glass);
+  box(0,1.9,front+.06,w-.6,3.5,.16,glass,1);
   box(0,1.52,front+.21,2.3,3,.17,0x182f40);
   for(const side of [-1,1]){
     box(side*1.25,1.62,front+.25,.21,3.25,.35,white);
     box(side*w*.42,1.9,front+.2,.55,3.8,.5,white);
     box(side*(w/2+.03),h/2,0,.13,h,d*.17,trim);
-    box(side*w*.26,h/2,-front-.04,w*.28,h-3,.12,glass);
+    box(side*w*.26,h/2,-front-.04,w*.28,h-3,.12,glass,1);
   }
   box(0,3.63,front+.65,w+.12,.38,1.7,trim);
   box(0,3.39,front+1.4,w,.14,.16,white);
+  // Ground-floor shopfronts and striped fabric shades.
+  if(style%2===0)for(const side of [-1,1]){
+    const width=w*.34;
+    for(let i=0;i<9;i++){
+      const x=side*w*.255+(i-4)*width/9;
+      box(x,3.05,front+.89,width/9,.15,1.72,i%2?white:trim,0,.24);
+      box(x,2.74,front+1.71,width/9,.3,.08,i%2?white:trim);
+    }
+  }
   const bays=style===1?4:3;
   for(let f=0;f<floors;f++){
     const y=4+f*3;
     for(let j=0;j<bays;j++){
       const x=(j-(bays-1)/2)*w/bays;
-      box(x,y+1.42,front+.05,w/bays*.73,1.93,.14,glass);
-      box(x,y+1.42,front+.15,.105,1.94,.09,white);
+      box(x,y+1.42,front+.05,w/bays*.73,1.93,.14,glass,1);
+      box(x,y+1.42,front+.15,.105,1.94,.09,white,2);
     }
     const span=style===0?w*.94:style===1?w*.46:w*.31;
     const offset=style===0?0:(style===2||f%2===0?1:-1)*(w-span)*.47;
     box(offset,y+.1,front+.57,span,.23,1.39,white);
     box(offset,y+.63,front+1.17,span,.89,.14,style===3?trim:0x88afb2);
-    box(offset,y+1.1,front+1.17,span,.1,.17,white);
+    box(offset,y+1.1,front+1.17,span,.1,.17,white,2);
+    if((f+style)%3===0){
+      const x=offset+span*.23;
+      box(x,y+1.19,front+.91,1.55,.29,.48,0xb86e4f);
+      box(x,y+1.47,front+.91,1.42,.36,.51,0x4e8f56);
+    }
   }
   if(style===2)box(-w*.44,h/2+2,front+.26,.8,h-3,.6,trim);
   box(0,h+.18,0,w+.65,.36,d+.65,white);
@@ -77,11 +91,12 @@ export function siteParts(){
   for(let x=-775;x<=775;x+=25){
     const z=14.65,h=5.7+Math.cos(x)*.8,base=LEVEL+.205;
     part('round',x,z,.44,h,.44,0x956c49,0,0,0,true,base);
-    for(let i=0;i<9;i++){
-      const a=i*Math.PI*2/9;
-      part('box',x+1.07*Math.cos(a),z-1.07*Math.sin(a),2.55,.22,.76,
-        [0x287955,0x469652,0x72ac50][i%3],h-.15+(i%2?-.2:.19),i%2?-.25:.26,a,false,base);
+    for(let i=0;i<13;i++){
+      const a=i*2.4+x,top=i>=8;
+      part('frond',x,z,(top?2.05:3.1)+.34*Math.sin(a),1,.94,
+        [0x186e59,0x398849,0x78a845,0x26906a][i%4],h-.56,top?.37:-.18+.1*Math.sin(a),a,false,base);
     }
+    for(let i=0;i<3;i++)part('round',x+.24*Math.sin(i*2.1),z+.24*Math.cos(i*2.1),.32,.48,.32,0x986227,h-.44,0,0,false,base);
   }
   for(let x=-765;x<780;x+=34){
     const z=25+3*Math.sin(x*.09),color=[0xe36248,0x269baf,0xeeb945][Math.abs(x)%3];

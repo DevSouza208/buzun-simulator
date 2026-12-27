@@ -1,5 +1,5 @@
 import * as THREE from 'https://cdn.jsdelivr.net/npm/three@0.180.0/build/three.module.js';
-import { CHUNK_SIZE, createChunkStream, sampleChunk } from './chunks.js?v=0.0.101';
+import { CHUNK_SIZE, createChunkStream, sampleChunk } from './chunks.js?v=0.0.102';
 
 // Grid de 1 m produzido por uma única textura repetível de 8 m.
 // Não há caixas individuais nem linhas sobrepostas nos limites dos chunks.
@@ -25,12 +25,12 @@ function gridTexture() {
   return texture;
 }
 
-export function createTerrain(scene, heightAt = () => 0, {colorAt=null,waterLevel=null}={}) {
+export function createTerrain(scene, heightAt = () => 0, {colorAt=null,waterLevel=null,surface=null}={}) {
   const group = new THREE.Group();
   group.name = 'terrain-chunks';
   scene.add(group);
   const texture = colorAt ? null : gridTexture();
-  const material = new THREE.MeshLambertMaterial(colorAt ? {vertexColors:true} : {map:texture});
+  const material = surface??new THREE.MeshLambertMaterial(colorAt ? {vertexColors:true} : {map:texture});
   const vertexColor=new THREE.Color();
   const flatGeometry = new THREE.PlaneGeometry(CHUNK_SIZE, CHUNK_SIZE).rotateX(-Math.PI / 2);
 

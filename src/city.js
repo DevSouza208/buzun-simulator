@@ -1,17 +1,20 @@
 import * as THREE from 'https://cdn.jsdelivr.net/npm/three@0.180.0/build/three.module.js';
-import {facade} from './orla.js?v=0.0.101';
-import {props,keyOf} from './map-edits.js?v=0.0.101';
-import { accessGeometry } from './city-access.js?v=0.0.101';
-import { terrainHeight } from './world.js?v=0.0.101';
-import { landscapeChunk } from './official-landscape.js?v=0.0.101';
-import { createChunkStream, chunkKey } from './chunks.js?v=0.0.101';
+import {frondGeometry,parasolGeometry} from './seafront-materials.js?v=0.0.102';
+import {facade} from './orla.js?v=0.0.102';
+import {props,keyOf} from './map-edits.js?v=0.0.102';
+import { accessGeometry } from './city-access.js?v=0.0.102';
+import { terrainHeight } from './world.js?v=0.0.102';
+import { landscapeChunk } from './official-landscape.js?v=0.0.102';
+import { createChunkStream, chunkKey } from './chunks.js?v=0.0.102';
 
 // Modelos GLB são carregados uma vez por tipo; cada chunk usa instâncias
 // que compartilham geometria e materiais. A direção não depende da rede.
-export function createCity(scene,index,{shadows=true,heightAt=terrainHeight,network=null}={}){
+export function createCity(scene,index,{shadows=true,heightAt=terrainHeight,network=null,shore=null}={}){
   const group=new THREE.Group();group.name='city-chunks';scene.add(group);
   const unitBox=new THREE.BoxGeometry(1,1,1);
-  const shapes={box:unitBox,round:new THREE.CylinderGeometry(.5,.5,1,20),cone:new THREE.ConeGeometry(.5,1,12)};
+  const shapes={box:unitBox,round:new THREE.CylinderGeometry(.5,.5,1,20),cone:parasolGeometry(),frond:frondGeometry()};
+  const foliage=new THREE.MeshLambertMaterial({side:THREE.DoubleSide});
+  const parasol=new THREE.MeshLambertMaterial({side:THREE.DoubleSide,vertexColors:true});
   const siteMaterial=new THREE.MeshStandardMaterial({roughness:.82});
   const accessMaterial=new THREE.MeshLambertMaterial({color:'#b6b4a8',side:THREE.DoubleSide});
   const foundationMaterial=new THREE.MeshLambertMaterial({color:'#a9aaa0'});
@@ -104,20 +107,26 @@ export function createCity(scene,index,{shadows=true,heightAt=terrainHeight,netw
       const modules=[];
       for(const lot of lots)if(lot.model.modular){
         const c=Math.cos(lot.yaw),s=Math.sin(lot.yaw);
-        facade(lot.model,(x,y,z,w,h,d,color)=>modules.push({
+        facade(lot.model,(x,y,z,w,h,d,color,finish=0,pitch=0)=>modules.push({
           shape:'box',x:lot.x+c*x+s*z,z:lot.z-s*x+c*z,w,h,d,color,
-          y:y-h/2,base:lot.base,angle:0,yaw:lot.yaw,lot
+          y:y-h/2,base:lot.base,angle:0,yaw:lot.yaw,lot,finish,pitch
         }));
       }
       for(const [shape,geometry] of Object.entries(shapes)){
         const parts=sites.filter(o=>o.shape===shape);
         if(shape==="box")parts.push(...modules);
         if(!parts.length)continue;
-        const mesh=new THREE.InstancedMesh(geometry,siteMaterial,parts.length);
+        const building=shape==='box'&&modules.length&&shore;
+        const material=building?shore.building:shape==='frond'?foliage:shape==='cone'?parasol:siteMaterial;
+        const mesh=new THREE.InstancedMesh(building?geometry.clone():geometry,material,parts.length);
+        if(building){
+          mesh.geometry.setAttribute('finishKind',new THREE.InstancedBufferAttribute(Float32Array.from(parts,o=>o.finish??0),1));
+          mesh.userData.ownGeometry=true;
+        }
         parts.forEach((o,i)=>{
           const base=Array.isArray(o.base)?heightAt(...o.base):o.base??heightAt(o.x,o.z);
           helper.position.set(o.x,base+o.y+o.h/2,o.z);
-          helper.rotation.set(0,o.yaw??0,o.angle,'YXZ');
+          helper.rotation.set(o.pitch??0,o.yaw??0,o.angle,'YXZ');
           helper.scale.set(o.w,o.h,o.d);
           helper.updateMatrix();
           mesh.setMatrixAt(i,helper.matrix);
@@ -154,7 +163,7 @@ export function createCity(scene,index,{shadows=true,heightAt=terrainHeight,netw
       // Dispose somente dados específicos de cada instância. Modelos e
       // materiais compartilhados continuam no cache para o próximo chunk.
       for(const object of chunk.children){
-        if(object.isInstancedMesh)object.dispose();
+        if(object.isInstancedMesh){if(object.userData.ownGeometry)object.geometry.dispose();object.dispose();}
         else object.geometry.dispose();
       }
     }
