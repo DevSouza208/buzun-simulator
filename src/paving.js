@@ -1,6 +1,6 @@
-import {fillFaces} from './walk-tools.js?v=0.0.127';
-import {CURB} from './curbs.js?v=0.0.127';
-import {rectangle} from './city-layout.js?v=0.0.127';
+import {fillFaces} from './walk-tools.js?v=0.0.128';
+import {CURB} from './curbs.js?v=0.0.128';
+import {rectangle} from './city-layout.js?v=0.0.128';
 
 export function partsOf(path){
   if(path.mode==='fill')return fillFaces(path.points).map(polygon=>({a:polygon[0],b:polygon[0],polygon,width:0,fill:true,roadId:path.id}));

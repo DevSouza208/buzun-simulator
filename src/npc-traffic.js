@@ -1,17 +1,18 @@
 // Pure traffic network and bounded simulator. Distances are world metres;
 // limits are authored in dashboard km/h, converted with the same driving curve.
-import {pointAtRoad} from './official-roads.js?v=0.0.127';
-import {chunkAt,chunkKey} from './chunks.js?v=0.0.127';
-import {pointInConvex,intersectConvex} from './road-surface.js?v=0.0.127';
-import {rectangle} from './city-layout.js?v=0.0.127';
-import {lightAt} from './traffic.js?v=0.0.127';
-import {gameKphToWorldKph} from './driving.js?v=0.0.127';
+import {pointAtRoad} from './official-roads.js?v=0.0.128';
+import {chunkAt,chunkKey} from './chunks.js?v=0.0.128';
+import {pointInConvex,intersectConvex} from './road-surface.js?v=0.0.128';
+import {rectangle} from './city-layout.js?v=0.0.128';
+import {lightAt} from './traffic.js?v=0.0.128';
+import {gameKphToWorldKph} from './driving.js?v=0.0.128';
 
 const clamp=(v,a,b)=>Math.max(a,Math.min(b,v));
 const mix=(a,b,t)=>a+(b-a)*t;
 const dist=(a,b)=>Math.hypot(a.x-b.x,a.z-b.z);
 const world=kph=>gameKphToWorldKph(kph)/3.6;
 const CAR_LENGTH=3.8,CAR_WIDTH=1.78,FIXED=.1;
+const SIGNAL_LEAD=.9,CHANGE_DURATION=2.4;
 export const TRAFFIC_LIMITS=Object.freeze({collector:50,avenue:60,diagonal:60,arterial:50,slip:25,local:30,neighborhood:20});
 export const DRIVER_PROFILES=Object.freeze([
   {name:'prudente',factor:.83,headway:1.1,accel:3,brake:5},
@@ -144,6 +145,8 @@ export function buildTrafficGraph(network){
       a.conflicts.add(b.id);b.conflicts.add(a.id);
     }
   }
+  // Cache adjacent lanes once; the simulation never searches the whole graph per tick.
+  for(const lane of lanes)lane.adjacent=(byRoad.get(lane.road.id)??[]).filter(q=>q.dir===lane.dir&&q.startS===lane.startS&&q.endS===lane.endS&&Math.abs(q.index-lane.index)===1&&q.next.length);
   return {lanes,turns,spawnPoints,byRoad,network};
 }
 const occupied=(a,b,padding=0)=>{
@@ -154,9 +157,11 @@ const occupied=(a,b,padding=0)=>{
 };
 export function createTrafficSimulation(graph,{maxCars=24,random=Math.random}={}){
   const cars=[];let serial=0,time=0,acc=0,spawnClock=1;
+  const movement=e=>e?.to.kind==='turn'?e.to.next[0]?.to.road.id:e?.to.road.id;
   function choose(car){
     const all=car.lane.next,live=all.filter(e=>e.to.kind==='turn'?e.to.next[0]?.to.next.length:e.to.next.length),list=live.length?live:all;
     car.planned=list.length?list[Math.floor(random()*list.length)]:null;
+    car.intent=null;car.approachAt=null;car.prepared=false;
     return car.planned;
   }
   function pose(car){
@@ -169,7 +174,7 @@ export function createTrafficSimulation(graph,{maxCars=24,random=Math.random}={}
     return p;
   }
   function addCar(lane,t,speed=0){
-    const car={id:++serial,lane,t,speed,profile:DRIVER_PROFILES[Math.floor(random()*DRIVER_PROFILES.length)],color:Math.floor(random()*8),decision:3+random()*7,signal:0,braking:false,planned:null,change:null,stalled:0,stopTimer:0,stopSatisfied:false};
+    const car={id:++serial,lane,t,speed,profile:DRIVER_PROFILES[Math.floor(random()*DRIVER_PROFILES.length)],color:Math.floor(random()*8),decision:3+random()*7,signal:0,braking:false,planned:null,change:null,stalled:0,stopTimer:0,stopSatisfied:false,intent:null,approachAt:null,prepared:false,cooldown:0};
     Object.assign(car,pose(car));car.prev={x:car.x,z:car.z,yaw:car.yaw};choose(car);cars.push(car);return car;
   }
   function remove(i){cars.splice(i,1);}
@@ -177,13 +182,30 @@ export function createTrafficSimulation(graph,{maxCars=24,random=Math.random}={}
   function safeGap(car,p,player,range=9){
     return !cars.some(o=>o!==car&&dist(o,p)<range)&&(!player||dist(player,p)>range);
   }
+  function speedAlong(o,p,player){
+    return (o===player?world((o.speed??0)*3.6):o.speed??0)*Math.cos((o.yaw??p.yaw)-p.yaw);
+  }
+  function gapInfo(car,lane,t,player){
+    const p=lanePose(lane,t),info={front:Infinity,frontSpeed:lane.limit,rear:Infinity,rearSpeed:0};
+    for(const o of [...cars,player]){
+      if(!o||o===car)continue;
+      const dx=o.x-p.x,dz=o.z-p.z;
+      if(Math.abs(dx)>120||Math.abs(dz)>120)continue;
+      let along=dx*p.tx+dz*p.tz,side=Math.abs(dx*p.tz-dz*p.tx);
+      // On the same lane use arc distance rather than a straight-line
+      // projection, including cars already committed to a lane change.
+      if(o!==player&&(o.lane===lane||o.change?.to===lane)){along=o.t-t;side=0;}
+      if(side>2.0)continue;
+      const gap=Math.abs(along)-(CAR_LENGTH+(o.vehicle?.length??CAR_LENGTH))/2;
+      const v=speedAlong(o,p,player);
+      if(along>=0&&gap<info.front){info.front=gap;info.frontSpeed=v;}
+      else if(along<0&&gap<info.rear){info.rear=gap;info.rearSpeed=v;}
+    }
+    return info;
+  }
   function entryFree(car,lane,player,range=8){
-    const p=lanePose(lane,0);
-    return ![...cars,player].filter(Boolean).some(o=>{
-      if(o===car)return false;
-      const dx=o.x-p.x,dz=o.z-p.z,along=dx*p.tx+dz*p.tz,side=Math.abs(dx*p.tz-dz*p.tx);
-      return side<2.05&&along>-4&&along<range;
-    });
+    const g=gapInfo(car,lane,0,player);
+    return g.front>range-3&&g.rear>Math.max(2,(g.rearSpeed-car.speed)*1.4);
   }
   function signalState(car,signalTime){
     const light=car.lane.signal;return light?.plan?lightAt(light.plan,light.group,signalTime):'green';
@@ -196,21 +218,79 @@ export function createTrafficSimulation(graph,{maxCars=24,random=Math.random}={}
       if(state==='red'||state==='yellow'&&stopDist<car.lane.length-car.t-2)return false;
       if(cars.some(o=>o!==car&&o.lane.kind==='turn'&&o.lane.node===path.node&&
         (o.lane===path?o.t<Math.max(11,car.speed*.8):path.conflicts.has(o.lane.id))))return false;
+      // At unsignalized junctions, use arrival order; simultaneous arrivals
+      // favour through/right movements over left turns. One ordering avoids
+      // two drivers yielding forever. Only cars with a usable exit contend.
+      if(!car.lane.signal?.plan){
+        const rank=c=>c.planned?.turn<0?1:0;
+        const arrival=c=>Math.floor((c.approachAt??time)*2);
+        if(cars.some(o=>{
+          const other=o.planned?.to;
+          if(o===car||o.approachAt===null||other?.kind!=='turn'||other.node!==path.node||
+            !(other===path||path.conflicts.has(other.id)))return false;
+          if(signalState(o,signalTime)==='red'||!entryFree(o,other.next[0].to,player,9))return false;
+          return arrival(o)<arrival(car)||arrival(o)===arrival(car)&&(rank(o)<rank(car)||rank(o)===rank(car)&&o.id<car.id);
+        }))return false;
+      }
+      if(player&&dist(player,path.points[0])<path.length+5&&path.points.some(p=>dist(p,player)<2.6))return false;
       // Don't enter a blocked intersection: leave room on its exit lane.
       const exit=path.next[0]?.to;
       if(exit&&!entryFree(car,exit,player,9))return false;
     }else if(edge.merge&&!entryFree(car,path,player,8))return false;
     return true;
   }
-  function changeLane(car,player){
-    const l=car.lane;
-    if(l.kind!=='lane'||l.road.oneWay||car.change||car.speed<3||car.t<11||l.length-car.t<50)return;
-    const choices=(graph.byRoad.get(l.road.id)??[]).filter(q=>q.dir===l.dir&&q.startS===l.startS&&q.endS===l.endS&&Math.abs(q.index-l.index)===1&&q.next.length);
-    const to=choices[Math.floor(random()*choices.length)];
-    if(!to)return;
-    const p=lanePose(to,car.t),gap=Math.max(8,car.speed*.65);
-    if(!safeGap(car,p,player,gap)||!safeGap(car,lanePose(to,car.t+gap),player,7))return;
-    car.change={to,elapsed:0,duration:2.2};car.signal=Math.sign(to.index-l.index);
+  function laneChangeSafe(car,to,player){
+    const g=gapInfo(car,to,car.t,player),v=car.speed;
+    return g.front>Math.max(5,v*.55+(v-g.frontSpeed)*1.6)&&
+      g.rear>Math.max(5,g.rearSpeed*.5+(g.rearSpeed-v)*1.9);
+  }
+  function decide(car,player,signalTime){
+    const l=car.lane,remain=l.length-car.t,adj=l.adjacent??[];
+    if(l.kind!=='lane'||l.road.oneWay||car.change||car.intent||car.cooldown>0||!adj.length)return;
+    if(remain<Math.max(28,car.speed*(CHANGE_DURATION+SIGNAL_LEAD+1)))return;
+    if(car.t<8)return;
+    let to=null,edge=null;
+    // Pick only the immediate manoeuvre, never a destination or full route.
+    // Plan one junction ahead and keep the chosen manoeuvre while changing.
+    if(!car.prepared&&remain<Math.max(125,l.limit*8.5)){
+      car.prepared=true;
+      const alternatives=adj.flatMap(q=>q.next.filter(e=>e.to.kind==='turn'||e.to.road.oneWay).map(e=>({q,e})));
+      const distinct=alternatives.filter(({e})=>movement(e)!==movement(car.planned));
+      if(distinct.length&&random()<.45){
+        const pick=distinct[Math.floor(random()*distinct.length)];to=pick.q;edge=pick.e;
+      }
+    }
+    if(!to){
+      const own=gapInfo(car,l,car.t,player);
+      const blocked=own.front<Math.max(32,car.speed*2.4+car.speed**2/(2*car.profile.brake))&&own.frontSpeed<l.limit*car.profile.factor*.7;
+      // Don't overtake a normal queue waiting for a signal, hump or junction.
+      if(remain<Math.max(65,car.speed*4)||l.humps.some(h=>h>car.t&&h-car.t<45))return;
+      const candidates=adj.map(q=>({q,e:q.next.find(e=>movement(e)===movement(car.planned)&&e.turn===car.planned?.turn),g:gapInfo(car,q,car.t,player)})).filter(({e})=>e);
+      // Move around a stopped/slow vehicle; return to the right after passing.
+      const pick=candidates.filter(({q,g})=>blocked?g.front>own.front+12||g.frontSpeed>own.frontSpeed+4:q.index>l.index&&g.front>Math.max(45,car.speed*2.8))
+        .sort((a,b)=>b.g.front-a.g.front)[0];
+      if(pick){to=pick.q;edge=pick.e;}
+    }
+    if(to)car.intent={to,edge,elapsed:0};
+  }
+  function updateLaneChange(car,h,player){
+    if(car.change){
+      // Slow/stopped cars must not slide sideways while waiting.
+      if(car.speed>.15)car.change.elapsed+=h;
+      if(car.change.elapsed>=car.change.duration){
+        const {to,edge}=car.change;car.lane=to;car.change=null;
+        car.planned=edge;car.cooldown=4;car.approachAt=null;
+      }
+      return;
+    }
+    const intent=car.intent;if(!intent)return;
+    intent.elapsed+=h;
+    if(intent.elapsed>5||car.lane.length-car.t<Math.max(25,car.speed*(CHANGE_DURATION+1))){
+      car.intent=null;car.cooldown=2;return;
+    }
+    if(intent.elapsed>=SIGNAL_LEAD&&laneChangeSafe(car,intent.to,player)){
+      car.change={to:intent.to,edge:intent.edge,elapsed:0,duration:CHANGE_DURATION};car.intent=null;
+    }
   }
   function targetSpeed(car,player,signalTime){
     const lane=car.lane,remain=lane.length-car.t,edge=car.planned,profile=car.profile;
@@ -230,30 +310,44 @@ export function createTrafficSimulation(graph,{maxCars=24,random=Math.random}={}
     if(Number.isFinite(stop))desired=Math.min(desired,Math.sqrt(2*profile.brake*stop));
     // Local following and player detection: use forward projection instead of
     // braking for vehicles travelling in the adjacent lane.
-    const p=pose(car);
-    for(const o of [...cars,player].filter(Boolean)){
-      if(o===car)continue;
-      const dx=o.x-p.x,dz=o.z-p.z,along=dx*p.tx+dz*p.tz,side=Math.abs(dx*p.tz-dz*p.tx);
-      if(along<=0||along>100||side>1.9)continue;
-      const gap=along-(CAR_LENGTH+(o.vehicle?.length??CAR_LENGTH))/2-1.25;
-      const alignment=Math.cos((o.yaw??p.yaw)-p.yaw),v=o===player?Math.max(0,world((o.speed??0)*3.6)*alignment):Math.max(0,o.speed*alignment);
-      desired=Math.min(desired,Math.max(0,(gap-2)/profile.headway+v),Math.sqrt(v*v+2*profile.brake*Math.max(0,gap)));
-      if(gap<.5)stop=Math.min(stop,Math.max(0,gap));
+    for(const target of [lane,car.change?.to].filter(Boolean)){
+      const g=gapInfo(car,target,car.t,player),v=Math.max(0,g.frontSpeed);
+      const leaving=car.change&&target===lane;
+      // As the vehicle clears its old lane, stop treating that lane's
+      // leader as an obstacle. Before that, creep forward with clearance;
+      // the oriented collision guard still checks both vehicles.
+      if(leaving&&car.change.elapsed/car.change.duration>.65)continue;
+      const gap=g.front-(leaving?.35:car.intent&&target===lane&&v<2?4.5:1.25);
+      let follow=Math.max(0,(gap-2)/profile.headway+v);
+      if(leaving&&gap>.35&&v<2)follow=Math.max(follow,Math.min(1.4,gap*.65));
+      desired=Math.min(desired,follow,Math.sqrt(v*v+2*profile.brake*Math.max(0,gap)));
+      if(gap<.15||car.intent&&v<2)stop=Math.min(stop,Math.max(0,gap));
+    }
+    // Cooperate with an indicated merge from the adjacent lane, without
+    // stopping traffic or handing priority to a ramp that has not stopped.
+    if(lane.kind==='lane')for(const o of cars){
+      const merging=o.intent?.to===lane||o.change?.to===lane;
+      if(o===car||!merging||o.t<=car.t||o.t-car.t>Math.max(22,car.speed*1.7))continue;
+      if(o.speed>2)desired=Math.min(desired,Math.max(o.speed-2,car.speed*.8));
     }
     return {desired,stop};
   }
   function step(h,player,signalTime){
     time+=h;
+    // Register approaches together before movement, not in array order.
+    for(const car of cars){
+      const approaching=car.planned?.to.kind==='turn'&&car.lane.length-car.t<Math.max(14,car.speed*1.2);
+      if(approaching){if(car.approachAt===null)car.approachAt=time;}else car.approachAt=null;
+    }
     for(const car of cars){
       car.prev={x:car.x,z:car.z,yaw:car.yaw};
-      const prior={lane:car.lane,t:car.t,planned:car.planned,change:car.change?{...car.change}:null,stopTimer:car.stopTimer,stopSatisfied:car.stopSatisfied};
+      const prior={lane:car.lane,t:car.t,planned:car.planned,change:car.change?{...car.change}:null,intent:car.intent?{...car.intent}:null,stopTimer:car.stopTimer,stopSatisfied:car.stopSatisfied,prepared:car.prepared,approachAt:car.approachAt,cooldown:car.cooldown};
+      car.cooldown=Math.max(0,car.cooldown-h);
       car.decision-=h;
-      if(car.decision<=0){car.decision=4+random()*8;if(random()<.6)changeLane(car,player);}
-      if(car.change){
-        car.change.elapsed+=h;
-        if(car.change.elapsed>=car.change.duration){car.lane=car.change.to;car.change=null;choose(car);}
-      }
-      if(!car.change)car.signal=car.lane.kind==='turn'?car.lane.turn:car.planned&&car.lane.length-car.t<Math.max(30,car.speed*2.4)?car.planned.turn:0;
+      if(car.decision<=0){car.decision=2+random()*3;decide(car,player,signalTime);}
+      updateLaneChange(car,h,player);
+      const changingTo=car.change?.to??car.intent?.to;
+      car.signal=changingTo?Math.sign(changingTo.index-car.lane.index):car.lane.kind==='turn'?car.lane.turn:car.planned&&car.lane.length-car.t<Math.max(30,car.speed*2.4)?car.planned.turn:0;
       if(Number.isFinite(car.lane.stopAt)&&!car.stopSatisfied){
         const at=car.lane.stopAt-2.6;
         if(car.t>=at-.15&&car.speed<.15){car.stopTimer+=h;if(car.stopTimer>=.9)car.stopSatisfied=true;}
@@ -268,7 +362,7 @@ export function createTrafficSimulation(graph,{maxCars=24,random=Math.random}={}
         if(move<remaining){car.t+=move;break;}
         const edge=car.planned;
         if(!allowed(car,edge,signalTime,player)){car.t=Math.min(car.t,car.lane.length-.01);car.speed=0;break;}
-        car.lane=edge.to;car.t=0;move-=remaining;car.change=null;car.stopTimer=0;car.stopSatisfied=false;
+        car.lane=edge.to;car.t=0;move-=remaining;car.change=null;car.intent=null;car.stopTimer=0;car.stopSatisfied=false;
         choose(car);
       }
       const next=pose(car);

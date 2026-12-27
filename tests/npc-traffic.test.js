@@ -118,3 +118,69 @@ test('streaming de tráfego antecipa geração fora da neblina, inclusive aceler
   sim.prime(player,140,visible);
   assert.ok(sim.cars.length>0&&sim.cars.some(c=>Math.hypot(c.x-player.x,c.z-player.z)<visible));
 });
+
+test('NPC sinaliza antes de ultrapassar obstáculo parado e volta à direita sem colidir',()=>{
+  const outer=graph.lanes.find(l=>l.id==='road-0:1:1:1'),inner=outer.adjacent[0];
+  const sim=createTrafficSimulation(graph,{random:()=>.2});
+  const car=sim.addCar(outer,100,15),player={...lanePose(outer,145),speed:0};
+  car.decision=0;
+  let leadTicks=0,started=false,passed=false,returned=false;
+  for(let i=0;i<160;i++){
+    sim.step(.1,player,0);
+    if(!started&&car.signal===-1&&!car.change)leadTicks++;
+    if(car.change?.to===inner)started=true;
+    if(car.lane===inner&&car.t>150)passed=true;
+    if(passed&&car.lane===outer)returned=true;
+    assert.ok(Math.hypot(car.x-player.x,car.z-player.z)>1.7);
+  }
+  assert.ok(leadTicks>=8&&started&&passed&&returned);
+});
+
+test('NPC espera carro rápido passar antes de trocar de faixa, inclusive se precisar parar',()=>{
+  const outer=graph.lanes.find(l=>l.id==='road-0:1:1:1'),inner=outer.adjacent[0];
+  const sim=createTrafficSimulation(graph,{random:()=>.2});
+  const car=sim.addCar(outer,100,14),rear=sim.addCar(inner,65,32),player={...lanePose(outer,140),speed:0};
+  car.decision=0;rear.decision=1e6;
+  let changed=false,waited=false;
+  for(let i=0;i<110;i++){
+    sim.step(.1,player,0);
+    if(car.intent&&rear.t<=car.t+5)waited=true;
+    if(!changed&&car.change){assert.ok(rear.t>car.t+5);changed=true;}
+  }
+  assert.ok(waited&&changed&&car.t>145);
+});
+
+test('NPC escolhe manobra local e mantém a conversão escolhida após alinhar a faixa',()=>{
+  const outer=graph.lanes.find(l=>l.id==='road-0:1:1:1'),inner=outer.adjacent[0];
+  const sim=createTrafficSimulation(graph,{random:()=>.2}),car=sim.addCar(outer,outer.length-115,13);
+  car.decision=0;
+  let chosen=null;
+  for(let i=0;i<60;i++){
+    sim.step(.1,null,0);
+    if(car.intent)chosen=car.intent.edge;
+    if(car.lane===inner)break;
+  }
+  assert.ok(chosen&&chosen.turn===-1);
+  assert.equal(car.lane,inner);
+  assert.equal(car.planned,chosen);
+});
+
+test('cruzamento sem semáforo dá passagem ao primeiro e impede movimentos conflitantes simultâneos',()=>{
+  const a=graph.lanes.find(l=>l.next.some(e=>e.to.kind==='turn'&&e.to.conflicts.size));
+  const ea=a.next.find(e=>e.to.kind==='turn'&&e.to.conflicts.size);
+  const b=graph.lanes.find(l=>l.road!==a.road&&l.next.some(e=>ea.to.conflicts.has(e.to.id)));
+  assert.ok(b);
+  const eb=b.next.find(e=>ea.to.conflicts.has(e.to.id)),la={...a,signal:null},lb={...b,signal:null};
+  const sim=createTrafficSimulation(graph,{random:()=>.2}),first=sim.addCar(la,la.length-3,0);
+  first.planned=ea;first.decision=1e6;
+  sim.step(.1,null,0);
+  const second=sim.addCar(lb,lb.length-3,0);second.planned=eb;second.decision=1e6;
+  let firstEntry=false,secondEntry=false;
+  for(let i=0;i<200;i++){
+    sim.step(.1,null,0);
+    if(first.lane===ea.to)firstEntry=true;
+    if(second.lane===eb.to){assert.ok(firstEntry);secondEntry=true;}
+    assert.ok(!(first.lane===ea.to&&second.lane===eb.to));
+  }
+  assert.ok(firstEntry&&secondEntry);
+});
