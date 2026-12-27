@@ -3,6 +3,7 @@ import * as THREE from 'https://cdn.jsdelivr.net/npm/three@0.180.0/build/three.m
 // Local coordinates of supplementary lamps on bodies without a painted lens.
 // [distance from centre, height, depth, width, height of lens]
 const mounts={
+  sedan:[[.538,.635,1.619,.364,.11],[.538,.718,-1.676,.364,.11]],
   ambulance:[null,[.6,.39,-1.575,.093,.31]],
   race:[[.24,.056,1.23,.14,.068],[.19,.12,-1.28,.14,.085]],
   'race-future':[[.28,.055,1.28,.16,.068],[.18,.12,-1.33,.14,.09]],
@@ -48,7 +49,7 @@ export function attachVehicleLights(car,id){
   const vertices=[],zones=[],beams=[];
   for(const front of [true,false])for(const side of [-1,1]){
     // The imported model is rotated 180 degrees. Positive local X is left.
-    const points=lensFaces(body.geometry,prototype?'prototype':id,front,side);
+    const points=lensFaces(body.geometry,prototype && !mounts[id]?'prototype':id,front,side);
     if(!points.length)continue;
     let min=Infinity,max=-Infinity,y=0,z=-Infinity;
     for(const [px,py,pz] of points){

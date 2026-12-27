@@ -1,11 +1,11 @@
 import * as THREE from 'https://cdn.jsdelivr.net/npm/three@0.180.0/build/three.module.js';
-import {frondGeometry,parasolGeometry} from './seafront-materials.js?v=0.0.109';
-import {facade} from './orla.js?v=0.0.109';
-import {props,keyOf} from './map-edits.js?v=0.0.109';
-import { accessGeometry } from './city-access.js?v=0.0.109';
-import { terrainHeight } from './world.js?v=0.0.109';
-import { landscapeChunk } from './official-landscape.js?v=0.0.109';
-import { createChunkStream, chunkKey } from './chunks.js?v=0.0.109';
+import {frondGeometry,parasolGeometry} from './seafront-materials.js?v=0.0.110';
+import {facade} from './orla.js?v=0.0.110';
+import {props,keyOf} from './map-edits.js?v=0.0.110';
+import { accessGeometry } from './city-access.js?v=0.0.110';
+import { terrainHeight } from './world.js?v=0.0.110';
+import { landscapeChunk } from './official-landscape.js?v=0.0.110';
+import { createChunkStream, chunkKey } from './chunks.js?v=0.0.110';
 
 // Modelos GLB são carregados uma vez por tipo; cada chunk usa instâncias
 // que compartilham geometria e materiais. A direção não depende da rede.

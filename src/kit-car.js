@@ -1,7 +1,9 @@
+import {createSedan} from './sedan.js?v=0.0.110';
 import * as THREE from 'https://cdn.jsdelivr.net/npm/three@0.180.0/build/three.module.js';
 
 let loaderPromise;
 export async function createKitCar(profile){
+  if(profile.id==='sedan')return createSedan(profile);
   loaderPromise??=import('https://cdn.jsdelivr.net/npm/three@0.180.0/examples/jsm/loaders/GLTFLoader.js')
     .then(({GLTFLoader})=>new GLTFLoader())
     .catch(error=>{loaderPromise=null;throw error;});

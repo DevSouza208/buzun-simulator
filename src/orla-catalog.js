@@ -1,3 +1,3 @@
-import {CITY_MODELS} from './city-models.js?v=0.0.109';
-import {towers} from './orla.js?v=0.0.109';
+import {CITY_MODELS} from './city-models.js?v=0.0.110';
+import {towers} from './orla.js?v=0.0.110';
 export const ORLA_CATALOG=[...CITY_MODELS,...towers];

@@ -1,5 +1,14 @@
-import { vehiclePerformance } from './driving.js?v=0.0.109';
-import { VEHICLE_CATALOG } from './vehicle-catalog.js?v=0.0.109';
+import { vehiclePerformance } from './driving.js?v=0.0.110';
+import { VEHICLE_CATALOG } from './vehicle-catalog.js?v=0.0.110';
+
+function vehiclePicture(element,vehicle){
+  const sedan=vehicle.id==='sedan';
+  const file=element.id==='garage-preview-thumb'?'sedan-rear-110.webp':'sedan-110.webp';
+  element.style.backgroundImage=sedan?`url('./assets/${file}')`:'';
+  element.style.backgroundRepeat=sedan?'no-repeat':'';
+  element.style.backgroundSize=sedan?'contain':'';
+  element.style.backgroundPosition=sedan?'center':`${vehicle.preview%5*25}% ${Math.floor(vehicle.preview/5)*25}%`;
+}
 
 export function bindGarage({button,dialog,list,notice,filter,close,onOpen,onClose,onSelect,getCurrent}){
   let busy=false, pending=null;
@@ -21,7 +30,7 @@ export function bindGarage({button,dialog,list,notice,filter,close,onOpen,onClos
   for(const vehicle of VEHICLE_CATALOG){
     const card=document.createElement('button');card.type='button';card.className='vehicle-card';
     const image=document.createElement('span');image.className='vehicle-thumb';image.setAttribute('aria-hidden','true');
-    image.style.backgroundPosition=`${vehicle.preview%5*25}% ${Math.floor(vehicle.preview/5)*25}%`;
+    vehiclePicture(image,vehicle);
     const name=document.createElement('strong');name.textContent=vehicle.name;
     const meta=document.createElement('small');meta.textContent=vehicle.category;
     const stats=vehiclePerformance(vehicle),spec=document.createElement('span');
@@ -55,7 +64,7 @@ export function bindGarage({button,dialog,list,notice,filter,close,onOpen,onClos
     details.replaceChildren();
     metrics.forEach(([label,key,unit],i)=>{const row=document.createElement('div');row.className='garage-metric';const heading=document.createElement('span');heading.textContent=label;const value=document.createElement('strong');value.textContent=stats[key].toLocaleString('pt-BR')+' '+unit;const bar=document.createElement('span');bar.className='garage-meter';const fill=document.createElement('i');fill.style.width=Math.min(100,100*stats[key]/maxima[i])+'%';bar.append(fill);row.append(heading,value,bar);details.append(row);});
     const thumb=document.getElementById('garage-preview-thumb');
-    if(thumb){thumb.style.backgroundPosition=`${current.preview%5*25}% ${Math.floor(current.preview/5)*25}%`;
+    if(thumb){vehiclePicture(thumb,current);
       document.getElementById('garage-preview-name').textContent=current.name;}
   }
   button.addEventListener('click',()=>{

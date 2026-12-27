@@ -1,7 +1,7 @@
-import {shadeVehicle} from './shading.js?v=0.0.109';
-import {urban,updateUrban} from './urban-texture.js?v=0.0.109';
+import {shadeVehicle} from './shading.js?v=0.0.110';
+import {urban,updateUrban} from './urban-texture.js?v=0.0.110';
 import * as T from 'three';
-import { createFinish } from './finish.js?v=0.0.109';
+import { createFinish } from './finish.js?v=0.0.110';
 
 const options=[
   ['shading','Shading · luz e sombra','Tons frios na sombra, luz quente nas faces e sombra de contato sob o carro.'],
@@ -264,7 +264,7 @@ function prepareCar(car,config,lighting){
     const plain={map:base.map,color:base.color,side:base.side,vertexColors:base.vertexColors,
       transparent:base.transparent,opacity:base.opacity,alphaTest:base.alphaTest};
     const mark=mat=>{
-      if(config.motion){
+      if(config.motion&&!mat.transparent){
         mat.onBeforeCompile=s=>{s.fragmentShader=s.fragmentShader.replace('#include <opaque_fragment>',
           '#include <opaque_fragment>\ngl_FragColor.a=.4;')};
         mat.customProgramCacheKey=()=>'moving-car';
@@ -272,6 +272,16 @@ function prepareCar(car,config,lighting){
       shadeVehicle(mat);
       return lighting?.apply(mat)??mat;
     };
+    if(car.userData.coachbuilt){
+      const material=obj.userData.paint && config.coat
+        ? new T.MeshPhysicalMaterial({...plain,clearcoat:1,clearcoatRoughness:.20,roughness:.38})
+        : new T.MeshLambertMaterial(plain);
+      material.depthWrite=base.depthWrite;
+      material.forceSinglePass=base.forceSinglePass;
+      obj.material=mark(material);
+      expired.add(base);
+      continue;
+    }
     const trim=mark(new T.MeshLambertMaterial(plain));
     for(const m of old)expired.add(m);
     obj.material=trim;
