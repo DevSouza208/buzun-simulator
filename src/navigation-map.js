@@ -1,8 +1,8 @@
-import {mapView,zoomMap,chooseTeleport} from './map-navigation.js?v=0.0.99';
-import {MAP_SIZE,HALF_MAP,OFFICIAL_SPAWNS,officialColorAt} from './official-map.js?v=0.0.99';
-import {urbanBaseElevation,urbanZoneAt,ZONES} from './official-urban.js?v=0.0.99';
-import {CHUNK_SIZE,chunkAt,chunkKey} from './chunks.js?v=0.0.99';
-import {ROADS,roadLength,sampleRoadRange} from './world.js?v=0.0.99';
+import {mapView,zoomMap,chooseTeleport} from './map-navigation.js?v=0.0.100';
+import {MAP_SIZE,HALF_MAP,OFFICIAL_SPAWNS,officialColorAt} from './official-map.js?v=0.0.100';
+import {urbanBaseElevation,urbanZoneAt,ZONES} from './official-urban.js?v=0.0.100';
+import {CHUNK_SIZE,chunkAt,chunkKey} from './chunks.js?v=0.0.100';
+import {ROADS,roadLength,sampleRoadRange} from './world.js?v=0.0.100';
 
 const clamp=(v,a,b)=>Math.max(a,Math.min(b,v));
 const cssSize=canvas=>{
@@ -88,6 +88,19 @@ export function bindNavigationMap({official,network,cityIndex,getPlayer,validTel
       if(!small&&view.scale>.42&&cityIndex){
         const a=view.toWorld(0,0),b=view.toWorld(width,height);
         const first=chunkAt(a.x-15,a.z-15),last=chunkAt(b.x+15,b.z+15);
+        if(view.scale>.75){
+          ctx.beginPath();
+          const seen=new Set();
+          for(let z=first.z;z<=last.z;z++)for(let x=first.x;x<=last.x;x++){
+            for(const piece of cityIndex.paving?.get(chunkKey(x,z))??[]){
+              if(seen.has(piece))continue;
+              seen.add(piece);
+              piece.polygon.forEach((q,i)=>i?ctx.lineTo(q.x,q.z):ctx.moveTo(q.x,q.z));
+              ctx.closePath();
+            }
+          }
+          ctx.fillStyle='#f3edce';ctx.fill();
+        }
         ctx.beginPath();
         for(let z=first.z;z<=last.z;z++)for(let x=first.x;x<=last.x;x++){
           for(const lot of cityIndex.byChunk.get(chunkKey(x,z))??[]){

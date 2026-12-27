@@ -1,14 +1,15 @@
-import {fillFaces,snapEdge} from './walk-tools.js?v=0.0.99';
-import {partsOf,projection} from './paving.js?v=0.0.99';
-import {CITY_MODELS} from './city-models.js?v=0.0.99';
-import {LANDSCAPE_MODELS} from './official-landscape.js?v=0.0.99';
-import {facadeSize} from './city-access.js?v=0.0.99';
-import {rectangle} from './city-layout.js?v=0.0.99';
-import {polyBounds,indexBounds,chunksForBounds,intersectsRoad,createOfficialCityIndex} from './official-city-layout.js?v=0.0.99';
-import {chunkAt,chunkKey} from './chunks.js?v=0.0.99';
-import {isOfficialPaved} from './official-roads.js?v=0.0.99';
-import {isOfficialLand,coastDistance} from './official-map.js?v=0.0.99';
-import {intersectConvex,pointInConvex,subtractConvex} from './road-surface.js?v=0.0.99';
+import {BLOCK_WALKS,WALK_WIDTH} from './block-walks.js?v=0.0.100';
+import {fillFaces,snapEdge} from './walk-tools.js?v=0.0.100';
+import {partsOf,projection} from './paving.js?v=0.0.100';
+import {CITY_MODELS} from './city-models.js?v=0.0.100';
+import {LANDSCAPE_MODELS} from './official-landscape.js?v=0.0.100';
+import {facadeSize} from './city-access.js?v=0.0.100';
+import {rectangle} from './city-layout.js?v=0.0.100';
+import {polyBounds,indexBounds,chunksForBounds,intersectsRoad,createOfficialCityIndex} from './official-city-layout.js?v=0.0.100';
+import {chunkAt,chunkKey} from './chunks.js?v=0.0.100';
+import {isOfficialPaved} from './official-roads.js?v=0.0.100';
+import {isOfficialLand,coastDistance} from './official-map.js?v=0.0.100';
+import {intersectConvex,pointInConvex,subtractConvex} from './road-surface.js?v=0.0.100';
 
 export const storageKey='buzun:enseada:edits:2';
 export const props=Object.values(LANDSCAPE_MODELS);
@@ -45,7 +46,18 @@ export function gradeAt(o,x,z){
   const t=Math.min(1,Math.max(0,(edge-1.42)/4));
   return 1-t*t*(3-2*t);
 }
+
+// Generated footpaths share the editor's paving, door links and terrain
+// support. Keep them out of the user's save and clip around local edits.
+function blockParts(){
+  return BLOCK_WALKS.flatMap((line,i)=>{
+    const points=[];
+    for(let j=0;j<line.length;j+=2)points.push({x:line[j],z:line[j+1]});
+    return partsOf({type:'path',points,width:WALK_WIDTH,id:'block-'+i});
+  });
+}
 export function createEdits(lots,network,state){
+  const paths=blockParts();
   const index=createOfficialCityIndex(lots,network);
   let houses='';
   function apply(next){
@@ -79,13 +91,39 @@ export function createEdits(lots,network,state){
       if(!objects.has(key))objects.set(key,[]);
       objects.get(key).push(o);
     }
+    const masks=new Map(erasers);
+    for(const o of next.items)if(o.type==='house'||o.type==='prop'){
+      const polygon=footprint(o,.25);
+      for(const key of chunksForBounds(polyBounds(polygon)))masks.set(key,[...(masks.get(key)??[]),{polygon}]);
+    }
+    for(const part of paths){
+      const bounds=polyBounds(part.polygon);
+      let pieces=[part.polygon];
+      if(masks.size){
+        const seen=new Set();
+        for(const key of chunksForBounds(bounds))for(const mask of masks.get(key)??[]){
+          if(seen.has(mask))continue;
+          seen.add(mask);
+          pieces=pieces.flatMap(p=>subtractConvex(p,mask.polygon));
+        }
+      }
+      for(const polygon of pieces){
+        const piece=polygon===part.polygon?part:{...part,polygon};
+        const b=polygon===part.polygon?bounds:polyBounds(polygon);
+        indexBounds(paving,b,piece);
+        const halo={minX:b.minX-2,maxX:b.maxX+2,minZ:b.minZ-2,maxZ:b.maxZ+2};
+        if(part.a!==part.b)indexBounds(pathHalo,halo,piece);
+        indexBounds(grades,halo,piece);
+      }
+    }
     index.pathHalo=pathHalo;index.erasers=erasers;index.paving=paving;index.objects=objects;index.removed=removed;
     index.coveredByEdit=o=>{
       const c=chunkAt(o.x,o.z);
       return grades.get(chunkKey(c.x,c.z))?.some(shape=>shape.fill?pointInConvex(shape.polygon,o.x,o.z):shape.a?projection(shape,o.x,o.z).weight===1:gradeAt(shape,o.x,o.z)===1);
     };
+    const hasPads=manual.length>0;
     index.grade=(x,z,base)=>{
-      if(!grades.size)return base;
+      if(!hasPads)return base;
       const c=chunkAt(x,z),list=grades.get(chunkKey(c.x,c.z));
       if(!list||isOfficialPaved(x,z,network)||coastDistance(x,z)<1)return base;
       let weight=0,target=base;

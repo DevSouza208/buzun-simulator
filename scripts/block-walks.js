@@ -1,0 +1,127 @@
+// Run after coastal-lots.js. Rasterize only during authoring; ship polylines.
+import {writeFileSync} from 'node:fs';
+import {getOfficialNetwork} from '../src/official-roads.js';
+import {decodeOfficialLots,createOfficialCityIndex,officialCityTerrainHeight} from '../src/official-city-layout.js';
+import {LOTS} from '../src/coastal-lots.js';
+import {rectangle} from '../src/city-layout.js';
+import {partsOf} from '../src/paving.js';
+import {polyBounds,chunksForBounds,indexBounds} from '../src/official-city-layout.js';
+import {pointInConvex,intersectConvex} from '../src/road-surface.js';
+import {officialDistrictAt} from '../src/official-urban.js';
+import {coastDistance} from '../src/official-map.js';
+
+const net=getOfficialNetwork(),lots=decodeOfficialLots(LOTS,net);
+const W=1850,H=1500,N=W*H,cell=(x,z)=>(z+650)*W+x+925;
+const X=i=>i%W-925,Z=i=>Math.floor(i/W)-650;
+const mask=new Uint8Array(N),dist=new Uint16Array(N),prev=new Int32Array(N);
+const steps=[1,-1,W,-W,W+1,-W-1,W-1,1-W];
+function paint(poly,value){
+  const xs=poly.map(p=>p.x),zs=poly.map(p=>p.z);
+  const right=Math.min(900,Math.max(...xs)),bottom=Math.min(830,Math.max(...zs));
+  for(let z=Math.max(-630,Math.ceil(Math.min(...zs)));z<=bottom;z++)
+    for(let x=Math.max(-910,Math.ceil(Math.min(...xs)));x<=right;x++)
+      if(pointInConvex(poly,x,z))mask[cell(x,z)]=value;
+}
+for(const e of new Set([...net.sidewalk.values()].flat()))paint(e.polygon,2);
+for(const e of new Set([...net.asphalt.values()].flat()))paint(e.polygon,3);
+for(const l of lots)paint(rectangle(l.x,l.z,l.yaw,l.width+2.8,l.depth+2.8),3);
+for(let i=0;i<N;i++){
+  const x=X(i),z=Z(i);
+  if(x<=-900||x>=890||z<=-620||z>=820||!officialDistrictAt(x,z)||coastDistance(x,z)<6)mask[i]=3;
+}
+// Depth from the street and walls. Prefer the open middle of each courtyard.
+const queue=new Int32Array(N);
+let count=0;
+for(let i=0;i<N;i++)if(mask[i]===0&&steps.some(d=>mask[i+d])){
+  queue[count++]=i;dist[i]=1;
+}
+for(let j=0;j<count;j++){
+  const i=queue[j];
+  for(const d of steps)if(!mask[i+d]&&!dist[i+d]){
+    dist[i+d]=dist[i]+1;queue[count++]=i+d;
+  }
+}
+const paths=[],width=1.8,obstacles=new Map();
+const city=createOfficialCityIndex(lots,net),heights=new Map();
+function height(i){
+  if(!heights.has(i))heights.set(i,officialCityTerrainHeight(X(i),Z(i),city,net));
+  return heights.get(i);
+}
+for(const l of lots){
+  const polygon=rectangle(l.x,l.z,l.yaw,l.width+.36,l.depth+.36);
+  indexBounds(obstacles,polyBounds(polygon),{polygon});
+}
+function blocked(line){
+  for(let i=1;i<line.length;i++){
+    const a=line[i-1],b=line[i];
+    if(Math.abs(height(a)-height(b))>.15*length(a,b))return true;
+  }
+  const points=line.map(i=>({x:X(i),z:Z(i)}));
+  for(const part of partsOf({type:'path',points,width})){
+    for(const key of chunksForBounds(polyBounds(part.polygon))){
+      for(const list of [obstacles.get(key),net.asphalt.get(key)]){
+        if(list?.some(o=>intersectConvex(part.polygon,o.polygon).length))return true;
+      }
+    }
+  }
+  return false;
+}
+const length=(i,j)=>Math.hypot(X(i)-X(j),Z(i)-Z(j));
+function clear(i,j){
+  const n=Math.ceil(length(i,j)*3);
+  for(let k=1;k<n;k++){
+    const x=Math.round(X(i)+(X(j)-X(i))*k/n),z=Math.round(Z(i)+(Z(j)-Z(i))*k/n);
+    const m=mask[cell(x,z)];
+    if(m!==1&&!(m===2&&mask[i]===2))return false;
+  }
+  return true;
+}
+for(let seed=0;seed<N;seed++){
+  if(mask[seed]||dist[seed]<3)continue;
+  let center=seed;
+  queue[0]=seed;count=1;mask[seed]=1;
+  for(let j=0;j<count;j++){
+    const i=queue[j];
+    if(dist[i]>dist[center])center=i;
+    for(const d of steps)if(!mask[i+d]){mask[i+d]=1;queue[count++]=i+d;}
+  }
+  if(count<90)continue;
+  // Trace toward several distinct sidewalk openings, sharing the trunk.
+  const exits=[];
+  count=1;queue[0]=center;prev[center]=-1;
+  for(let j=0;j<count;j++){
+    const i=queue[j];
+    for(const d of steps){
+      const q=i+d;
+      if(prev[q])continue;
+      if(mask[q]===2&&Math.abs(d)!==1&&Math.abs(d)!==W)continue;
+      if(mask[q]===2&&!steps.some(k=>mask[q+k]===3)){exits.push(q);prev[q]=i;}
+      if(mask[q]===1){prev[q]=i;queue[count++]=q;}
+    }
+  }
+  const selected=[],used=new Set([center]);
+  for(const q of exits){
+    if(selected.length>=4)break;
+    if(selected.some(e=>length(e,q)<24))continue;
+    const trace=[q];
+    for(let i=prev[q];i>0;i=prev[i]){
+      trace.push(i);
+      if(used.has(i))break;
+      const join=[...used].find(k=>length(i,k)<5&&clear(i,k));
+      if(join!==undefined){trace.push(join);break;}
+    }
+    if(trace.length<6)continue;
+    const line=[q];
+    for(let a=0;a<trace.length-1;){
+      let b=trace.length-1;
+      while(b>a+1&&!clear(trace[a],trace[b]))b--;
+      line.push(trace[b]);a=b;
+    }
+    if(blocked(line))continue;
+    for(const i of line)used.add(i);
+    selected.push(q);paths.push(line);
+  }
+}
+const packed=paths.map(line=>line.flatMap(i=>[X(i),Z(i)]));
+console.log(paths.length,'walks',packed.reduce((n,v)=>n+v.length/2,0),'vertices');
+writeFileSync('src/block-walks.js','// Generated by scripts/block-walks.js\nexport const WALK_WIDTH='+width+';\nexport const BLOCK_WALKS=[\n'+packed.map(p=>JSON.stringify(p)).join(',\n')+'\n];\n');

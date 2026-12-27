@@ -6,11 +6,11 @@ import {LOTS} from '../src/coastal-lots.js';
 import {siteParts} from '../src/coastal-sites.js';
 import {OFFICIAL_SPAWNS,isOfficialLand} from '../src/official-map.js';
 import {rectangle,collidesWithCity} from '../src/city-layout.js';
-import {chunkAt} from '../src/chunks.js';
-import {attachWalks} from '../src/walk-network.js';
+import {chunkAt,chunkKey} from '../src/chunks.js';
+import {attachWalks,walkContacts} from '../src/walk-network.js';
 
 const net=getOfficialNetwork(),lots=decodeOfficialLots(LOTS,net);
-const {index}=createEdits(lots,net,emptyEdits());
+const {index,apply}=createEdits(lots,net,emptyEdits());
 attachWalks(net,index,(x,z)=>officialCityTerrainHeight(x,z,index,net),(x,z)=>officialCityElevation(x,z,index,net));
 const visited=new Set([0]);
 for(const id of visited)for(const r of net.roads)if(r.a===id||r.b===id){visited.add(r.a);visited.add(r.b);}
@@ -57,3 +57,30 @@ for(const h of net.humps){
   }
   assert.ok(peak>=.14&&peak<=HUMP_HEIGHT+1e-6);
 }
+
+import {BLOCK_WALKS} from '../src/block-walks.js';
+import {intersectConvex,pointInConvex} from '../src/road-surface.js';
+assert.ok(BLOCK_WALKS.length>500);
+for(const [key,parts] of index.paving){
+  for(const part of parts){
+    for(const obstacle of [net.asphalt,index.collisionChunks]){
+      assert.ok(!obstacle.get(key)?.some(o=>intersectConvex(o.polygon,part.polygon).length));
+    }
+  }
+}
+for(const [x,z] of BLOCK_WALKS){
+  const c=chunkAt(x,z),key=chunkKey(c.x,c.z);
+  assert.ok(net.sidewalk.get(key)?.some(s=>pointInConvex(s.polygon,x,z)));
+}
+for(let i=0;i<BLOCK_WALKS.length;i+=210){
+  const line=BLOCK_WALKS[i],x=line.at(-2),z=line.at(-1),c=chunkAt(x,z);
+  const mesh=officialRoadChunk(c.x,c.z,net).sidewalk;
+  assert.ok(Number.isFinite(walkContacts(mesh)(x+.03,z+.03)));
+  assert.ok(index.coveredByEdit({x,z}));
+}
+const [x,z]=BLOCK_WALKS[0].slice(-2);
+assert.ok(Number.isFinite(index.alleyAt(x,z)));
+apply({version:1,removed:[],items:[{type:'path',mode:'erase',id:'cut',width:4,points:[{x:x-2,z},{x:x+2,z}]}]});
+assert.equal(index.alleyAt(x,z),-Infinity);
+apply(emptyEdits());
+assert.ok(Number.isFinite(index.alleyAt(x,z)));
