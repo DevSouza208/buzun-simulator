@@ -1,7 +1,7 @@
-import {shadeVehicle} from './shading.js?v=0.0.118';
-import {urban,updateUrban} from './urban-texture.js?v=0.0.118';
+import {shadeVehicle} from './shading.js?v=0.0.119';
+import {urban,updateUrban} from './urban-texture.js?v=0.0.119';
 import * as T from 'three';
-import { createFinish } from './finish.js?v=0.0.118';
+import { createFinish } from './finish.js?v=0.0.119';
 
 const options=[
   ['shading','Shading · luz e sombra','Tons frios na sombra, luz quente nas faces e sombra de contato sob o carro.'],

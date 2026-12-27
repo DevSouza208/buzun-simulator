@@ -1,45 +1,45 @@
-import {contactShade} from './shading.js?v=0.0.118';
-import { spring, followHeading, calmFraming, bodyMotion } from './comfort.js?v=0.0.118';
-import {seafrontMaterials} from './seafront-materials.js?v=0.0.118';
-import {bindGraphics,createGraphics} from './graphics.js?v=0.0.118';
-import {bindMainMenu} from './menu.js?v=0.0.118';
-import {createEngineSmoke} from './engine-smoke.js?v=0.0.118';
-import {createCondition,humpAtAxle,immobilize} from './vehicle-condition.js?v=0.0.118';
-import {createImpactAudio} from './impact-audio.js?v=0.0.118';
-import { attachVehicleLights } from './vehicle-lights.js?v=0.0.118';
-import {attachWalks} from './walk-network.js?v=0.0.118';
+import {contactShade} from './shading.js?v=0.0.119';
+import { spring, followHeading, calmFraming, bodyMotion } from './comfort.js?v=0.0.119';
+import {seafrontMaterials} from './seafront-materials.js?v=0.0.119';
+import {bindGraphics,createGraphics} from './graphics.js?v=0.0.119';
+import {bindMainMenu} from './menu.js?v=0.0.119';
+import {createEngineSmoke} from './engine-smoke.js?v=0.0.119';
+import {createCondition,humpAtAxle,immobilize} from './vehicle-condition.js?v=0.0.119';
+import {createImpactAudio} from './impact-audio.js?v=0.0.119';
+import { attachVehicleLights } from './vehicle-lights.js?v=0.0.119';
+import {attachWalks} from './walk-network.js?v=0.0.119';
 import * as THREE from 'https://cdn.jsdelivr.net/npm/three@0.180.0/build/three.module.js';
-import { createKitCar, disposeCar } from './kit-car.js?v=0.0.118';
-import { DEFAULT_VEHICLE, PROTOTYPE_VEHICLE } from './vehicle-catalog.js?v=0.0.118';
-import { bindGarage } from './garage.js?v=0.0.118';
-import { createCar } from './car.js?v=0.0.118';
-import { createInput } from './input.js?v=0.0.118';
-import { createTerrain } from './terrain.js?v=0.0.118';
-import { createTrafficLayout } from './traffic.js?v=0.0.118';
-import { createCityLayout, indexCity, stopAtBuilding, cityGroundHeight, collidesWithCity } from './city-layout.js?v=0.0.118';
-import { createCity } from './city.js?v=0.0.118';
-import { createRoads } from './roads.js?v=0.0.118';
-import { SPAWN as TEST_SPAWN, elevation as testElevation, terrainHeight as testTerrainHeight, drivingHeight as testDrivingHeight } from './world.js?v=0.0.118';
-import { sampleVehicleGround } from './vehicle-ground.js?v=0.0.118';
-import { CHUNK_SIZE,chunkAt,pumpChunkStreams } from './chunks.js?v=0.0.118';
-import { bindSettings, getRenderDistance, getControls, getAudioSettings, getInvertCameraX } from './settings.js?v=0.0.118';
-import { createVehicleState, steeringLimit, stepVehicle, MAX_FORWARD_SPEED, forwardSpeedLimit, reverseSpeedLimit, FIXED_STEP, worldKphToGameKph, gameKphToWorldKph, selectGear, GEARS } from './driving.js?v=0.0.118';
-import { getBindings,bindingLabel,findBinding,activeGamepad,actionValue,gamepadValue } from './bindings.js?v=0.0.118';
-import { bindGearSelector } from './gear-controls.js?v=0.0.118';
-import { createEngineAudio } from './engine-audio.js?v=0.0.118';
-import { createFixedClock, createFrameMeter, chaseFraming, createTravelMeter } from './frame-timing.js?v=0.0.118';
+import { createKitCar, disposeCar } from './kit-car.js?v=0.0.119';
+import { DEFAULT_VEHICLE, PROTOTYPE_VEHICLE } from './vehicle-catalog.js?v=0.0.119';
+import { bindGarage } from './garage.js?v=0.0.119';
+import { createCar } from './car.js?v=0.0.119';
+import { createInput } from './input.js?v=0.0.119';
+import { createTerrain } from './terrain.js?v=0.0.119';
+import { createTrafficLayout } from './traffic.js?v=0.0.119';
+import { createCityLayout, indexCity, stopAtBuilding, cityGroundHeight, collidesWithCity } from './city-layout.js?v=0.0.119';
+import { createCity } from './city.js?v=0.0.119';
+import { createRoads } from './roads.js?v=0.0.119';
+import { SPAWN as TEST_SPAWN, elevation as testElevation, terrainHeight as testTerrainHeight, drivingHeight as testDrivingHeight } from './world.js?v=0.0.119';
+import { sampleVehicleGround } from './vehicle-ground.js?v=0.0.119';
+import { CHUNK_SIZE,chunkAt,pumpChunkStreams } from './chunks.js?v=0.0.119';
+import { bindSettings, getRenderDistance, getControls, getAudioSettings, getInvertCameraX } from './settings.js?v=0.0.119';
+import { createVehicleState, steeringLimit, stepVehicle, MAX_FORWARD_SPEED, forwardSpeedLimit, reverseSpeedLimit, FIXED_STEP, worldKphToGameKph, gameKphToWorldKph, selectGear, GEARS } from './driving.js?v=0.0.119';
+import { getBindings,bindingLabel,findBinding,activeGamepad,actionValue,gamepadValue } from './bindings.js?v=0.0.119';
+import { bindGearSelector } from './gear-controls.js?v=0.0.119';
+import { createEngineAudio } from './engine-audio.js?v=0.0.119';
+import { createFixedClock, createFrameMeter, chaseFraming, createTravelMeter } from './frame-timing.js?v=0.0.119';
 
-import { SEA_LEVEL, officialColorAt, readMapSelection } from './official-map.js?v=0.0.118';
-import { getOfficialNetwork, getRoadMapSpawn, canDriveRoadMap, stopAtRoadMapBoundary } from './official-roads.js?v=0.0.118';
-import {createEdits,readEdits,emptyEdits,storageKey} from './map-edits.js?v=0.0.118';
-import {bindEditor} from './editor.js?v=0.0.118';
-import {beachfrontLots,officialCityElevation,officialCityTerrainHeight} from './official-city-layout.js?v=0.0.118';
-import { createOfficialRoadRender } from './official-road-render.js?v=0.0.118';
-import { bindNavigationMap } from './navigation-map.js?v=0.0.118';
-import { bindMapPicker } from './map-picker.js?v=0.0.118';
-import { createDayClock } from './day-night.js?v=0.0.118';
-import { createSkyRenderer } from './sky-render.js?v=0.0.118';
-import { bindDebugTerminal } from './debug-terminal.js?v=0.0.118';
+import { SEA_LEVEL, officialColorAt, readMapSelection } from './official-map.js?v=0.0.119';
+import { getOfficialNetwork, getRoadMapSpawn, canDriveRoadMap, stopAtRoadMapBoundary } from './official-roads.js?v=0.0.119';
+import {createEdits,readEdits,emptyEdits,storageKey} from './map-edits.js?v=0.0.119';
+import {bindEditor} from './editor.js?v=0.0.119';
+import {beachfrontLots,officialCityElevation,officialCityTerrainHeight} from './official-city-layout.js?v=0.0.119';
+import { createOfficialRoadRender } from './official-road-render.js?v=0.0.119';
+import { bindNavigationMap } from './navigation-map.js?v=0.0.119';
+import { bindMapPicker } from './map-picker.js?v=0.0.119';
+import { createDayClock } from './day-night.js?v=0.0.119';
+import { createSkyRenderer } from './sky-render.js?v=0.0.119';
+import { bindDebugTerminal } from './debug-terminal.js?v=0.0.119';
 
 const selection=readMapSelection(location.search);
 const official=selection.id==='official';
@@ -286,9 +286,24 @@ function updateWorld(center=player){
     water.position.set((c.x+.5)*CHUNK_SIZE,SEA_LEVEL,(c.z+.5)*CHUNK_SIZE);water.scale.set(side,side,1);
   }
 }
+const loadingTips=[
+  'Toda estrada tem uma história.',
+  'Sem pressa. A cidade é sua para explorar.',
+  'Ajuste a distância de renderização para equilibrar qualidade e desempenho.',
+  'Explore a orla e descubra novos caminhos.',
+  'Escolha sua trilha sonora na Sua Rádio.',
+  'Use o mapa para conhecer outras regiões.'
+];
+let loadingStarted=performance.now(),loadingTipIndex=0;
 function beginLoading(){
   loadingWorld=true;input.releaseAll();clock.reset();travelMeter.reset();frameMeter.reset();
-  $('status').textContent='Carregando região...';$('status').hidden=false;
+  loadingStarted=performance.now();
+  loadingTipIndex=(loadingTipIndex+1)%loadingTips.length;
+  $('loading-tip').textContent=loadingTips[loadingTipIndex];
+  $('loading-title').textContent='Carregando região...';
+  $('loading-progress').removeAttribute('value');
+  $('loading-percent').textContent='—';
+  $('status').hidden=false;
 }
 function pumpWorld(){
   // An expensive road job must not starve the city and terrain queues.
@@ -301,8 +316,12 @@ function pumpWorld(){
   if(!loadingWorld)return;
   const remaining=streams.reduce((n,s)=>n+s.remaining,0),total=streams.reduce((n,s)=>n+s.targetSize,0);
   if(remaining){
-    const message='Carregando região... '+Math.round((1-remaining/Math.max(1,total))*100)+'%';
-    if($('status').textContent!==message)$('status').textContent=message;
+    const percent=Math.max(0,Math.min(99,Math.round((1-remaining/Math.max(1,total))*100)));
+    const progress=$('loading-progress'),text=percent+'%';
+    if(!progress.hasAttribute('value')||progress.value!==percent)progress.value=percent;
+    if($('loading-percent').textContent!==text)$('loading-percent').textContent=text;
+    const tip=loadingTips[(loadingTipIndex+Math.floor((performance.now()-loadingStarted)/3600))%loadingTips.length];
+    if($('loading-tip').textContent!==tip)$('loading-tip').textContent=tip;
   }else{
     loadingWorld=false;$('status').hidden=true;
     input.releaseAll();clock.reset();travelMeter.reset();frameMeter.reset();last=performance.now();
@@ -674,6 +693,7 @@ if(official)editor=bindEditor({canvas,scene,edits,player:()=>player,heightAt:ter
   resume(){applyRenderDistance();updateWorld();updateScene(0);updateCamera(0,true);resumeGame();if(streams.some(s=>s.remaining))beginLoading();}
 });
 function renderScene(){
+  if(loadingWorld)return; // The opaque overlay is visible; avoid drawing incomplete geometry.
   renderer.info.reset();
   updateShade(car,vehicle,sun,nightAmount,graphics.shading);
   shore?.update(nightAmount,performance.now()*.001);

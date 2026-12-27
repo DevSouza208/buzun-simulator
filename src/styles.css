@@ -27,7 +27,27 @@ body { margin: 0; overflow: hidden; overscroll-behavior: none; user-select: none
 button { border: 1px solid transparent; border-radius: 7px; color: #f5f9f3; background: #314640; font: inherit; font-size: 12px; font-weight: 600; line-height: 1.1; padding: 10px 13px; cursor: pointer; touch-action: manipulation; }
 button:hover { background: #405b51; }
 button:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
-.status { position: fixed; top: 42%; left: 50%; transform: translate(-50%, -50%); width: min(85vw, 430px); padding: 20px; background: var(--panel); border-radius: 10px; text-align: center; font-weight: 600; }
+/* A lightweight, opaque loading screen shared by startup and teleport. */
+.loading-screen{position:fixed;inset:0;z-index:100;display:grid;place-items:center;overflow:auto;background:radial-gradient(ellipse at 50% 20%,#243a2d 0,#111e19 45%,#0b1411 100%);padding:max(16px,env(safe-area-inset-top)) max(20px,env(safe-area-inset-right)) max(16px,env(safe-area-inset-bottom)) max(20px,env(safe-area-inset-left));text-align:center}
+.loading-content{width:min(100%,350px);display:grid;justify-items:center;gap:10px}
+.loading-brand{font-size:clamp(44px,10vw,76px);font-weight:850;line-height:.92;letter-spacing:-.085em;color:#f0f5eb}
+.loading-brand span{color:var(--accent)}
+.loading-brand small{display:block;font-size:10px;letter-spacing:.36em;margin-top:11px;color:#a9b9a9;font-weight:650}
+.loading-road{width:66px;height:26px;overflow:hidden;position:relative;border-top:1px solid #b6cfac36;border-bottom:1px solid #b6cfac36;margin:clamp(4px,2vh,20px) 0 2px}
+.loading-road span{position:absolute;top:11px;left:-28px;right:0;height:3px;background:repeating-linear-gradient(90deg,var(--accent) 0 12px,transparent 12px 28px);animation:loading-drive .8s linear infinite}
+@keyframes loading-drive{to{transform:translateX(28px)}}
+#loading-title{font-size:15px;font-weight:650;margin:0;color:#edf4ed}
+.loading-progress-row{display:flex;align-items:center;width:100%;gap:12px}
+#loading-progress{appearance:none;-webkit-appearance:none;width:100%;height:4px;border:0;border-radius:8px;background:#ffffff20;overflow:hidden;accent-color:var(--accent)}
+#loading-progress::-webkit-progress-bar{background:#ffffff20;border-radius:8px}
+#loading-progress::-webkit-progress-value{background:var(--accent);border-radius:8px;transition:width .18s ease}
+#loading-progress::-moz-progress-bar{background:var(--accent);border-radius:8px}
+#loading-percent{width:40px;text-align:right;font-size:12px;color:var(--accent);font-variant-numeric:tabular-nums}
+#loading-tip{font-size:12px;color:#aabdb0;line-height:1.4;margin:2px 0 0;min-height:2.8em}
+#loading-error{font-size:12px;overflow-wrap:anywhere;color:#e6b8a7;margin:0}
+#loading-retry{padding:11px 20px;color:#16251d;background:var(--accent)}
+.loading-screen[data-error] .loading-road,.loading-screen[data-error] .loading-progress-row,.loading-screen[data-error] #loading-tip{display:none}
+@media(prefers-reduced-motion:reduce){.loading-road span{animation:none}#loading-progress::-webkit-progress-value{transition:none}}
 .dashboard { position: fixed; bottom: max(22px, env(safe-area-inset-bottom)); right: max(22px, env(safe-area-inset-right)); width: 224px; background: var(--panel); border: 1px solid #ffffff18; border-radius: 12px; padding: 13px 16px 16px; box-shadow: 0 5px 25px #13232122; pointer-events: none; }
 .speed-top { display: flex; justify-content: space-between; align-items: center; color: #b3c9be; font-size: 10px; letter-spacing: .1em; font-weight: 700; }
 #gear { color: var(--accent); font-size: 15px; }
@@ -501,7 +521,7 @@ body.editing #game{cursor:crosshair}
 .menu-foot{display:flex;gap:26px;align-items:center;margin-top:18px;padding-top:16px;border-top:1px solid #ffffff22;color:#cfe0d4;font-size:14px}
 .menu-foot b{display:inline-grid;place-items:center;width:24px;height:24px;border:1px solid #ffffff40;border-radius:50%;color:#d2f58c;margin-right:7px;font-size:12px}
 .menu-esc{margin-left:auto;color:#a9beb2}
-body.menu-open .dashboard,body.menu-open .map-hud,body.menu-open .touch,body.menu-open .brand,body.menu-open .status{display:none!important}
+body.menu-open .dashboard,body.menu-open .map-hud,body.menu-open .touch,body.menu-open .brand{display:none!important}
 @media (max-width:760px){
   .menu-shell{width:100%;padding:18px;border-radius:16px}
   .menu-grid{grid-template-columns:1fr 1fr}
@@ -745,3 +765,4 @@ body.menu-open .dashboard,body.menu-open .map-hud,body.menu-open .touch,body.men
 #garage-dialog .garage-filter{gap:12px}
 }
 @media(prefers-reduced-motion:reduce){#garage-dialog *{transition:none!important}}
+
