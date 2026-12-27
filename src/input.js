@@ -1,5 +1,5 @@
-import { createWheelState, normalizeControls, pointerAngle } from './wheel.js?v=0.0.112';
-import { normalizeSticks, ACTIONS, normalizeBindings, findBinding, gamepadValue, actionValue, activeGamepad } from './bindings.js?v=0.0.112';
+import { createWheelState, normalizeControls, pointerAngle } from './wheel.js?v=0.0.113';
+import { normalizeSticks, ACTIONS, normalizeBindings, findBinding, gamepadValue, actionValue, activeGamepad } from './bindings.js?v=0.0.113';
 const heldActions=new Set(ACTIONS.filter(action=>action.held).map(action=>action.id));
 const tapActions=ACTIONS.filter(action=>!action.held);
 const clamp = value => Math.max(-1, Math.min(1, value));
@@ -256,7 +256,7 @@ export function createInput(root, canDrive = () => true, initialControls, {bindi
     const previousWheelAngle=wheel.angle;
     wheel.tick(dt);
     if(wheel.angle!==previousWheelAngle)syncWheel();
-    let steer=progressiveTurn(direction,dt);
+    let steer=progressiveTurn(direction,dt),padAssist=0;
     if(options.mode!=='arrows' && Math.abs(wheel.steer)>Math.abs(steer))steer=wheel.steer;
     let orbit=digital('orbitRight')-digital('orbitLeft');
     let gearStep=0;
@@ -265,7 +265,13 @@ export function createInput(root, canDrive = () => true, initialControls, {bindi
     const padValue=action=>actionValue(mappings.gamepad,action,token=>gamepadValue(pad,token,action,sticks));
     if(pad){
       const axis=padValue('right')-padValue('left');
-      if(Math.abs(axis)>Math.abs(steer))steer=axis;
+      if(Math.abs(axis)>Math.abs(steer)){
+        steer=axis;
+        const action=axis>0?'right':'left';
+        const stick=actionValue(mappings.gamepad,action,token=>
+          token.startsWith('axis:')?gamepadValue(pad,token,action,sticks):0);
+        if(stick===padValue(action))padAssist=sticks.assist/100;
+      }
       throttle=Math.max(throttle,padValue('accelerate'));
       brake=Math.max(brake,padValue('brake'));
       const padOrbit=padValue('orbitRight')-padValue('orbitLeft');
@@ -280,7 +286,7 @@ export function createInput(root, canDrive = () => true, initialControls, {bindi
         if(pressed)pressedPadActions.add(action.id);else pressedPadActions.delete(action.id);
       }
     }else pressedPadActions.clear();
-    return {throttle,brake,steer:clamp(steer),orbit,gearStep,actions,horn:active.has('horn')||Math.max(digital('horn'),padValue('horn'))>.5};
+    return {throttle,brake,steer:clamp(steer),padAssist,orbit,gearStep,actions,horn:active.has('horn')||Math.max(digital('horn'),padValue('horn'))>.5};
   }
   function brakeHeld(){
     const keyboard=actionValue(mappings.keyboard,'brake',token=>Number(keys.has(token)));

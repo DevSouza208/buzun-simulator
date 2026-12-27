@@ -1,4 +1,4 @@
-import { spring } from './comfort.js?v=0.0.112';
+import { spring } from './comfort.js?v=0.0.113';
 // Unidades do mundo: metros, segundos e radianos. A velocidade interna
 // é em m/s indicados no jogo; o deslocamento usa a curva arcade e um multiplicador global.
 // Cabeçalho 0 aponta para -Z; +PI/2 aponta para +X.
@@ -102,7 +102,7 @@ export function stepVehicle(state, input, dt, grade = 0, smooth = false) {
   const maxForward=forwardSpeedLimit(state.vehicle),maxReverse=reverseSpeedLimit(state.vehicle);
   const throttle = clamp(input.throttle || 0, 0, 1);
   const brake = clamp(input.brake || 0, 0, 1);
-  const steer = clamp(input.steer || 0, -1, 1);
+  const request = clamp(input.steer || 0, -1, 1);
   // Em P a transmissão fica travada: nem o motor nem a gravidade
   // deslocam o carro. O volante ainda pode esterçar normalmente.
   if(state.gear==='P'){
@@ -164,15 +164,31 @@ export function stepVehicle(state, input, dt, grade = 0, smooth = false) {
   state.longitudinalAcceleration = (state.speed-previousSpeed)/dt;
 
   const angleLimit = steeringLimit(state.speed);
+  // Limit large stick excursions at the physics rate. Releasing or
+  // countersteering drops the old request immediately, before damping.
+  const assist=clamp(input.padAssist||0,0,1);
+  let steer=request;
+  const returning=!request && state.padActive;
+  if(assist){
+    const kph=Math.abs(state.speed)*3.6;
+    const previous=Math.max(0,(state.padTravel||0)*Math.sign(request));
+    const rate=7-2*Math.min(1,kph/90);
+    state.padTravel=Math.sign(request)*Math.min(Math.abs(request),previous+rate*dt);
+    const authority=1/(1+(kph/40)**2);
+    steer+=assist*(state.padTravel*authority-request);
+  }else state.padTravel=0;
+  state.padActive=assist>0||Boolean(returning&&Math.abs(state.steerAngle)>.00001);
   const targetAngle = steer * angleLimit;
   const currentAngle = state.steerAngle || 0;
   if(smooth){
     const wheel=state.steeringSpring??={x:currentAngle/angleLimit,v:0};
-    const frequency=steer===0 ? 13 : 16-3*Math.min(1,Math.abs(state.speed)/maxForward);
+    // Cancel outward spring momentum when the thumb comes back.
+    if((assist||returning)&&(steer-wheel.x)*wheel.v<0)wheel.v=0;
+    const frequency=returning?20:steer===0 ? 13 : 16-3*Math.min(1,Math.abs(state.speed)/maxForward);
     state.steerAngle=angleLimit*clamp(spring(wheel,steer,frequency,dt),-1,1);
   }else{
     state.steeringSpring=null;
-    const tau = steer === 0 ? .075 : .105 + .035 * Math.min(1,Math.abs(state.speed)/maxForward);
+    const tau = returning ? .052 : steer === 0 ? .075 : .105 + .035 * Math.min(1,Math.abs(state.speed)/maxForward);
     state.steerAngle = clamp(currentAngle + (targetAngle-currentAngle) * (1-Math.exp(-dt/tau)),
       -angleLimit, angleLimit);
   }

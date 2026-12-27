@@ -1,9 +1,9 @@
-import {AXIS,ISLAND,gardens} from './boulevard.js?v=0.0.112';
-import {mapView,zoomMap,chooseTeleport} from './map-navigation.js?v=0.0.112';
-import {MAP_SIZE,HALF_MAP,OFFICIAL_SPAWNS,officialColorAt} from './official-map.js?v=0.0.112';
-import {urbanBaseElevation,urbanZoneAt,ZONES} from './official-urban.js?v=0.0.112';
-import {CHUNK_SIZE,chunkAt,chunkKey} from './chunks.js?v=0.0.112';
-import {ROADS,roadLength,sampleRoadRange} from './world.js?v=0.0.112';
+import {AXIS,ISLAND,gardens} from './boulevard.js?v=0.0.113';
+import {mapView,zoomMap,chooseTeleport} from './map-navigation.js?v=0.0.113';
+import {MAP_SIZE,HALF_MAP,OFFICIAL_SPAWNS,officialColorAt} from './official-map.js?v=0.0.113';
+import {urbanBaseElevation,urbanZoneAt,ZONES} from './official-urban.js?v=0.0.113';
+import {CHUNK_SIZE,chunkAt,chunkKey} from './chunks.js?v=0.0.113';
+import {ROADS,roadLength,sampleRoadRange} from './world.js?v=0.0.113';
 
 const clamp=(v,a,b)=>Math.max(a,Math.min(b,v));
 const cssSize=canvas=>{

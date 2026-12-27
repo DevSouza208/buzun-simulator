@@ -1,5 +1,5 @@
 import * as T from 'three';
-import {shops} from './boulevard.js?v=0.0.112';
+import {shops} from './boulevard.js?v=0.0.113';
 
 // One atlas for the entire avenue. Each streamed block owns one strip of signs.
 export function signMaterial(){

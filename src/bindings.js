@@ -127,7 +127,7 @@ export function bindingLabel(token){
 }
 export function normalizeSticks(raw){
   const pct=(value,min,max,fallback)=>Number.isFinite(value)?Math.max(min,Math.min(max,Math.round(value))):fallback;
-  return {steer:pct(raw?.steer,50,200,100),camera:pct(raw?.camera,25,200,100),dead:pct(raw?.dead,0,40,15)};
+  return {steer:pct(raw?.steer,50,200,100),assist:pct(raw?.assist,0,100,100),camera:pct(raw?.camera,25,200,100),dead:pct(raw?.dead,0,40,15)};
 }
 export function gamepadValue(pad,token,action,sticks){
   if(!pad||!token)return 0;
@@ -153,7 +153,15 @@ export function gamepadValue(pad,token,action,sticks){
       if(steering||action==='orbitLeft'||action==='orbitRight'){
         if(value<=sticks.dead/100)return 0;
         const tilt=Math.min(1,value);
-        return steering?Math.pow(tilt,100/sticks.steer):tilt*sticks.camera/100;
+        if(!steering)return tilt*sticks.camera/100;
+        // Rebase at the dead zone. Sensitivity shifts the midpoint while
+        // preserving both ends. The polynomial eases into full lock.
+        const u=(tilt-sticks.dead/100)/(1-sticks.dead/100);
+        const gain=sticks.steer/100;
+        const x=gain*u/(1+(gain-1)*u);
+        const progressive=.12*x+.88*x**4*(5-4*x);
+        const legacy=tilt**(1/gain);
+        return legacy+(progressive-legacy)*((sticks.assist??100)/100);
       }
     }
     return value>.15?Math.min(value,1):0;
