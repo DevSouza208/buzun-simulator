@@ -1,13 +1,13 @@
-import {screenMaterial,screensForChunk} from './light-square.js?v=0.0.117';
-import {signMaterial,shopsForChunk} from './storefronts.js?v=0.0.117';
+import {screenMaterial,screensForChunk} from './light-square.js?v=0.0.118';
+import {signMaterial,shopsForChunk} from './storefronts.js?v=0.0.118';
 import * as THREE from 'https://cdn.jsdelivr.net/npm/three@0.180.0/build/three.module.js';
-import {frondGeometry,parasolGeometry} from './seafront-materials.js?v=0.0.117';
-import {facade} from './orla.js?v=0.0.117';
-import {props,keyOf} from './map-edits.js?v=0.0.117';
-import { accessGeometry } from './city-access.js?v=0.0.117';
-import { terrainHeight } from './world.js?v=0.0.117';
-import { landscapeChunk } from './official-landscape.js?v=0.0.117';
-import { createChunkStream, chunkKey, finiteInstanceTransform } from './chunks.js?v=0.0.117';
+import {frondGeometry,parasolGeometry} from './seafront-materials.js?v=0.0.118';
+import {facade} from './orla.js?v=0.0.118';
+import {props,keyOf} from './map-edits.js?v=0.0.118';
+import { accessGeometry } from './city-access.js?v=0.0.118';
+import { terrainHeight } from './world.js?v=0.0.118';
+import { landscapeChunk } from './official-landscape.js?v=0.0.118';
+import { createChunkStream, chunkKey, finiteInstanceTransform } from './chunks.js?v=0.0.118';
 
 // Modelos GLB são carregados uma vez por tipo; cada chunk usa instâncias
 // que compartilham geometria e materiais. A direção não depende da rede.

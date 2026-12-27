@@ -42,3 +42,15 @@ test('cache de vias reaproveita dados CPU e descarta após edição',()=>{
   assert.deepEqual(refreshed.asphalt,initial.asphalt);
   worker.dispose();
 });
+
+test('Praça da Luz conserva faixas transversais nas três avenidas, sem travessias em X',()=>{
+  const plaza=network.nodes[3];
+  const paint=[...new Set([...network.paint.values()].flat())];
+  assert.ok(!paint.some(e=>e.roadId==='scramble'));
+  for(const road of plaza.roads){
+    assert.ok(paint.filter(e=>e.roadId===road.id&&e.polygon.some(p=>Math.hypot(p.x-plaza.x,p.z-plaza.z)<70)).length>10);
+  }
+  const cuts=[...new Set([...network.crossings.values()].flat())];
+  assert.ok(!cuts.some(c=>c.half===4.1&&Math.hypot(c.x-plaza.x,c.z-plaza.z)<70));
+  assert.ok(network.plans.find(p=>p.id===plaza.id)?.groups.includes('plaza-pedestrians'));
+});

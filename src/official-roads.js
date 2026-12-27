@@ -1,15 +1,15 @@
-import {EAST,plaza,along,tx,tz} from './diagonal.js?v=0.0.117';
-import {AXIS,LENGTH,ISLAND,LANE,WALK,breaks,gardens} from './boulevard.js?v=0.0.117';
+import {EAST,plaza} from './diagonal.js?v=0.0.118';
+import {AXIS,LENGTH,ISLAND,LANE,WALK,breaks,gardens} from './boulevard.js?v=0.0.118';
 // Boulevard and beachfront promenade.
 // Independent of WebGL. The index contains only vector geometry, never
 // millions of world cells; fine triangulation is generated per active chunk.
-import {curbHeight,curbWalls} from './curbs.js?v=0.0.117';
-import {coastalGraph,PROMENADE,END} from './orla.js?v=0.0.117';
-import { CHUNK_SIZE, chunkAt,chunkKey } from './chunks.js?v=0.0.117';
-import { MAP_SIZE, HALF_MAP, SEA_LEVEL, OFFICIAL_SPAWNS, officialElevation, officialTerrainHeight, constrainCoast, coastDistance, isOfficialLand, canDriveOfficial, stopAtOfficialBoundary } from './official-map.js?v=0.0.117';
+import {curbHeight,curbWalls} from './curbs.js?v=0.0.118';
+import {coastalGraph,PROMENADE,END} from './orla.js?v=0.0.118';
+import { CHUNK_SIZE, chunkAt,chunkKey } from './chunks.js?v=0.0.118';
+import { MAP_SIZE, HALF_MAP, SEA_LEVEL, OFFICIAL_SPAWNS, officialElevation, officialTerrainHeight, constrainCoast, coastDistance, isOfficialLand, canDriveOfficial, stopAtOfficialBoundary } from './official-map.js?v=0.0.118';
 
-import { urbanBaseElevation,officialDistrictAt } from './official-urban.js?v=0.0.117';
-import { ribbonPolygons,isCovered,pointInConvex,indexFootprints,surfaceTiles,meshFromTiles } from './road-surface.js?v=0.0.117';
+import { urbanBaseElevation,officialDistrictAt } from './official-urban.js?v=0.0.118';
+import { ribbonPolygons,isCovered,pointInConvex,indexFootprints,surfaceTiles,meshFromTiles } from './road-surface.js?v=0.0.118';
 
 export const ROAD_TYPES=Object.freeze({
   diagonal:{width:21,lanes:3,laneWidth:3.5,sidewalk:7},
@@ -317,17 +317,7 @@ export function createOfficialNetwork(){
   const [west,east,inland,,northwest,tip]=roads;
   put(sidewalk,{roadId:'sidewalk',polygon:plaza});
   northwest.markStart=16;
-  // Diagonal zebra bands in the intersection, with accessible landings.
-  for(const sign of [-1,1]){
-    const a=along(-10,sign*10.5),b=along(30,-sign*10.5);
-    const axis=norm(b.x-a.x,b.z-a.z),len=distance(a,b);
-    for(const p of [a,b])addCurbCut(crossings,p,{tx,tz},4.1,3);
-    const sample=d=>({...lerp(a,b,d/len),...axis});
-    for(let d=1.8;d<len-1.8;d+=1.06){
-      const stripe=section(sample(d),sample(d+.53),-1.95,1.95,'scramble');
-      if(stripe)put(paint,stripe);
-    }
-  }
+  // Praça da Luz: apenas travessias transversais nas aproximações.
   west.markStart=13;tip.markEnd=tip.length-13;
   inland.markEnd=LENGTH-40;
   for(const s of breaks){
