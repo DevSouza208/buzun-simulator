@@ -1,16 +1,17 @@
-import {canalDistance} from './canal-avenues.js?v=0.0.132';
-import {siteParts,frontages} from './orla.js?v=0.0.132';
-import {doorLink} from './door-links.js?v=0.0.132';
-import {alleyHeight,projection} from './paving.js?v=0.0.132';
-import {coastDistance,constrainCoast} from './official-map.js?v=0.0.132';
+import {isTerraceShop} from './boulevard.js?v=0.0.133';
+import {canalDistance} from './canal-avenues.js?v=0.0.133';
+import {siteParts,frontages} from './orla.js?v=0.0.133';
+import {doorLink} from './door-links.js?v=0.0.133';
+import {alleyHeight,projection} from './paving.js?v=0.0.133';
+import {coastDistance,constrainCoast} from './official-map.js?v=0.0.133';
 // Fixed metric lots for the authored road network. Low-cost CPU descriptors;
 // buildings, pads and entrances are rendered only in the active chunks.
-import {ORLA_CATALOG as CITY_MODELS} from './orla-catalog.js?v=0.0.132';
-import {rectangle,indexCity} from './city-layout.js?v=0.0.132';
-import {facadeSize,localToWorld} from './city-access.js?v=0.0.132';
-import {addCurbCut,pointAtRoad,roadTerrainElevation,isOfficialPaved} from './official-roads.js?v=0.0.132';
-import {chunkAt,chunkKey,CHUNK_SIZE} from './chunks.js?v=0.0.132';
-import {intersectConvex,pointInConvex} from './road-surface.js?v=0.0.132';
+import {ORLA_CATALOG as CITY_MODELS} from './orla-catalog.js?v=0.0.133';
+import {rectangle,indexCity} from './city-layout.js?v=0.0.133';
+import {facadeSize,localToWorld} from './city-access.js?v=0.0.133';
+import {addCurbCut,pointAtRoad,roadTerrainElevation,isOfficialPaved} from './official-roads.js?v=0.0.133';
+import {chunkAt,chunkKey,CHUNK_SIZE} from './chunks.js?v=0.0.133';
+import {intersectConvex,pointInConvex} from './road-surface.js?v=0.0.133';
 
 export const LOT_RECORD_BYTES=9;
 const PAD_MARGIN=.75,PAD_BLEND=4.5;
@@ -57,7 +58,7 @@ export function makeOfficialLot(network,record,id){
   const polygon=rectangle(x,z,yaw,width,depth),lotPolygon=rectangle(x,z,yaw,width+1.1,depth+1.1);
   const padBounds=polyBounds(rectangle(x,z,yaw,width+2*(PAD_MARGIN+PAD_BLEND),depth+2*(PAD_MARGIN+PAD_BLEND)));
   const accessBounds=polyBounds(rectangle(x,z,yaw,width+3,depth+2*Math.max(9,setback-road.width/2-road.sidewalk)));
-  const lot={id:'official-lot-'+id,screen:record.screen,shop:record.shop,roadId:road.id,roadIndex,s,side,modelIndex,model,x,z,yaw,width,depth,polygon,lotPolygon,
+  const lot={id:'official-lot-'+id,screen:record.screen,shop:record.shop,shopSignOnly:record.shopSignOnly,roadId:road.id,roadIndex,s,side,modelIndex,model,x,z,yaw,width,depth,polygon,lotPolygon,
     pad,base:pad+.12,bottom:pad-(road.kind==='collector'?.12:.58),bounds:polyBounds(polygon),padBounds,accessBounds,accesses:[]};
   if(model.collisionRects)lot.collisionParts=model.collisionRects.map(([u,v,w,d])=>{
     const center=localToWorld(lot,u,v),polygon=rectangle(center.x,center.z,yaw,w,d);
@@ -162,9 +163,9 @@ export function createOfficialCityIndex(lots,network,target={}){
     }
   }
   // Keep the shop entrance open between the two terrace furniture groups.
-  for(const lot of lots)if(lot.shop!=null){
+  for(const lot of lots)if(lot.shop!=null&&!lot.shopSignOnly){
     for(const side of [-1,1]){
-      const cafe=lot.shop%2===0;
+      const cafe=isTerraceShop(lot.shop);
       const {x,z}=localToWorld(lot,side*lot.width*.263,lot.depth/2+(cafe?1.41:.42));
       const width=cafe?2.46:lot.width*.31,depth=cafe?1.92:.52;
       const polygon=rectangle(x,z,lot.yaw,width,depth),bounds=polyBounds(polygon);

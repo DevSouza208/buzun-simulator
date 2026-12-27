@@ -9,20 +9,113 @@ export const gardens=[20,...breaks.map(s=>s+9)].map((a,i)=>[a,i<breaks.length?br
     return opening?[[a,opening.s-opening.half],[opening.s+opening.half,b]]:[[a,b]];
   });
 
+// Original fictional brands: independent wordmarks, colours and descriptors.
+// Fourth field selects outdoor café tables; all other branches use displays.
 export const shops=[
-  ['MARÉ ALTA','PEIXES & GRELHADOS',0x126a73],
+  ['MARÉ ALTA','PEIXES & GRELHADOS',0x126a73,true],
   ['CASA LUME','ILUMINAÇÃO',0x983e37],
-  ['CAFÉ IPÊ','TORREFAÇÃO',0x88462a],
+  ['CAFÉ IPÊ','TORREFAÇÃO',0x88462a,true],
   ['VIOLETA','FLORES & JARDIM',0x664272],
-  ['FORNO 27','PIZZA ARTESANAL',0xb33424],
+  ['FORNO 27','PIZZA ARTESANAL',0xb33424,true],
   ['VENTO SUL','SURF SHOP',0x244960],
-  ['GELATO','SORVETERIA',0xd45b57],
+  ['GELATO','SORVETERIA',0xd45b57,true],
   ['FOLHA','LIVRARIA',0x285f4f],
-  ['A VARANDA','COZINHA BRASILEIRA',0xb05824],
+  ['A VARANDA','COZINHA BRASILEIRA',0xb05824,true],
   ['ESTÚDIO 9','DESIGN',0x303943],
-  ['TRIGO','PADARIA',0x976023],
-  ['AMORA','MODA & ACESSÓRIOS',0x783649]
+  ['TRIGO','PADARIA',0x976023,true],
+  ['AMORA','MODA & ACESSÓRIOS',0x783649],
+  ['McDÔNIBUS','LANCHES & BATATAS',0x72334e,true],
+  ['BURGER QUEEN','HAMBÚRGUERES',0x395d68,true],
+  ['KFG','KENTUCKY FRANGO GRELHADO',0x4d6750,true],
+  ['BUSWAY','SANDUÍCHES',0x654086,true],
+  ['OUTBUS','GRILL & STEAKHOUSE',0x38566a,true],
+  ['HABIBUS','ESFIHAS & CIA.',0x723c26,true],
+  ["ROB'S",'LANCHONETE',0x335f99,true],
+  ['STARBUX','CAFÉ & CONVERSA',0x564464,true],
+  ['PIZZA BOX','PIZZARIA',0x415c3d,true],
+  ['ZEBRAFFAS','COMIDA DO DIA',0x94632b,true],
+  ['CARREFURTO','MERCADO',0x72558c],
+  ['AÇAÍ ATACADISTA','MERCADO EXPRESS',0x3d6c76],
+  ['ATACADINHO','ATACADO & VAREJO',0x36543d],
+  ['PÃO DE SAL','MERCADO DE BAIRRO',0x86533a],
+  ['ULTRA','MINIMERCADO',0x42617d],
+  ['OXXI','CONVENIÊNCIA',0x52745a],
+  ['BRASILEIRAS','LOJAS DE DEPARTAMENTO',0x72507a],
+  ['HAVANA','UTILIDADES & LAR',0x7b5036],
+  ['MAGAZINE LUZIA','CASA & ELETRÔNICOS',0x46673d],
+  ['CASAS SERGIPE','MÓVEIS & ELETRO',0x8b4c44],
+  ['MERCADO SOLTO','RETIRADA DE PEDIDOS',0x336d74],
+  ['RENDER','MODA URBANA',0x344b69],
+  ['RIACHINHO','MODA & ESTILO',0x7b4267],
+  ['C&B','VESTUÁRIO',0x47664e],
+  ['ZORA','MODA CONTEMPORÂNEA',0x66574b],
+  ['NIKO','CALÇADOS & ESPORTES',0x3e6b78],
+  ['ADIBAS','ROUPAS ESPORTIVAS',0x815c39],
+  ['ONÇA','ESPORTES & AVENTURA',0x574c7b],
+  ['CAIÇARAS','CHINELOS & PRAIA',0x3c7573],
+  ['MINOTAURO','ARTIGOS ESPORTIVOS',0x7b4239],
+  ['CONCHA','CONVENIÊNCIA AUTOMOTIVA',0x216478],
+  ['PIRANGA','SERVIÇOS AUTOMOTIVOS',0x514a76],
+  ['PETROBUS','ENERGIA & SERVIÇOS',0x694c3c],
+  ['OLÉ','CONVENIÊNCIA',0x49674e],
+  ['AUTOZUEIRA','AUTOPEÇAS & ACESSÓRIOS',0x4b5871],
+  ['LOCALIZOU','ALUGUEL DE VEÍCULOS',0x775444],
+  ['PARADA','ALUGUEL DE CARROS',0x3f6072],
+  ['JUNTADAS','LOCAÇÃO DE VEÍCULOS',0x634a75],
+  ['TAÚ','BANCO DIGITAL',0x46666d],
+  ['BRADESKO','AGÊNCIA BANCÁRIA',0x525a88],
+  ['SANTANDRÉ','BANCO & INVESTIMENTOS',0x356a60],
+  ['BUSBANK','SERVIÇOS FINANCEIROS',0x88633a],
+  ['BANCO DA ENSEADA','AGÊNCIA BANCÁRIA',0x3d6175],
+  ['COFRE ECONÔMICO','SERVIÇOS BANCÁRIOS',0x684858],
+  ['SAMSOM','ELETRÔNICOS',0x36564d],
+  ['PERA','TECNOLOGIA',0x645171],
+  ['XIAUMIM','CELULARES & ACESSÓRIOS',0x42657e],
+  ['VIVÃO','TELEFONIA',0x3f766a],
+  ['ESCURO','INTERNET & TELEFONIA',0x504658],
+  ['TOM','COMUNICAÇÕES',0x92663c],
+  ['SMART FAT','ACADEMIA',0x365f79],
+  ['GREENFIT','ACADEMIA & SAÚDE',0x6e4d78],
+  ['DROGASOL','FARMÁCIA',0x356f79],
+  ['DROGA PRAIA','FARMÁCIA',0x785872],
+  ['BICHOZ','PET SHOP',0x7b5b40],
+  ['COBICHO','MUNDO PET',0x3c6d63],
+  ['CINEBUS','CINEMA & INGRESSOS',0x70485d],
+  ['PINGUIM HOTEL','RECEPÇÃO & RESERVAS',0x3e617e],
+  ['LEROY MÁGICO','CASA & REFORMA',0x725547],
+  ['PENTATHLON','ESPORTES & LAZER',0x425b7f]
 ];
+
+// One compact shared atlas; every sign remains in its own padded tile.
+export const SHOP_ATLAS=Object.freeze({width:2048,height:1024,cols:6,tileW:336,tileH:84,pad:5});
+export function shopTile(i){
+  const {cols,tileW,tileH}=SHOP_ATLAS;
+  return {x:i%cols*tileW,y:Math.floor(i/cols)*tileH};
+}
+export function shopUV(i,u,v){
+  const {x,y}=shopTile(i),{width,height,tileW,tileH,pad}=SHOP_ATLAS;
+  return [(x+pad+(tileW-2*pad)*u)/width,1-(y+pad+(tileH-2*pad)*(1-v))/height];
+}
+export const isTerraceShop=i=>Boolean(shops[i]?.[3]);
+
+// Deterministic shuffled catalog, without repeating a shop until every brand
+// has had a frontage. No extra buildings or random changes while streaming.
+export function distributeShops(lots){
+  const order=shops.map((_,i)=>i);
+  let seed=20261227;
+  for(let i=order.length-1;i>0;i--){
+    seed=(Math.imul(seed,1664525)+1013904223)>>>0;
+    const j=seed%(i+1);
+    [order[i],order[j]]=[order[j],order[i]];
+  }
+  let k=0;
+  return lots.map(lot=>{
+    if(!lot.model?.modular||lot.model.category!=='commercial'||lot.id==='catedral-da-luz')return lot;
+    const shopSignOnly=lot.shop==null;
+    const shop=order[k++%order.length];
+    return {...lot,shop,shopSignOnly};
+  });
+}
 
 export function addGardens(part,levelAt){
   const bed=s=>levelAt(s)+.055;

@@ -1,8 +1,8 @@
-import {bankPoint,bankPath,IPES_WEST,IPES_EAST,LUZ_EXTENSION} from './canal-avenues.js?v=0.0.132';
-import {PLAZA_RISE,floresRise,luzRise} from './avenue-grades.js?v=0.0.132';
-import {EAST,NW,along,diagonalLots,skyline,highrise,tx,tz} from './diagonal.js?v=0.0.132';
-import {cathedral,CATHEDRAL_STATION,cathedralFacade} from './cathedral.js?v=0.0.132';
-import {AXIS,LENGTH,addGardens,shops} from './boulevard.js?v=0.0.132';
+import {bankPoint,bankPath,IPES_WEST,IPES_EAST,LUZ_EXTENSION} from './canal-avenues.js?v=0.0.133';
+import {PLAZA_RISE,floresRise,luzRise} from './avenue-grades.js?v=0.0.133';
+import {EAST,NW,along,diagonalLots,skyline,highrise,tx,tz} from './diagonal.js?v=0.0.133';
+import {cathedral,CATHEDRAL_STATION,cathedralFacade} from './cathedral.js?v=0.0.133';
+import {AXIS,LENGTH,addGardens,shops,distributeShops} from './boulevard.js?v=0.0.133';
 // Metres. Positive Z faces the sea, negative Z is the building frontage.
 export const END=800,LEVEL=3.55,PROMENADE=9;
 export const places=[
@@ -74,7 +74,7 @@ export function frontages(){
   const reserved=lots.filter(l=>!(l.roadIndex===3&&l.side===-1&&Math.abs(l.s-CATHEDRAL_STATION)<(cathedral.width+l.model.width)/2+2));
   reserved.push({id:'catedral-da-luz',model:cathedral,roadIndex:3,s:CATHEDRAL_STATION,side:-1,
     setback:62,pad:LEVEL+luzRise(CATHEDRAL_STATION)+.35});
-  return reserved;
+  return distributeShops(reserved);
 }
 
 // All dimensions relative to the lot base. One colored box batch per chunk.

@@ -1,24 +1,30 @@
-import {officialDrivingHeight} from './official-roads.js?v=0.0.132';
+import {officialDrivingHeight} from './official-roads.js?v=0.0.133';
 import * as T from 'three';
-import {shops} from './boulevard.js?v=0.0.132';
+import {shops,SHOP_ATLAS,shopTile,shopUV,isTerraceShop} from './boulevard.js?v=0.0.133';
 
 // One atlas for the entire avenue. Each streamed block owns one strip of signs.
 export function signMaterial(){
   const canvas=document.createElement('canvas');
-  canvas.width=1024;canvas.height=1024;
+  const {width,height,tileW,tileH}=SHOP_ATLAS;
+  canvas.width=width;canvas.height=height;
   const ctx=canvas.getContext('2d');
   shops.forEach(([title,subtitle,color],i)=>{
+    const {x,y}=shopTile(i);
     ctx.save();
-    ctx.translate(i%2*512,Math.floor(i/2)*160);
+    ctx.translate(x,y);
     ctx.fillStyle='#'+color.toString(16).padStart(6,'0');
-    ctx.fillRect(0,0,512,160);
+    ctx.fillRect(0,0,tileW,tileH);
     ctx.fillStyle='#fff4d9';
     ctx.textAlign='center';
-    ctx.font='bold 67px '+(i%2?'sans-serif':'Georgia,serif');
-    ctx.fillText(title,256,87,460);
-    ctx.font='bold 23px sans-serif';
-    ctx.fillText(subtitle,256,127,382);
-    ctx.fillRect(25,116,34,3);ctx.fillRect(453,116,34,3);
+    ctx.font=(i%3===0?'bold 34px Georgia,serif':'bold 34px sans-serif');
+    ctx.fillText(title,tileW/2,42,tileW-30);
+    ctx.font='bold 13px sans-serif';
+    ctx.fillText(subtitle,tileW/2,65,tileW-60);
+    if(i%3===1){
+      ctx.fillRect(16,59,14,2);ctx.fillRect(tileW-30,59,14,2);
+    }else if(i%3===2){
+      ctx.fillRect(16,73,tileW-32,2);
+    }
     ctx.restore();
   });
   const map=new T.CanvasTexture(canvas);
@@ -45,8 +51,9 @@ export function shopsForChunk(chunk,lots,material,modules,network){
     for(const [a,b] of [[0,0],[1,0],[1,1],[0,0],[1,1],[0,1]]){
       const [x,z]=pos((a-.5)*signW,front+.67);
       positions.push(x,lot.base+2.40+1.43*b,z);
-      uv.push((i%2*512+5+502*a)/1024,1-(Math.floor(i/2)*160+5+150*(1-b))/1024);
+      uv.push(...shopUV(i,a,b));
     }
+    if(lot.shopSignOnly)continue;
     // Two shop windows and a clear central entrance.
     for(const side of [-1,1]){
       furnitureBase=lot.base;
@@ -56,7 +63,7 @@ export function shopsForChunk(chunk,lots,material,modules,network){
       for(let k=-2;k<=2;k++)box(x+k*lot.width*.064,2.51,1.76,lot.width*.032,.22,.05,color);
       furnitureBase=officialDrivingHeight(...pos(x,front+1.5),network);
       box(x,.29,.42,lot.width*.31,.41,.52,wood);
-      if(i%2===0){
+      if(isTerraceShop(i)){
         box(x,.84,1.92,1.13,.09,.76,wood);
         box(x,.44,1.92,.14,.8,.15,0x283737);
         for(const chair of [-1,1]){
