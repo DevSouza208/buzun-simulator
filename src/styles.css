@@ -659,3 +659,44 @@ body.menu-open .dashboard,body.menu-open .map-hud,body.menu-open .touch,body.men
 #radio-track{font-size:24px}
 #radio-dialog .radio-source button{min-height:46px;font-size:14px}
 #radio-power{width:54px;height:54px}
+
+
+/* Refino visual do menu principal — compacto, sem alterar a navegação */
+#main-menu{background:rgba(5,10,9,.65)}
+.menu-shell{width:min(80vw,1003px);height:min(77dvh,833px);padding:22px 24px 17px;border-radius:12px;background:#0d1915;box-shadow:0 18px 65px #0009}
+.menu-head{gap:14px;margin-bottom:15px}
+.menu-brand strong{font-size:29px;font-weight:750}
+.menu-brand small{font-size:11px;font-weight:550}
+.menu-meta strong{font-size:16px;font-weight:650}
+.menu-meta small{font-size:12px;font-weight:500}
+.menu-grid{gap:10px}
+.menu-tile{padding:15px;border-radius:6px;background:linear-gradient(135deg,#293e34,#1c2d26);gap:4px}
+.menu-tile strong{font-size:18px;font-weight:650;letter-spacing:-.015em}
+.menu-tile small{font-size:11px;font-weight:450}
+.menu-tile.hero{background:linear-gradient(120deg,#233b2e,#16271f);border:1px solid #d2f58c}
+.menu-tile.hero strong{color:#f0f5f2;font-size:22px;font-weight:650}
+.menu-tile.hero .menu-art{opacity:.65;width:min(61%,476px);height:72%;left:65%}
+.menu-tile.map-tile .menu-art{opacity:.65;width:49%;height:70%}
+.menu-icon{width:39px;height:39px;color:#a9c6b5}
+.menu-icon.small{width:26px;height:26px}
+.menu-tile.editor-tile,.menu-tile.reset-tile{gap:12px}
+.menu-tile:hover,.menu-tile:focus-visible,.menu-tile.hero:hover,.menu-tile.hero:focus-visible{background:#304a3a;outline:2px solid #d2f58c;outline-offset:-2px}
+.menu-tile.confirm{background:#5a3325;outline:2px solid #ffb37a;outline-offset:-2px}
+.menu-foot{gap:22px;margin-top:15px;padding-top:13px;font-size:12px}
+.menu-foot b{width:21px;height:21px;font-size:10px;margin-right:6px}
+@media(max-width:760px){
+.menu-shell{width:100%;height:auto;max-height:none;padding:15px;border-radius:10px}
+.menu-grid{flex:none;grid-template-rows:none;grid-auto-rows:minmax(86px,auto)}
+.menu-tile{min-height:86px;padding:12px}
+.menu-tile.hero,.menu-tile.map-tile{min-height:126px}
+.menu-tile strong{font-size:15px}
+.menu-tile.hero strong{font-size:19px}
+.menu-brand strong{font-size:23px}
+.menu-meta strong{font-size:13px}
+.menu-foot{gap:12px;flex-wrap:wrap}
+}
+@media(max-width:760px) and (orientation:landscape){
+.menu-grid{grid-auto-rows:minmax(64px,auto)}
+.menu-tile{min-height:64px}
+.menu-tile.hero,.menu-tile.map-tile{min-height:100px}
+}
