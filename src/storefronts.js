@@ -1,6 +1,6 @@
-import {officialDrivingHeight} from './official-roads.js?v=0.0.115';
+import {officialDrivingHeight} from './official-roads.js?v=0.0.116';
 import * as T from 'three';
-import {shops} from './boulevard.js?v=0.0.115';
+import {shops} from './boulevard.js?v=0.0.116';
 
 // One atlas for the entire avenue. Each streamed block owns one strip of signs.
 export function signMaterial(){
@@ -38,7 +38,7 @@ export function shopsForChunk(chunk,lots,material,modules,network){
     let furnitureBase=lot.base;
     function box(x,y,z,w,h,d,color){
       const [px,pz]=pos(x,front+z);
-      modules.push({shape:'box',x:px,z:pz,w,h,d,color,y:y-h/2,base:furnitureBase,yaw:lot.yaw,lot});
+      modules.push({shape:'box',x:px,z:pz,w,h,d,color,y:y-h/2,base:furnitureBase,angle:0,yaw:lot.yaw,lot});
     }
     const signW=Math.min(6.4,lot.width*.42);
     box(0,3.12,.51,signW+.14,1.51,.29,color);

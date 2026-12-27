@@ -1,6 +1,6 @@
-import {PLAZA_RISE,floresRise,luzRise} from './avenue-grades.js?v=0.0.115';
-import {EAST,NW,along,diagonalLots,skyline,highrise} from './diagonal.js?v=0.0.115';
-import {AXIS,LENGTH,addGardens,shops} from './boulevard.js?v=0.0.115';
+import {PLAZA_RISE,floresRise,luzRise} from './avenue-grades.js?v=0.0.116';
+import {EAST,NW,along,diagonalLots,skyline,highrise} from './diagonal.js?v=0.0.116';
+import {AXIS,LENGTH,addGardens,shops} from './boulevard.js?v=0.0.116';
 // Metres. Positive Z faces the sea, negative Z is the building frontage.
 export const END=800,LEVEL=3.55,PROMENADE=9;
 export const places=[

@@ -1,13 +1,13 @@
-import {screenMaterial,screensForChunk} from './light-square.js?v=0.0.115';
-import {signMaterial,shopsForChunk} from './storefronts.js?v=0.0.115';
+import {screenMaterial,screensForChunk} from './light-square.js?v=0.0.116';
+import {signMaterial,shopsForChunk} from './storefronts.js?v=0.0.116';
 import * as THREE from 'https://cdn.jsdelivr.net/npm/three@0.180.0/build/three.module.js';
-import {frondGeometry,parasolGeometry} from './seafront-materials.js?v=0.0.115';
-import {facade} from './orla.js?v=0.0.115';
-import {props,keyOf} from './map-edits.js?v=0.0.115';
-import { accessGeometry } from './city-access.js?v=0.0.115';
-import { terrainHeight } from './world.js?v=0.0.115';
-import { landscapeChunk } from './official-landscape.js?v=0.0.115';
-import { createChunkStream, chunkKey } from './chunks.js?v=0.0.115';
+import {frondGeometry,parasolGeometry} from './seafront-materials.js?v=0.0.116';
+import {facade} from './orla.js?v=0.0.116';
+import {props,keyOf} from './map-edits.js?v=0.0.116';
+import { accessGeometry } from './city-access.js?v=0.0.116';
+import { terrainHeight } from './world.js?v=0.0.116';
+import { landscapeChunk } from './official-landscape.js?v=0.0.116';
+import { createChunkStream, chunkKey } from './chunks.js?v=0.0.116';
 
 // Modelos GLB são carregados uma vez por tipo; cada chunk usa instâncias
 // que compartilham geometria e materiais. A direção não depende da rede.
@@ -132,7 +132,7 @@ export function createCity(scene,index,{shadows=true,heightAt=terrainHeight,netw
         parts.forEach((o,i)=>{
           const base=Array.isArray(o.base)?heightAt(...o.base):o.base??heightAt(o.x,o.z);
           helper.position.set(o.x,base+o.y+o.h/2,o.z);
-          helper.rotation.set(o.pitch??0,o.yaw??0,o.angle,'YXZ');
+          helper.rotation.set(o.pitch??0,o.yaw??0,o.angle??0,'YXZ');
           helper.scale.set(o.w,o.h,o.d);
           helper.updateMatrix();
           mesh.setMatrixAt(i,helper.matrix);
@@ -163,8 +163,13 @@ export function createCity(scene,index,{shadows=true,heightAt=terrainHeight,netw
       showLandscape(chunk,landscape);
       // Static beachfront batches have world-space coordinates. Bound the
       // complete batch, including pieces that extend into adjacent blocks.
-      if(network?.beachfront&&!models.size&&!landscape.length)
-        chunk.userData.extent=new THREE.Box3().setFromObject(chunk);
+      if(network?.beachfront&&!models.size&&!landscape.length){
+        const bounds=new THREE.Box3().setFromObject(chunk);
+        // Only reject blocks with a valid extent. A malformed prop should
+        // never hide all the other meshes in the same city block.
+        if(!bounds.isEmpty()&&bounds.min.toArray().every(Number.isFinite)&&bounds.max.toArray().every(Number.isFinite))
+          chunk.userData.extent=bounds;
+      }
       return chunk;
     },
     dispose(chunk){
