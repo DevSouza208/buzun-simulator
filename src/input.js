@@ -1,5 +1,5 @@
-import { createWheelState, normalizeControls, pointerAngle } from './wheel.js?v=0.0.104';
-import { normalizeSticks, ACTIONS, normalizeBindings, findBinding, gamepadValue, actionValue, activeGamepad } from './bindings.js?v=0.0.104';
+import { createWheelState, normalizeControls, pointerAngle } from './wheel.js?v=0.0.105';
+import { normalizeSticks, ACTIONS, normalizeBindings, findBinding, gamepadValue, actionValue, activeGamepad } from './bindings.js?v=0.0.105';
 const heldActions=new Set(ACTIONS.filter(action=>action.held).map(action=>action.id));
 const tapActions=ACTIONS.filter(action=>!action.held);
 const clamp = value => Math.max(-1, Math.min(1, value));
@@ -75,7 +75,24 @@ export function createInput(root, canDrive = () => true, initialControls, {bindi
       button.setAttribute('aria-pressed', String(active.has(button.dataset.drive)));
     }
   }
+  // Memoriza até um toque que começou e terminou entre dois quadros.
+  let pendingTurn=0,heldTurn=0,turnSeconds=0;
+  function rememberTurn(action){
+    if(action==='left'||action==='right'){
+      pendingTurn=action==='left'?-1:1;
+      turnSeconds=0;
+    }
+  }
+  function progressiveTurn(direction,dt){
+    if(direction!==heldTurn)turnSeconds=0;
+    heldTurn=direction;
+    if(!direction)return 0;
+    const t=Math.min(1,turnSeconds/.48);
+    turnSeconds+=dt;
+    return direction*(.16+.84*t*t*(3-2*t));
+  }
   function releaseAll() {
+    pendingTurn=heldTurn=turnSeconds=0;
     keys.clear();
     mousePointers.clear();
     // Ao fechar ajustes, botões que ainda estão pressionados não
@@ -113,6 +130,7 @@ export function createInput(root, canDrive = () => true, initialControls, {bindi
     const token='key:'+event.code,action=keyboardAction(token);
     if(!action)return;
     event.preventDefault();
+    if(!event.repeat)rememberTurn(action);
     if(heldActions.has(action))keys.add(token);
     else if(!event.repeat)onAction?.(action);
   });
@@ -164,6 +182,7 @@ export function createInput(root, canDrive = () => true, initialControls, {bindi
       if (options.mode!=='arrows' && ['left','right'].includes(button.dataset.drive)) return;
       event.preventDefault();
       button.setPointerCapture(event.pointerId);
+      rememberTurn(button.dataset.drive);
       pointers.set(event.pointerId, button.dataset.drive);
       if(pedal)measure(event);
       sync();
@@ -230,12 +249,15 @@ export function createInput(root, canDrive = () => true, initialControls, {bindi
     const digital=action=>actionValue(mappings.keyboard,action,token=>Number(keys.has(token)));
     let throttle=Math.max(pressure('accelerate'),digital('accelerate'));
     let brake=Math.max(pressure('brake'),digital('brake'));
-    const keyboard=digital('right')-digital('left');
+    const left=digital('left')||(options.mode==='arrows'&&active.has('left'));
+    const right=digital('right')||(options.mode==='arrows'&&active.has('right'));
+    const direction=left||right ? Number(right)-Number(left) : pendingTurn;
+    pendingTurn=0;
     const previousWheelAngle=wheel.angle;
     wheel.tick(dt);
     if(wheel.angle!==previousWheelAngle)syncWheel();
-    const touchSteer=options.mode==='arrows' ? Number(active.has('right'))-Number(active.has('left')) : wheel.steer;
-    let steer=keyboard||touchSteer;
+    let steer=progressiveTurn(direction,dt);
+    if(options.mode!=='arrows' && Math.abs(wheel.steer)>Math.abs(steer))steer=wheel.steer;
     let orbit=digital('orbitRight')-digital('orbitLeft');
     let gearStep=0;
     const actions=[];

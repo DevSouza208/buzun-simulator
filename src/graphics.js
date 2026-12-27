@@ -1,5 +1,5 @@
 import * as T from 'three';
-import { createFinish } from './finish.js?v=0.0.104';
+import { createFinish } from './finish.js?v=0.0.105';
 
 const options=[
   ['calmCamera','Câmera suave','Visão mais alta e distante, com atraso nas curvas e desfoque reduzido.'],
@@ -213,8 +213,10 @@ function surface(base,asphalt,uniforms){
         vec2 border=min(uvR,1.-uvR);
         float fade=smoothstep(0.,.06,min(border.x,border.y))*(1.-smoothstep(18.,55.,length(vViewPosition)));
         float fresnel=pow(1.-clamp(dot(normal,normalize(vViewPosition)),0.,1.),3.);
-        vec3 reflected=textureLod(mirrorMap,uvR,roughnessFactor*5.).rgb;
-        outgoingLight=mix(outgoingLight,reflected,fade*(.34+.6*fresnel)*(1.-roughnessFactor));
+        // Even puddles diffuse reflections. Reuse the mirror mip chain.
+        float blur=2.65+roughnessFactor*3.4;
+        vec3 reflected=textureLod(mirrorMap,uvR,blur).rgb;
+        outgoingLight=mix(outgoingLight,reflected,fade*(.30+.49*fresnel)*(1.-roughnessFactor));
       }
       #endif
       #include <opaque_fragment>
