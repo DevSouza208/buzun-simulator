@@ -1,5 +1,5 @@
 import * as T from 'three';
-import { createFinish } from './finish.js?v=0.0.105';
+import { createFinish } from './finish.js?v=0.0.106';
 
 const options=[
   ['calmCamera','Câmera suave','Visão mais alta e distante, com atraso nas curvas e desfoque reduzido.'],

@@ -1,14 +1,15 @@
-import { spring } from './comfort.js?v=0.0.105';
+import { spring } from './comfort.js?v=0.0.106';
 // Unidades do mundo: metros, segundos e radianos. A velocidade interna
-// é em m/s indicados no jogo; o deslocamento recebe um ganho apenas em baixa velocidade.
+// é em m/s indicados no jogo; o deslocamento usa a curva arcade e um multiplicador global.
 // Cabeçalho 0 aponta para -Z; +PI/2 aponta para +X.
 export const MAX_FORWARD_SPEED = 26;
 export const MAX_REVERSE_SPEED = 10;
 export const FIXED_STEP = 1 / 120;
 export const GEARS = Object.freeze(['D','N','R','P']);
 export const SHIFT_STOP_SPEED = .15; // m/s indicados; tolerância de quase parado.
-// Calibração arcade: 1,5× até 20 km/h; transição monotônica até
-// 40 km/h, onde a velocidade física volta a coincidir com a indicada.
+// Dobra a distância da curva anterior em todas as velocidades, inclusive em ré.
+// O ganho adicional de baixa velocidade desaparece gradualmente entre 20 e 40.
+const DISTANCE_MULTIPLIER = 2;
 export const TRAVEL_SCALE = 1.5;
 const BOOST_END_KPH = 20;
 const NORMAL_KPH = 40;
@@ -17,10 +18,10 @@ const TRANSITION_SLOPE = (NORMAL_KPH - BOOSTED_KPH) / (NORMAL_KPH - BOOST_END_KP
 
 export function gameKphToWorldKph(gameKph) {
   const v = Math.abs(gameKph);
-  if (v >= NORMAL_KPH) return gameKph;
+  if (v >= NORMAL_KPH) return gameKph * DISTANCE_MULTIPLIER;
   const worldKph = v <= BOOST_END_KPH ? v * TRAVEL_SCALE :
     BOOSTED_KPH + (v - BOOST_END_KPH) * TRANSITION_SLOPE;
-  return Math.sign(gameKph) * worldKph;
+  return Math.sign(gameKph) * worldKph * DISTANCE_MULTIPLIER;
 }
 export const FORWARD_ACCELERATION = 2.8;
 export const REVERSE_ACCELERATION = 2.2;
@@ -39,8 +40,9 @@ export function reverseSpeedLimit(vehicle){
 }
 // Conversão inversa da mesma curva para o velocímetro medido.
 export function worldKphToGameKph(worldKph) {
-  const v = Math.abs(worldKph);
-  if (v >= NORMAL_KPH) return worldKph;
+  const scaled = worldKph / DISTANCE_MULTIPLIER;
+  const v = Math.abs(scaled);
+  if (v >= NORMAL_KPH) return scaled;
   const gameKph = v <= BOOSTED_KPH ? v / TRAVEL_SCALE :
     BOOST_END_KPH + (v - BOOSTED_KPH) / TRANSITION_SLOPE;
   return Math.sign(worldKph) * gameKph;
