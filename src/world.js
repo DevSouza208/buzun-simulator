@@ -1,4 +1,4 @@
-import { ribbonPolygons,indexFootprints,isCovered } from './road-surface.js?v=0.0.94';
+import { ribbonPolygons,indexFootprints,isCovered } from './road-surface.js?v=0.0.95';
 
 // Mapa fictício de testes. Coordenadas X/Z em metros, origem arbitrária.
 // Circuito original e três vias conectadas por junções em relevo.

@@ -1,13 +1,13 @@
 // Metric road network for Enseada das Pontes.
 // Independent of WebGL. The index contains only vector geometry, never
 // millions of world cells; fine triangulation is generated per active chunk.
-import {curbHeight,curbWalls} from './curbs.js?v=0.0.94';
-import {coastalGraph} from './coastal-plan.js?v=0.0.94';
-import { CHUNK_SIZE, chunkAt,chunkKey } from './chunks.js?v=0.0.94';
-import { MAP_SIZE, HALF_MAP, SEA_LEVEL, OFFICIAL_SPAWNS, officialElevation, officialTerrainHeight, constrainCoast, coastDistance, isOfficialLand, canDriveOfficial, stopAtOfficialBoundary } from './official-map.js?v=0.0.94';
+import {curbHeight,curbWalls} from './curbs.js?v=0.0.95';
+import {coastalGraph} from './coastal-plan.js?v=0.0.95';
+import { CHUNK_SIZE, chunkAt,chunkKey } from './chunks.js?v=0.0.95';
+import { MAP_SIZE, HALF_MAP, SEA_LEVEL, OFFICIAL_SPAWNS, officialElevation, officialTerrainHeight, constrainCoast, coastDistance, isOfficialLand, canDriveOfficial, stopAtOfficialBoundary } from './official-map.js?v=0.0.95';
 
-import { urbanBaseElevation,officialDistrictAt } from './official-urban.js?v=0.0.94';
-import { ribbonPolygons,isCovered,pointInConvex,indexFootprints,surfaceTiles,meshFromTiles } from './road-surface.js?v=0.0.94';
+import { urbanBaseElevation,officialDistrictAt } from './official-urban.js?v=0.0.95';
+import { ribbonPolygons,isCovered,pointInConvex,indexFootprints,surfaceTiles,meshFromTiles } from './road-surface.js?v=0.0.95';
 
 export const ROAD_TYPES=Object.freeze({
   avenue:{width:20.4,lanes:3,sidewalk:2.5},

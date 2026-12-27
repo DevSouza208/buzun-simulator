@@ -1,5 +1,5 @@
-import { vehiclePerformance } from './driving.js?v=0.0.94';
-import { VEHICLE_CATALOG } from './vehicle-catalog.js?v=0.0.94';
+import { vehiclePerformance } from './driving.js?v=0.0.95';
+import { VEHICLE_CATALOG } from './vehicle-catalog.js?v=0.0.95';
 
 export function bindGarage({button,dialog,list,notice,filter,close,onOpen,onClose,onSelect,getCurrent}){
   let busy=false;

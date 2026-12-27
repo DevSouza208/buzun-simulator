@@ -1,4 +1,4 @@
-// Menu principal estilo blocos (v0.0.94): casinha no canto, tiles grandes,
+// Menu principal estilo blocos (v0.0.95): casinha no canto, tiles grandes,
 // pausa a simulação e volta pra cá ao fechar um submenu.
 export function bindMainMenu({onOpen,onClose,canOpen}){
   const overlay=document.getElementById('main-menu');
@@ -13,6 +13,8 @@ export function bindMainMenu({onOpen,onClose,canOpen}){
     editorTile.hidden=document.getElementById('edit-map').hidden;
     document.getElementById('menu-map-name').textContent=
       document.getElementById('map-current').textContent;
+    document.getElementById('menu-clock').textContent=
+      document.getElementById('game-clock').textContent;
     const resetTile=tiles.find(t=>t.dataset.menuAction==='reset');
     resetTile.querySelector('strong').textContent=confirmReset?'Confirmar reinício?':'Reiniciar';
     resetTile.classList.toggle('confirm',confirmReset);

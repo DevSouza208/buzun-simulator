@@ -9,13 +9,13 @@
   <link rel="icon" type="image/png" href="./icons/buzun-192.png">
   <meta name="apple-mobile-web-app-title" content="Buzun">
   <meta name="apple-mobile-web-app-capable" content="yes">
-  <title>Buzun Simulator — v0.0.94</title>
-  <link rel="stylesheet" href="./src/styles.css?v=0.0.94">
+  <title>Buzun Simulator — v0.0.95</title>
+  <link rel="stylesheet" href="./src/styles.css?v=0.0.95">
 </head>
 <body>
   <canvas id="game" aria-label="Área 3D de direção livre"></canvas>
   <header class="topbar">
-    <div class="brand"><strong>BUZUN<span>.</span></strong><small>SIMULATOR / 0.0.94</small><small id="map-current">Zona de teste</small></div>
+    <div class="brand"><strong>BUZUN<span>.</span></strong><small>SIMULATOR / 0.0.95</small><small id="map-current">Zona de teste</small></div>
     <button type="button" id="mobile-menu" aria-controls="game-actions" aria-expanded="false" aria-label="Abrir menu">
       <svg viewBox="0 0 24 24" width="23" height="23" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
         <path d="M3 10.5 12 3l9 7.5"/><path d="M5 9.5V21h14V9.5"/><path d="M9.5 21v-6h5v6"/>
@@ -34,19 +34,51 @@
   <section id="main-menu" hidden aria-label="Menu principal">
     <div class="menu-shell">
       <header class="menu-head">
-        <strong>BUZUN<span>.</span></strong>
-        <small><span id="menu-map-name">Enseada das Pontes</span> · 0.0.94</small>
+        <div class="menu-brand"><strong>BUZUN<span>.</span></strong><small>SIMULATOR</small></div>
+        <div class="menu-meta"><strong id="menu-map-name">Enseada das Pontes</strong><small><span id="menu-clock">00:38</span> · v0.0.95</small></div>
       </header>
       <nav class="menu-grid" aria-label="Opções do menu">
-        <button type="button" class="menu-tile wide" data-menu-action="continue"><strong>Continuar dirigindo</strong><small>Voltar pra rua de onde parou</small></button>
-        <button type="button" class="menu-tile" data-menu-action="maps"><strong>Mapas</strong><small>Zona de teste ou Enseada das Pontes</small></button>
-        <button type="button" class="menu-tile" data-menu-action="garage"><strong>Garagem</strong><small>Trocar de veículo</small></button>
-        <button type="button" class="menu-tile" data-menu-action="settings"><strong>Ajustes</strong><small>Vídeo, controles e áudio</small></button>
-        <button type="button" class="menu-tile" data-menu-action="editor"><strong>Editor de mundo</strong><small>Editar o mapa oficial</small></button>
-        <button type="button" class="menu-tile" data-menu-action="reset"><strong>Reiniciar</strong><small>Reparar e reposicionar o veículo</small></button>
-        <button type="button" class="menu-tile wide radio" data-menu-action="radio"><strong>Sua Rádio</strong><small>Buzun FM e suas músicas</small></button>
+        <button type="button" class="menu-tile hero" data-menu-action="continue">
+          <svg class="menu-art" viewBox="0 0 520 190" aria-hidden="true">
+            <path d="M70 190 225 18h70l155 172Z" fill="#5c7350"/>
+            <path d="M118 190 238 18M402 190 282 18" stroke="#e7ffb0" stroke-width="5"/>
+            <path d="M260 28v22M260 68v26M260 112v30" stroke="#e7ffb0" stroke-width="6"/>
+            <g fill="#10201a"><path d="M205 158l14-48h82l14 48v18H205Z"/><rect x="228" y="118" width="64" height="24" fill="#9db98a"/><rect x="216" y="156" width="24" height="9" fill="#e7ffb0"/><rect x="280" y="156" width="24" height="9" fill="#e7ffb0"/></g>
+          </svg>
+          <strong>Continuar dirigindo</strong>
+        </button>
+        <button type="button" class="menu-tile map-tile" data-menu-action="maps">
+          <svg class="menu-art" viewBox="0 0 220 190" aria-hidden="true">
+            <rect width="220" height="190" fill="#46584a"/>
+            <path d="M150 0c55 45 55 130 8 190h-42c42-58 40-128-2-190Z" fill="#5f8296"/>
+            <path d="M0 45h220M0 105h220M0 160h220M45 0v190M105 0v190M170 0v190" stroke="#c8cfc0" stroke-width="9"/>
+            <path d="M45 160h60V45" fill="none" stroke="#d2f58c" stroke-width="6"/>
+            <circle cx="105" cy="45" r="10" fill="#d2f58c"/>
+          </svg>
+          <strong>Mapas</strong>
+        </button>
+        <button type="button" class="menu-tile icon-tile" data-menu-action="garage">
+          <svg class="menu-icon" viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path d="M5 11l1.6-4.2A2 2 0 0 1 8.5 5.5h7a2 2 0 0 1 1.9 1.3L19 11"/><path d="M4 11h16a1 1 0 0 1 1 1v5h-2.5M3 12v5h2.5M5.5 17h13"/><circle cx="7.5" cy="14.5" r=".6" fill="currentColor"/><circle cx="16.5" cy="14.5" r=".6" fill="currentColor"/></svg>
+          <strong>Garagem</strong>
+        </button>
+        <button type="button" class="menu-tile icon-tile" data-menu-action="radio">
+          <svg class="menu-icon" viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"><path d="M4 10v4M8 7v10M12 4v16M16 7v10M20 10v4"/></svg>
+          <strong>Sua Rádio</strong>
+        </button>
+        <button type="button" class="menu-tile icon-tile" data-menu-action="settings">
+          <svg class="menu-icon" viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="3.2"/><path d="M12 2.8v3M12 18.2v3M2.8 12h3M18.2 12h3M5.5 5.5l2.1 2.1M16.4 16.4l2.1 2.1M18.5 5.5l-2.1 2.1M7.6 16.4l-2.1 2.1"/></svg>
+          <strong>Ajustes</strong>
+        </button>
+        <button type="button" class="menu-tile editor-tile" data-menu-action="editor">
+          <svg class="menu-icon small" viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.7"><rect x="3" y="3" width="8" height="8" rx="1"/><rect x="13" y="13" width="8" height="8" rx="1"/><path d="M15 5h4v4M5 15v4h4"/></svg>
+          <span><strong>Editor de mundo</strong><small>Construa e personalize</small></span>
+        </button>
+        <button type="button" class="menu-tile reset-tile" data-menu-action="reset">
+          <svg class="menu-icon small" viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M3 12a9 9 0 1 0 3-6.7"/><path d="M3 4v5h5"/></svg>
+          <strong>Reiniciar</strong>
+        </button>
       </nav>
-      <footer class="menu-foot"><span><b>A</b> Selecionar</span><span><b>B</b> Voltar</span><span><b>ESC</b> Fechar</span></footer>
+      <footer class="menu-foot"><span><b>A</b> Selecionar</span><span><b>B</b> Voltar</span><span class="menu-esc">ESC · Fechar</span></footer>
     </div>
   </section>
   <div class="status" id="status" role="status">Carregando a cena 3D...</div>
@@ -303,10 +335,10 @@
   <script type="importmap">
     {"imports":{"three":"https://cdn.jsdelivr.net/npm/three@0.180.0/build/three.module.js"}}
   </script>
-  <script type="module" src="./src/update.js?v=0.0.94"></script>
-  <script type="module" src="./src/mobile-hud.js?v=0.0.94"></script>
+  <script type="module" src="./src/update.js?v=0.0.95"></script>
+  <script type="module" src="./src/mobile-hud.js?v=0.0.95"></script>
   <script type="module">
-    import('./src/main.js?v=0.0.94').catch(error => {
+    import('./src/main.js?v=0.0.95').catch(error => {
       const status = document.getElementById('status');
       status.textContent = 'Não foi possível iniciar a cena 3D. Recarregue a página; se persistir, informe o erro abaixo.';
       const detail = document.createElement('small');
@@ -361,6 +393,6 @@
 <div class="setting-note" id="radio-folder-name">Trilha original do Buzun</div>
 <p class="setting-note" style="margin:0">A rádio usa internet. Os arquivos da pasta local ficam no seu dispositivo.</p>
 </div></dialog>
-<script type="module" src="./src/radio.js?v=0.0.94"></script>
+<script type="module" src="./src/radio.js?v=0.0.95"></script>
 </body>
 </html>
