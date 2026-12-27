@@ -463,3 +463,40 @@ body.editing #game{cursor:crosshair}
 #graphics input:checked{background:var(--accent)}
 #graphics input:checked::before{transform:translateX(14px);background:#1a3029}
 #graphics input:disabled{opacity:.4}
+
+/* Menu principal em blocos (v0.0.94) */
+#game-actions[hidden]{display:none!important}
+#mobile-menu{display:grid!important;place-items:center;pointer-events:auto;padding:0;width:48px;height:48px;border:1px solid #ffffff38;background:rgba(16,28,24,.92);border-radius:6px;color:#f0f5f2}
+#mobile-menu:hover{background:#2e493d}
+#mobile-menu[aria-expanded=true]{background:#d2f58c;color:#142422}
+#main-menu{position:fixed;inset:0;z-index:40;background:rgba(8,15,13,.78);display:grid;place-items:center;padding:max(14px,env(safe-area-inset-top)) max(14px,env(safe-area-inset-right)) max(14px,env(safe-area-inset-bottom)) max(14px,env(safe-area-inset-left));overflow:auto}
+#main-menu[hidden]{display:none}
+.menu-shell{width:min(80vw,980px);background:#101c18;border:1px solid #ffffff22;border-radius:6px;padding:22px;box-shadow:0 24px 90px #000a}
+.menu-head{display:flex;align-items:baseline;gap:14px;flex-wrap:wrap;margin-bottom:16px}
+.menu-head strong{font-size:34px;letter-spacing:-.055em;line-height:1;color:#f0f5f2}
+.menu-head strong span{color:#d2f58c}
+.menu-head small{color:#b3c9be;font-weight:650;letter-spacing:.06em}
+.menu-grid{display:grid;grid-template-columns:repeat(3,1fr);gap:10px}
+.menu-tile{min-height:104px;text-align:left;background:#263b32;border:1px solid #ffffff14;border-radius:5px;padding:16px;display:flex;flex-direction:column;justify-content:flex-end;gap:5px;transition:background .16s,transform .16s,outline-color .16s}
+.menu-tile strong{font-size:19px;letter-spacing:-.02em;color:#f0f5f2}
+.menu-tile small{color:#b3c9be;font-size:12px;line-height:1.35}
+.menu-tile.wide{grid-column:span 2;background:#2e493d}
+.menu-tile.radio{grid-column:1/-1;min-height:84px}
+.menu-tile:hover,.menu-tile:focus-visible{background:#33523f;outline:3px solid #d2f58c;outline-offset:-3px}
+.menu-tile.confirm{background:#5a3325;outline:3px solid #ffb37a;outline-offset:-3px}
+.menu-foot{display:flex;gap:20px;flex-wrap:wrap;margin-top:16px;color:#b3c9be;font-size:12px}
+.menu-foot b{display:inline-grid;place-items:center;min-width:22px;height:22px;padding:0 5px;border:1px solid #ffffff35;border-radius:50%;color:#f0f5f2;margin-right:5px}
+body.menu-open .dashboard,body.menu-open .map-hud,body.menu-open .touch,body.menu-open .brand,body.menu-open .status{display:none!important}
+@media (max-width:760px){
+  .menu-shell{width:100%;padding:16px}
+  .menu-grid{grid-template-columns:1fr 1fr}
+  .menu-tile{min-height:88px;padding:13px}
+  .menu-tile strong{font-size:16px}
+  .menu-tile.wide{grid-column:1/-1}
+  .menu-head strong{font-size:27px}
+}
+@media (max-width:760px) and (orientation:landscape){
+  .menu-grid{grid-template-columns:repeat(4,1fr)}
+  .menu-tile{min-height:76px}
+  .menu-tile.wide{grid-column:span 2}
+}

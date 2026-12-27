@@ -19,19 +19,11 @@ function layout(){
     dashboard.append(radio);
   }
 }
-toggle.addEventListener('click',()=>openMenu(!actions.classList.contains('expanded')));
 actions.addEventListener('click',event=>{
   if(event.target.closest('button')&&!event.target.closest('.radio-mini-controls'))openMenu(false);
 });
 document.addEventListener('pointerdown',event=>{
   if(actions.classList.contains('expanded')&&!event.target.closest('.topbar'))openMenu(false);
-},true);
-document.addEventListener('keydown',event=>{
-  if(event.key==='Escape'&&actions.classList.contains('expanded')){
-    event.stopImmediatePropagation();
-    openMenu(false);
-    toggle.focus();
-  }
 },true);
 mobile.addEventListener('change',layout);
 layout();
