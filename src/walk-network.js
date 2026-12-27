@@ -1,9 +1,9 @@
-import {chunkKey,CHUNK_SIZE as N} from './chunks.js?v=0.0.114';
-import {intersectConvex,subtractConvex,polygonArea,pointInConvex} from './road-surface.js?v=0.0.114';
-import {rectangle} from './city-layout.js?v=0.0.114';
-import {alleyHeight,projection} from './paving.js?v=0.0.114';
-import {CURB,curbHeight} from './curbs.js?v=0.0.114';
-import {isOfficialPaved,PAVEMENT_LIFT,officialRoadBase,cutsAt} from './official-roads.js?v=0.0.114';
+import {chunkKey,CHUNK_SIZE as N} from './chunks.js?v=0.0.115';
+import {intersectConvex,subtractConvex,polygonArea,pointInConvex} from './road-surface.js?v=0.0.115';
+import {rectangle} from './city-layout.js?v=0.0.115';
+import {alleyHeight,projection} from './paving.js?v=0.0.115';
+import {CURB,curbHeight} from './curbs.js?v=0.0.115';
+import {isOfficialPaved,PAVEMENT_LIFT,officialRoadBase,cutsAt} from './official-roads.js?v=0.0.115';
 
 const clamp=(v,lo,hi)=>Math.max(lo,Math.min(hi,v));
 const middle=([a,b])=>({x:(a.x+b.x)/2,y:(a.y+b.y)/2,z:(a.z+b.z)/2});
@@ -171,7 +171,7 @@ export function attachWalks(network,index,terrain,elevation=terrain){
       const u=x-a.x-dx*t,v=z-a.z-dz*t,r=Math.hypot(u,v),d=r-road.width/2;
       if(d>=best||d>road.sidewalk+.85||r<.001)continue;
       best=d;
-      section={nx:u/r,nz:v/r,width:road.sidewalk};
+      section={nx:u/r,nz:v/r,width:road.sidewalk,kind:road.kind};
     }
     if(!section||best< -1.42)return;
     const {nx,nz,width}=section,ex=x-nx*best,ez=z-nz*best;
@@ -179,6 +179,9 @@ export function attachWalks(network,index,terrain,elevation=terrain){
     const key=chunkKey(Math.floor(mx/N),Math.floor(mz/N));
     const base=officialRoadBase(ex,ez,network)+PAVEMENT_LIFT;
     const lift=curbHeight(mx,mz,cutsAt(network,key));
+    // Entrances meet the sloped street at its outside edge. Do not stamp
+    // the level doorway onto the full width of a longitudinal sidewalk.
+    if(network.beachfront&&best<=width&&(section.kind==="avenue"||section.kind==="diagonal"))return base+lift;
     const sx=ex+nx*width,sz=ez+nz*width;
     const k=chunkKey(Math.floor(sx/N),Math.floor(sz/N));
     const h=entranceLevel(sx,sz,k,base+lift);

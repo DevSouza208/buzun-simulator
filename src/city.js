@@ -1,13 +1,13 @@
-import {screenMaterial,screensForChunk} from './light-square.js?v=0.0.114';
-import {signMaterial,shopsForChunk} from './storefronts.js?v=0.0.114';
+import {screenMaterial,screensForChunk} from './light-square.js?v=0.0.115';
+import {signMaterial,shopsForChunk} from './storefronts.js?v=0.0.115';
 import * as THREE from 'https://cdn.jsdelivr.net/npm/three@0.180.0/build/three.module.js';
-import {frondGeometry,parasolGeometry} from './seafront-materials.js?v=0.0.114';
-import {facade} from './orla.js?v=0.0.114';
-import {props,keyOf} from './map-edits.js?v=0.0.114';
-import { accessGeometry } from './city-access.js?v=0.0.114';
-import { terrainHeight } from './world.js?v=0.0.114';
-import { landscapeChunk } from './official-landscape.js?v=0.0.114';
-import { createChunkStream, chunkKey } from './chunks.js?v=0.0.114';
+import {frondGeometry,parasolGeometry} from './seafront-materials.js?v=0.0.115';
+import {facade} from './orla.js?v=0.0.115';
+import {props,keyOf} from './map-edits.js?v=0.0.115';
+import { accessGeometry } from './city-access.js?v=0.0.115';
+import { terrainHeight } from './world.js?v=0.0.115';
+import { landscapeChunk } from './official-landscape.js?v=0.0.115';
+import { createChunkStream, chunkKey } from './chunks.js?v=0.0.115';
 
 // Modelos GLB são carregados uma vez por tipo; cada chunk usa instâncias
 // que compartilham geometria e materiais. A direção não depende da rede.
@@ -116,7 +116,7 @@ export function createCity(scene,index,{shadows=true,heightAt=terrainHeight,netw
           y:y-h/2,base:lot.base,angle:0,yaw:lot.yaw,lot,finish,pitch
         }),lot.shop);
       }
-      if(shopSigns)shopsForChunk(chunk,lots,shopSigns,modules);
+      if(shopSigns)shopsForChunk(chunk,lots,shopSigns,modules,network);
       if(screens)screensForChunk(chunk,lots,screens,modules);
       for(const [shape,geometry] of Object.entries(shapes)){
         const parts=sites.filter(o=>o.shape===shape);

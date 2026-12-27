@@ -1,30 +1,33 @@
-import {tx,tz} from './diagonal.js?v=0.0.114';
-import {AXIS,LENGTH} from './boulevard.js?v=0.0.114';
+import {officialRoadBase} from './official-roads.js?v=0.0.115';
+import {tx,tz} from './diagonal.js?v=0.0.115';
+import {AXIS,LENGTH} from './boulevard.js?v=0.0.115';
 import * as T from 'three';
-import {END,LEVEL} from './orla.js?v=0.0.114';
+import {END} from './orla.js?v=0.0.115';
 
 export function lampCenter(p){
   return [p.x+p.tz*p.side*1.55,p.z-p.tx*p.side*1.55];
 }
 
-// Flat beachfront. One shared irradiance map shared across chunk boundaries.
+// Red stores light intensity and green stores local road height in decimetres.
 export function streetLighting(network){
   const width=2048,height=1024,span=2*(END+16),depth=1024,offset=482;
-  const data=new Uint8Array(width*height);
+  const data=new Uint8Array(width*height*2);
   for(const lamps of network.lampIndex.values())for(const p of lamps){
     const [x,z]=lampCenter(p);
+    const ground=Math.round(10*officialRoadBase(x,z,network));
     const u=(x/span+.5)*width-.5,v=((z+offset)/depth+.5)*height-.5;
     const rx=11*width/span,rz=11*height/depth;
     for(let j=Math.max(0,Math.ceil(v-rz));j<=Math.min(height-1,v+rz);j++){
       for(let i=Math.max(0,Math.ceil(u-rx));i<=Math.min(width-1,u+rx);i++){
         const r2=((i-u)/rx)**2+((j-v)/rz)**2;
         if(r2>=1)continue;
-        const k=j*width+i;
+        const k=2*(j*width+i);
+        data[k+1]=ground;
         data[k]=Math.min(255,data[k]+Math.round(255*(1-r2)**2/(1+3*r2)));
       }
     }
   }
-  const map=new T.DataTexture(data,width,height,T.RedFormat);
+  const map=new T.DataTexture(data,width,height,T.RGFormat);
   map.minFilter=map.magFilter=T.LinearFilter;
   map.needsUpdate=true;
   const night={value:0};
@@ -56,8 +59,9 @@ export function streetLighting(network){
             vec3 neon=mix(vec3(.18,.62,1.),vec3(1.,.13,.47),.5+.5*sin(.14*longitudinal));
             outgoingLight+=diffuseColor.rgb*neon*falloff*streetNight*.82;
             vec2 streetUV=(streetWorld.xz+vec2(0.,${offset}.0))/vec2(${span}.0,${depth}.0)+.5;
-            float pool=texture2D(streetMap,streetUV).r*streetNight;
-            pool*=1.-smoothstep(3.,6.2,streetWorld.y-${LEVEL});
+            vec2 lampData=texture2D(streetMap,streetUV).rg;
+            float pool=lampData.r*streetNight;
+            pool*=1.-smoothstep(3.,6.2,streetWorld.y-lampData.g*25.5);
             outgoingLight+=diffuseColor.rgb*vec3(2.65,2.21,1.48)*pool;
           }
           #include <opaque_fragment>

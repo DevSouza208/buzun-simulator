@@ -1,5 +1,6 @@
-import {EAST,NW,along,diagonalLots,skyline,highrise} from './diagonal.js?v=0.0.114';
-import {AXIS,LENGTH,addGardens,shops} from './boulevard.js?v=0.0.114';
+import {PLAZA_RISE,floresRise,luzRise} from './avenue-grades.js?v=0.0.115';
+import {EAST,NW,along,diagonalLots,skyline,highrise} from './diagonal.js?v=0.0.115';
+import {AXIS,LENGTH,addGardens,shops} from './boulevard.js?v=0.0.115';
 // Metres. Positive Z faces the sea, negative Z is the building frontage.
 export const END=800,LEVEL=3.55,PROMENADE=9;
 export const places=[
@@ -51,12 +52,12 @@ export function frontages(){
       const model=towers[[0,2,5,4,9,1,8,6,10,12,14,16][(i+(side>0?4:0))%12]];
       if(start+model.width>LENGTH-(side>0?89:38))break;
       lots.push({id:'flores-'+side+'-'+i,model,roadIndex:2,side,s:start+model.width/2,
-        pad:LEVEL,setback:15.55+model.depth/2,shop:(i*5+(side>0?3:0))%shops.length});
+        pad:LEVEL+floresRise(start+model.width/2),setback:15.55+model.depth/2,shop:(i*5+(side>0?3:0))%shops.length});
       start+=model.width+1.55;
       i++;
     }
   }
-  diagonalLots(lots,towers,LEVEL);
+  diagonalLots(lots,towers,s=>LEVEL+luzRise(s));
   return lots;
 }
 
@@ -113,7 +114,8 @@ export function facade(m,box,shop){
 export function siteParts(){
   const out=[];
   function part(shape,x,z,w,h,d,color,y,angle=0,yaw=0,solid=false,base=null){
-    out.push({shape,x,z,w,h,d,color,y,angle,yaw,solid,base});
+    const piece={shape,x,z,w,h,d,color,y,angle,yaw,solid,base};
+    out.push(piece);return piece;
   }
   for(let x=-775;x<=775;x+=25){
     const z=14.65,h=5.7+Math.cos(x)*.8,base=LEVEL+.205;
@@ -130,16 +132,16 @@ export function siteParts(){
     part('round',x,z,.095,2.3,.095,0xf5e6c6,-.12);
     part('cone',x,z,3.9,.85,3.9,color,2.12);
   }
-  addGardens(part,LEVEL);
+  addGardens(part,s=>LEVEL+floresRise(s));
   // Small planted islands frame the plaza without blocking either crossing.
   for(const s of [-56,-34,48,60]){
     const {x,z}=along(s,-23);
-    part('round',x,z,3.8,.51,3.8,0x66737b,0,0,0,true,LEVEL+.17);
-    part('round',x,z,3.48,.2,3.48,0x3e815b,.5,0,0,false,LEVEL+.17);
+    part('round',x,z,3.8,.51,3.8,0x66737b,0,0,0,true,LEVEL+PLAZA_RISE+.17);
+    part('round',x,z,3.48,.2,3.48,0x3e815b,.5,0,0,false,LEVEL+PLAZA_RISE+.17);
     for(let i=0;i<9;i++){
       const a=i*Math.PI*2/9;
       part('crown',x+Math.cos(a)*1.15,z+Math.sin(a)*1.15,.85,.57,.85,
-        i%3?0xef8292:0xffcd72,.6,0,a,false,LEVEL+.17);
+        i%3?0xef8292:0xffcd72,.6,0,a,false,LEVEL+PLAZA_RISE+.17);
     }
   }
   return out;

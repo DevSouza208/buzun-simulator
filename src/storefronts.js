@@ -1,5 +1,6 @@
+import {officialDrivingHeight} from './official-roads.js?v=0.0.115';
 import * as T from 'three';
-import {shops} from './boulevard.js?v=0.0.114';
+import {shops} from './boulevard.js?v=0.0.115';
 
 // One atlas for the entire avenue. Each streamed block owns one strip of signs.
 export function signMaterial(){
@@ -26,7 +27,7 @@ export function signMaterial(){
   return new T.MeshBasicMaterial({map,side:T.DoubleSide});
 }
 
-export function shopsForChunk(chunk,lots,material,modules){
+export function shopsForChunk(chunk,lots,material,modules,network){
   const positions=[],uv=[];
   for(const lot of lots){
     if(lot.shop==null)continue;
@@ -34,9 +35,10 @@ export function shopsForChunk(chunk,lots,material,modules){
     const pos=(x,z)=>[lot.x+c*x+s*z,lot.z-s*x+c*z];
     const front=lot.depth/2;
     const color=shops[i][2],cream=0xffefd2,wood=0x986439;
+    let furnitureBase=lot.base;
     function box(x,y,z,w,h,d,color){
       const [px,pz]=pos(x,front+z);
-      modules.push({shape:'box',x:px,z:pz,w,h,d,color,y:y-h/2,base:lot.base,yaw:lot.yaw,lot});
+      modules.push({shape:'box',x:px,z:pz,w,h,d,color,y:y-h/2,base:furnitureBase,yaw:lot.yaw,lot});
     }
     const signW=Math.min(6.4,lot.width*.42);
     box(0,3.12,.51,signW+.14,1.51,.29,color);
@@ -47,10 +49,12 @@ export function shopsForChunk(chunk,lots,material,modules){
     }
     // Two shop windows and a clear central entrance.
     for(const side of [-1,1]){
+      furnitureBase=lot.base;
       const x=side*lot.width*.263;
       box(x,2.64,.91,lot.width*.32,.16,1.65,color);
       box(x,2.51,1.69,lot.width*.32,.22,.11,cream);
       for(let k=-2;k<=2;k++)box(x+k*lot.width*.064,2.51,1.76,lot.width*.032,.22,.05,color);
+      furnitureBase=officialDrivingHeight(...pos(x,front+1.5),network);
       box(x,.29,.42,lot.width*.31,.41,.52,wood);
       if(i%2===0){
         box(x,.84,1.92,1.13,.09,.76,wood);
@@ -69,6 +73,7 @@ export function shopsForChunk(chunk,lots,material,modules){
         }
       }
       const pot=side*(lot.width/2-1.1);
+      furnitureBase=officialDrivingHeight(...pos(pot,front+1.21),network);
       box(pot,.44,1.21,.86,.78,.89,0xb46042);
       box(pot,1.13,1.21,.95,.94,.98,0x3b8452);
     }

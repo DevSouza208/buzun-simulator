@@ -18,8 +18,18 @@ export const shops=[
   ['AMORA','MODA & ACESSÓRIOS',0x783649]
 ];
 
-export function addGardens(part,level){
-  const base=level+.055;
+export function addGardens(part,levelAt){
+  const bed=s=>levelAt(s)+.055;
+  // Rotate each short slab about X. In this map increasing station is -Z.
+  function strip(a,b,width,h,color,y,solid){
+    const count=Math.ceil((b-a)/6);
+    for(let i=0;i<count;i++){
+      const start=a+(b-a)*i/count,end=a+(b-a)*(i+1)/count;
+      const lo=bed(start),hi=bed(end),length=Math.hypot(end-start,hi-lo);
+      const piece=part('box',AXIS,-(start+end)/2,width,h,length+.008,color,y,0,0,solid,(lo+hi)/2);
+      piece.pitch=Math.atan2(hi-lo,end-start);
+    }
+  }
   function tree(x,z,i,ground){
     const h=3.1+.33*Math.sin(i*3.41);
     const green=[0x407f43,0x2f795e,0x508d45,0x337953][i%4];
@@ -34,19 +44,18 @@ export function addGardens(part,level){
     }
   }
   for(const [a,b] of gardens){
-    const mid=-(a+b)/2;
-    part('box',AXIS,mid,ISLAND*2,.21,b-a,0xd6cdb7,-.02,0,0,true,base);
-    part('box',AXIS,mid,ISLAND*2-.38,.09,b-a-.38,0x78a448,.12,0,0,false,base);
+    strip(a,b,ISLAND*2,.21,0xd6cdb7,-.02,true);
+    strip(a+.19,b-.19,ISLAND*2-.38,.09,0x78a448,.12,false);
     const count=Math.floor((b-a)/9);
     for(let j=0;j<count;j++){
       const z=-(a+(j+.5)*(b-a)/count);
-      tree(AXIS+.38*Math.sin(j+a),z,j+a,base+.2);
+      tree(AXIS+.38*Math.sin(j+a),z,j+a,bed(-z)+.2);
       for(const s of [-1,1]){
-        part('crown',AXIS+s*1.4,z+2,1.62,.84,2.85,0x367b49,.14,0,0,false,base);
-        part('crown',AXIS+s*1.4,z+2,.93,.39,1.85,j%2?0xffb32d:0xe96e69,.72,0,0,false,base);
+        part('crown',AXIS+s*1.4,z+2,1.62,.84,2.85,0x367b49,.14,0,0,false,bed(-z-2));
+        part('crown',AXIS+s*1.4,z+2,.93,.39,1.85,j%2?0xffb32d:0xe96e69,.72,0,0,false,bed(-z-2));
       }
     }
     for(const s of [-1,1])for(const d of [a+.71,b-.71])
-      part('box',AXIS+s*1.53,-d,.14,.83,.14,0xffbd36,.2,0,0,false,base);
+      part('box',AXIS+s*1.53,-d,.14,.83,.14,0xffbd36,.2,0,0,false,bed(d));
   }
 }

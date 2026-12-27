@@ -1,15 +1,15 @@
-import {EAST,plaza,along,tx,tz} from './diagonal.js?v=0.0.114';
-import {AXIS,LENGTH,ISLAND,LANE,WALK,breaks,gardens} from './boulevard.js?v=0.0.114';
+import {EAST,plaza,along,tx,tz} from './diagonal.js?v=0.0.115';
+import {AXIS,LENGTH,ISLAND,LANE,WALK,breaks,gardens} from './boulevard.js?v=0.0.115';
 // Boulevard and beachfront promenade.
 // Independent of WebGL. The index contains only vector geometry, never
 // millions of world cells; fine triangulation is generated per active chunk.
-import {curbHeight,curbWalls} from './curbs.js?v=0.0.114';
-import {coastalGraph,PROMENADE,END} from './orla.js?v=0.0.114';
-import { CHUNK_SIZE, chunkAt,chunkKey } from './chunks.js?v=0.0.114';
-import { MAP_SIZE, HALF_MAP, SEA_LEVEL, OFFICIAL_SPAWNS, officialElevation, officialTerrainHeight, constrainCoast, coastDistance, isOfficialLand, canDriveOfficial, stopAtOfficialBoundary } from './official-map.js?v=0.0.114';
+import {curbHeight,curbWalls} from './curbs.js?v=0.0.115';
+import {coastalGraph,PROMENADE,END} from './orla.js?v=0.0.115';
+import { CHUNK_SIZE, chunkAt,chunkKey } from './chunks.js?v=0.0.115';
+import { MAP_SIZE, HALF_MAP, SEA_LEVEL, OFFICIAL_SPAWNS, officialElevation, officialTerrainHeight, constrainCoast, coastDistance, isOfficialLand, canDriveOfficial, stopAtOfficialBoundary } from './official-map.js?v=0.0.115';
 
-import { urbanBaseElevation,officialDistrictAt } from './official-urban.js?v=0.0.114';
-import { ribbonPolygons,isCovered,pointInConvex,indexFootprints,surfaceTiles,meshFromTiles } from './road-surface.js?v=0.0.114';
+import { urbanBaseElevation,officialDistrictAt } from './official-urban.js?v=0.0.115';
+import { ribbonPolygons,isCovered,pointInConvex,indexFootprints,surfaceTiles,meshFromTiles } from './road-surface.js?v=0.0.115';
 
 export const ROAD_TYPES=Object.freeze({
   diagonal:{width:21,lanes:3,laneWidth:3.5,sidewalk:7},
@@ -119,7 +119,10 @@ function groupApproaches(approaches){
 // every branch meet at the same altitude. Two shortest-path envelopes bound
 // each sample from above/below; their midpoint retains the terrain shape
 // without reproducing abrupt raster-height jumps.
-function gradeTarget(p){return Math.max(BRIDGE_LEVEL,officialElevation(p.x,p.z));}
+function gradeTarget(p){
+  const y=officialElevation(p.x,p.z);
+  return y<SEA_LEVEL+.5?BRIDGE_LEVEL:y;
+}
 function gradeProfiles(roads,nodes){
   const vertices=nodes.map(n=>({y:gradeTarget(n),links:[]}));
   for(const r of roads){
@@ -166,7 +169,7 @@ function profileGrid(network,x,z){
   }
   let sum=0,total=0;
   for(const {d,y} of closest.values()){const w=Math.max(0,1-(d-nearest)/8)**2/(1+d*.1);sum+=y*w;total+=w;}
-  const deck=total?Math.max(BRIDGE_LEVEL,sum/total):Math.max(BRIDGE_LEVEL,original);
+  const deck=total?sum/total:original<SEA_LEVEL+.5?BRIDGE_LEVEL:original;
   // Off-road ground follows an urban surface interpolated from road
   // grades. Broad, eased shoulders connect to that surface instead of
   // dropping abruptly back into the old raster's valleys.
