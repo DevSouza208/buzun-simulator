@@ -1,22 +1,23 @@
-import {canalDistance} from './canal-avenues.js?v=0.0.122';
-import {EAST,plaza} from './diagonal.js?v=0.0.122';
-import {AXIS,LENGTH,ISLAND,LANE,WALK,breaks,gardens} from './boulevard.js?v=0.0.122';
+import {canalDistance} from './canal-avenues.js?v=0.0.123';
+import {EAST,plaza} from './diagonal.js?v=0.0.123';
+import {AXIS,LENGTH,ISLAND,LANE,WALK,breaks,gardens} from './boulevard.js?v=0.0.123';
 // Boulevard and beachfront promenade.
 // Independent of WebGL. The index contains only vector geometry, never
 // millions of world cells; fine triangulation is generated per active chunk.
-import {curbHeight,curbWalls} from './curbs.js?v=0.0.122';
-import {coastalGraph,PROMENADE,END} from './orla.js?v=0.0.122';
-import { CHUNK_SIZE, chunkAt,chunkKey } from './chunks.js?v=0.0.122';
-import { MAP_SIZE, HALF_MAP, SEA_LEVEL, OFFICIAL_SPAWNS, officialElevation, officialTerrainHeight, constrainCoast, coastDistance, isOfficialLand, canDriveOfficial, stopAtOfficialBoundary } from './official-map.js?v=0.0.122';
+import {curbHeight,curbWalls} from './curbs.js?v=0.0.123';
+import {coastalGraph,PROMENADE,END} from './orla.js?v=0.0.123';
+import { CHUNK_SIZE, chunkAt,chunkKey } from './chunks.js?v=0.0.123';
+import { MAP_SIZE, HALF_MAP, SEA_LEVEL, OFFICIAL_SPAWNS, officialElevation, officialTerrainHeight, constrainCoast, coastDistance, isOfficialLand, canDriveOfficial, stopAtOfficialBoundary } from './official-map.js?v=0.0.123';
 
-import { urbanBaseElevation,officialDistrictAt } from './official-urban.js?v=0.0.122';
-import { ribbonPolygons,isCovered,pointInConvex,indexFootprints,surfaceTiles,meshFromTiles,intersectConvex,polygonArea } from './road-surface.js?v=0.0.122';
+import { urbanBaseElevation,officialDistrictAt } from './official-urban.js?v=0.0.123';
+import { ribbonPolygons,isCovered,pointInConvex,indexFootprints,surfaceTiles,meshFromTiles,intersectConvex,polygonArea,subtractConvex } from './road-surface.js?v=0.0.123';
 
 export const ROAD_TYPES=Object.freeze({
   diagonal:{width:21,lanes:3,laneWidth:3.5,sidewalk:7},
   avenue:{width:2*(ISLAND+2*LANE),lanes:2,laneWidth:LANE,sidewalk:WALK},
   arterial:{width:14,lanes:2,laneWidth:3.5,sidewalk:4},
   collector:{width:13.6,lanes:2,sidewalk:3},
+  slip:{width:4.2,lanes:1,laneWidth:4.2,sidewalk:2.2},
   local:{width:7.2,lanes:1,sidewalk:2},
   neighborhood:{width:4.6,lanes:1,sidewalk:1.4},
 });
@@ -311,6 +312,67 @@ function humpVertex(x,z,network){
 export function officialRoadSurfaceHeight(x,z,network=getOfficialNetwork()){
   return officialRoadBase(x,z,network)+triangleHeight(x,z,(a,b)=>humpVertex(a,b,network));
 }
+// A slip lane has directed links to stations on through roads rather than
+// splitting those roads (existing addresses and frontage stations stay valid).
+// The centreline starts in the outer lane, diverges, and joins tangentially.
+function addPlazaSlips(nodes,roads){
+  const specs=[
+    {from:9,fromD:90,to:2,toD:86,name:'Ipês Oeste → Flores'},
+    {from:10,fromD:94,to:4,toD:92,name:'Ipês Leste → Luz Norte'},
+  ];
+  const attach=(r,d,incoming)=>{
+    const start=r.a===3,s=start?d:r.length-d;
+    const dir=(start?1:-1)*(incoming?-1:1);
+    const p=pointAtRoad(r,s),lane=r.laneWidth??r.width/(2*r.lanes);
+    const q=across(p,dir*(r.width/2-lane/2));
+    const sample=r.samples.findIndex(v=>v.s>=s),a=r.samples[Math.max(0,sample-1)],b=r.samples[sample];
+    const y=a.y+(b.y-a.y)*(s-a.s)/(b.s-a.s||1);
+    return {...q,y,tx:p.tx*dir,tz:p.tz*dir,link:{roadId:r.id,s,dir}};
+  };
+  for(const spec of specs){
+    const from=attach(roads[spec.from],spec.fromD,true),to=attach(roads[spec.to],spec.toD,false);
+    const offset=(p,along,right)=>({x:p.x+p.tx*along-p.tz*right,z:p.z+p.tz*along+p.tx*right});
+    // Peel away early so the island is wide enough for the pedestrian
+    // crossing and the main junction's signals remain between the merges.
+    const points=[from,offset(from,7,0),offset(from,22,8),offset(from,40,18),
+      offset(to,-40,18),offset(to,-22,8),offset(to,-7,0),to];
+    const samples=smoothSamples(points),length=samples.at(-1).s;
+    for(const p of samples){const t=p.s/length;p.y=from.y+(to.y-from.y)*t;}
+    const a=nodes.length,b=a+1,id='road-'+roads.length;
+    const road={id,a,b,kind:'slip',name:spec.name,oneWay:true,from:from.link,to:to.link,...ROAD_TYPES.slip,
+      samples,length,markStart:0,markEnd:length};
+    nodes.push({id:a,x:from.x,z:from.z,roads:[road],radius:0,merge:from.link},
+      {id:b,x:to.x,z:to.z,roads:[road],radius:0,merge:to.link});
+    roads.push(road);
+  }
+}
+function slipMarkings(road,asphalt,paint,crossings){
+  // Only place a pedestrian crossing on the separate branch, not at a merge.
+  for(let s=road.length*.36;s<road.length*.65;s+=2){
+    if(![-3,0,3].every(d=>checkClear(asphalt,road,s+d)))continue;
+    const p=pointAtRoad(road,s);
+    for(const side of [-1,1])addCurbCut(crossings,across(p,side*(road.width/2+road.sidewalk/2)),p,1.5,road.sidewalk/2+.65);
+    for(let offset=-1.85;offset<1.85;offset+=.64)
+      for(const stripe of band(road,s-1.35,s+1.35,offset,offset+.34))put(paint,stripe);
+    break;
+  }
+  // White direction arrows and give-way triangles on the isolated lane.
+  const at=(p,u,v)=>({x:p.x+p.tx*u-p.tz*v,z:p.z+p.tz*u+p.tx*v});
+  const shape=(p,coords)=>{const polygon=coords.map(([u,v])=>at(p,u,v));if(polygonArea(polygon)<0)polygon.reverse();put(paint,{roadId:road.id,polygon});};
+  for(const fraction of [.26,.70]){
+    const s=road.length*fraction;
+    if(![-3,0,3].every(d=>checkClear(asphalt,road,s+d)))continue;
+    const p=pointAtRoad(road,s);
+    shape(p,[[-2,-.16],[.55,-.16],[.55,.16],[-2,.16]]);
+    shape(p,[[.55,-.80],[2,0],[.55,.80]]);
+  }
+  for(let s=road.length-10;s>road.length*.68;s-=2){
+    if(!checkClear(asphalt,road,s))continue;
+    const p=pointAtRoad(road,s);
+    for(const v of [-1.3,0,1.3])shape(p,[[-.5,v],[.35,v-.4],[.35,v+.4]]);
+    break;
+  }
+}
 export function createOfficialBasePaths(){
   const {nodes,edges}=coastalGraph();
   const roads=edges.map((e,i)=>{
@@ -321,6 +383,7 @@ export function createOfficialBasePaths(){
     return road;
   });
   gradeProfiles(roads,nodes);
+  addPlazaSlips(nodes,roads);
   return {nodes,roads};
 }
 export function createOfficialNetwork(){
@@ -355,7 +418,8 @@ export function createOfficialNetwork(){
     }
   }
   for(const node of nodes){
-    if(node.id===4){
+    if(node.merge)continue;
+    if(node.id===3||node.id===4){
       for(const entry of cornerFans(node,false))put(asphalt,entry);
       for(const entry of cornerFans(node,true))put(sidewalk,entry);
       continue;
@@ -437,6 +501,7 @@ export function createOfficialNetwork(){
     if(node.id===3)groups.push("plaza-pedestrians");
     if(groups.length)plans.push({id:node.id,groups,offset:node.id*6});
   }
+  for(const road of roads)if(road.oneWay)slipMarkings(road,asphalt,paint,crossings);
   // Do not let ordinary lane markings enter junction caps even when there
   // is too little room for a zebra crossing.
   for(const road of roads){
@@ -509,7 +574,7 @@ export function getRoadMapSpawn(id,network=getOfficialNetwork()){
   const target=OFFICIAL_SPAWNS.find(p=>p.id===id)??OFFICIAL_SPAWNS[0];
   let best=null,bestD=Infinity;
   for(const road of network.roads){
-    if(road.infill)continue;
+    if(road.infill||road.oneWay)continue;
     const start=Math.min(road.length*.35,Math.max(8,road.markStart+7));
     const end=Math.max(road.length*.65,Math.min(road.length-8,road.markEnd-7));
     for(const p of road.samples){
@@ -544,7 +609,7 @@ function dashPieces(seg,left,right,period,on,tag){
     if(to<=from)continue;
     // Interrupt lane paint at the pedestrian crossings.
     const mid=(from+to)*.5,start=road.id==='road-1'?140-AXIS:END-700;
-    const cross=road.kind==='diagonal'||road.kind==='arterial'?Infinity:road.kind==='avenue'?breaks.find(d=>Math.abs(mid-d)<6)??Infinity:
+    const cross=road.kind==='diagonal'||road.kind==='arterial'||road.kind==='slip'?Infinity:road.kind==='avenue'?breaks.find(d=>Math.abs(mid-d)<6)??Infinity:
       start+140*Math.round((mid-start)/140);
     const spans=to<=cross-2||from>=cross+2?[[from,to]]:[[from,cross-2],[cross+2,to]];
     for(const [l,r] of spans)if(r>l){
@@ -562,7 +627,7 @@ export function prepareOfficialRoadChunk(cx,cz,network=getOfficialNetwork()){
   const source=network.segments.get(key)??[],paint=network.paint.get(key)??[],humpPaint=network.humpPaint.get(key)??[];
   const signals=network.signalIndex.get(key)??[],lamps=network.lampIndex.get(key)??[],sourceBridges=network.bridgeIndex.get(key)??[];
   if(!all.length&&!sidewalk.length&&!source.length&&!paint.length&&!signals.length&&!lamps.length&&!sourceBridges.length&&!network.hasWalks?.(key))return null;
-  const compact=({road,a,b})=>({a,b,road:{id:road.id,kind:road.kind,width:road.width,sidewalk:road.sidewalk,lanes:road.lanes,markStart:road.markStart,markEnd:road.markEnd}});
+  const compact=({road,a,b})=>({a,b,road:{id:road.id,kind:road.kind,width:road.width,sidewalk:road.sidewalk,lanes:road.lanes,oneWay:road.oneWay,markStart:road.markStart,markEnd:road.markEnd}});
   const heights=new Float64Array((CHUNK_SIZE+1)**2),bumps=new Float32Array(heights.length),walks=new Float64Array(heights.length);
   for(let z=0;z<=CHUNK_SIZE;z++)for(let x=0;x<=CHUNK_SIZE;x++){
     const i=z*(CHUNK_SIZE+1)+x,wx=cx*CHUNK_SIZE+x,wz=cz*CHUNK_SIZE+z;
@@ -583,17 +648,31 @@ export function buildOfficialRoadChunk(input){
   };
   const white=[...paint],yellow=[...humpPaint];
   const surfaceAt=(x,z)=>heightAt(x,z,true);
+  const slipIds=new Set(segs.filter(s=>s.road.oneWay).map(s=>s.road.id));
+  const slips=all.filter(e=>slipIds.has(e.roadId)),through=all.filter(e=>!slipIds.has(e.roadId));
+  function edgePaint(seg,left,right){
+    const entries=dashPieces(seg,left,right,1e6,1e6,seg.road.id);
+    const masks=seg.road.oneWay?through:slips;
+    // At a merge, remove only the interrupted edge stripe. The through
+    // lane dividers stay in place, and the two independent ribbons connect.
+    return entries.flatMap(e=>{
+      let parts=[e.polygon];
+      for(const mask of masks){parts=parts.flatMap(p=>subtractConvex(p,mask.polygon));if(!parts.length)break;}
+      return parts.map(polygon=>({...e,polygon}));
+    });
+  }
   for(const seg of segs){
     if(seg.road.kind==='neighborhood')continue;
     const {road}=seg,half=road.width/2,solid=1e6;
     for(const side of [-1,1]){
       const edge=side*(half-.18);
-      white.push(...dashPieces(seg,edge-.06,edge+.06,solid,solid,road.id));
+      white.push(...edgePaint(seg,edge-.06,edge+.06));
       for(let i=1;i<road.lanes;i++){
         const line=side*(road.kind==='avenue'?ISLAND+LANE:i*half/road.lanes);
         white.push(...dashPieces(seg,line-.065,line+.065,7,3.1,road.id));
       }
     }
+    if(road.oneWay)continue;
     if(road.kind==='avenue'){
       for(const side of [-1,1]){
         const edge=side*(ISLAND+.12);

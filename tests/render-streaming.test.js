@@ -143,3 +143,45 @@ test('Orla e Luz: curvas tangentes nos dois cantos e calçadão contínuo',async
     assert.ok(g.asphalt.positions.every(Number.isFinite)&&g.sidewalk.positions.every(Number.isFinite));
   }
 });
+
+test('Praça da Luz: alças de mão única conectam faixas externas sem bloquear as cinco aproximações',async()=>{
+  const {pointAtRoad,canDriveRoadMap,officialDrivingHeight}=await import('../src/official-roads.js');
+  const {intersectConvex,pointInConvex}=await import('../src/road-surface.js');
+  const slips=network.roads.filter(r=>r.oneWay);
+  assert.equal(slips.length,2);
+  assert.deepEqual(slips.map(r=>[r.from.roadId,r.to.roadId]),[['road-9','road-2'],['road-10','road-4']]);
+  const stopApproaches=network.approaches.filter(a=>a.nodeId===3);
+  assert.equal(stopApproaches.length,5);
+  assert.ok(stopApproaches.every(a=>a.signal));
+  const painted=[...new Set([...network.paint.values()].flat())];
+  for(const r of slips){
+    assert.equal(r.lanes,1);assert.ok(r.width>=4);
+    assert.equal(network.nodes[r.a].merge.roadId,r.from.roadId);
+    assert.equal(network.nodes[r.b].merge.roadId,r.to.roadId);
+    for(const [link,p] of [[r.from,r.samples[0]],[r.to,r.samples.at(-1)]]){
+      const through=network.roads.find(road=>road.id===link.roadId),q=pointAtRoad(through,link.s);
+      assert.ok((p.tx*q.tx+p.tz*q.tz)*link.dir>.985);
+      assert.ok(Math.hypot(p.x-q.x,p.z-q.z)<through.width/2);
+    }
+    let separate=0;
+    for(let s=0;s<r.length;s+=3){
+      const p=pointAtRoad(r,s),c=chunkAt(p.x,p.z);
+      assert.ok(canDriveRoadMap({x:p.x,z:p.z,yaw:Math.atan2(p.tx,-p.tz)},undefined,network));
+      assert.ok(Number.isFinite(officialDrivingHeight(p.x,p.z,network)));
+      assert.ok(Math.hypot(p.x-70,p.z+600)>40);
+      if(!(network.asphalt.get(chunkKey(c.x,c.z))??[]).some(e=>e.roadId!==r.id&&pointInConvex(e.polygon,p.x,p.z)))separate+=3;
+    }
+    assert.ok(separate>r.length*.65);
+    assert.ok(painted.filter(e=>e.roadId===r.id).length>=12);
+    const mid=pointAtRoad(r,r.length/2),c=chunkAt(mid.x,mid.z);
+    const g=buildOfficialRoadChunk(prepareOfficialRoadChunk(c.x,c.z,network));
+    assert.ok(g.asphalt.indices.length&&g.white.indices.length);
+    assert.ok(g.asphalt.positions.every(Number.isFinite)&&g.white.positions.every(Number.isFinite));
+    for(const l of beachfrontLots(network)){
+      for(const k of new Set(r.samples.map(p=>{const c=chunkAt(p.x,p.z);return chunkKey(c.x,c.z);}))){
+        for(const e of network.segments.get(k)??[])if(e.road.id===r.id)
+          assert.equal(intersectConvex(l.lotPolygon,e.polygon).length,0);
+      }
+    }
+  }
+});
