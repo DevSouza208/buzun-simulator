@@ -1,4 +1,4 @@
-import { spring } from './comfort.js?v=0.0.103';
+import { spring } from './comfort.js?v=0.0.104';
 // Unidades do mundo: metros, segundos e radianos. A velocidade interna
 // é em m/s indicados no jogo; o deslocamento recebe um ganho apenas em baixa velocidade.
 // Cabeçalho 0 aponta para -Z; +PI/2 aponta para +X.

@@ -1,5 +1,5 @@
 import * as T from 'three';
-import { createFinish } from './finish.js?v=0.0.103';
+import { createFinish } from './finish.js?v=0.0.104';
 
 const options=[
   ['calmCamera','Câmera suave','Visão mais alta e distante, com atraso nas curvas e desfoque reduzido.'],
@@ -48,7 +48,7 @@ export function bindGraphics(mobile,hdr){
 }
 
 // One shared surface shader per material, including chunks streamed after a change.
-export function createGraphics(renderer,scene,camera,sun,sky,config,hdr){
+export function createGraphics(renderer,scene,camera,sun,sky,config,hdr,lighting){
   const finish=createFinish(renderer,camera,hdr);
   const reflected=new T.PerspectiveCamera(),plane=new T.Plane(),normal=new T.Vector3();
   const point=new T.Vector3(),dir=new T.Vector3(),clip=new T.Vector4(),q=new T.Vector4();
@@ -97,7 +97,11 @@ export function createGraphics(renderer,scene,camera,sun,sky,config,hdr){
   }
   function roadMaterial(mat,name){
     if(!['asphalt','sidewalk','sidewalks'].includes(name)||roadMode!=='true')return mat;
-    if(!originals.has(mat))originals.set(mat,surface(mat,name==='asphalt',uniforms));
+    if(!originals.has(mat)){
+      const replacement=surface(mat,name==='asphalt',uniforms);
+      lighting?.apply(replacement);
+      originals.set(mat,replacement);
+    }
     return originals.get(mat);
   }
   return function render(car,paused){
@@ -105,7 +109,7 @@ export function createGraphics(renderer,scene,camera,sun,sky,config,hdr){
     renderer.toneMapping=config.aces&&!post?T.ACESFilmicToneMapping:T.NoToneMapping;
     const next=[config.detail,config.coat,config.motion].join();
     if(previousCar!==car||mode!==next){
-      prepareCar(car,config);mode=next;previousCar=car;finish.reset();
+      prepareCar(car,config,lighting);mode=next;previousCar=car;finish.reset();
     }
     const road=config.normals||config.wet||config.mirror;
     const nextRoad=String(road);
@@ -223,7 +227,7 @@ function surface(base,asphalt,uniforms){
 // Split the Kenney atlas into paint, glazing, lamp lenses and remaining trim.
 // Keep the original index for restoring the low-cost model on demand.
 const bodyIndices=new WeakMap();
-function prepareCar(car,config){
+function prepareCar(car,config,lighting){
   const body=car.getObjectByName('body')??(car.name?car.userData.shell.getObjectByName(car.name):null);
   const parts=[];
   car.traverse(o=>{if(o.isMesh&&o.name!=='vehicle-lenses')parts.push(o)});
@@ -244,7 +248,7 @@ function prepareCar(car,config){
           '#include <opaque_fragment>\ngl_FragColor.a=.4;')};
         mat.customProgramCacheKey=()=>'moving-car';
       }
-      return mat;
+      return lighting?.apply(mat)??mat;
     };
     const trim=mark(new T.MeshLambertMaterial(plain));
     for(const m of old)expired.add(m);

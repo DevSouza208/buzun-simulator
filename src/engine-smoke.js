@@ -1,8 +1,11 @@
 import * as THREE from 'https://cdn.jsdelivr.net/npm/three@0.180.0/build/three.module.js';
 
 // Single batch of world-space puffs. No textures or per-frame allocations.
-export function createEngineSmoke(scene){
-  const count=28;
+export function createEngineSmoke(scene,camera){
+  // Only the driving camera sees damage FX. Avoid a second pass in wet roads.
+  const layer=6;
+  camera.layers.enable(layer);
+  const count=10;
   const particles=Array.from({length:count},()=>({
     pos:new THREE.Vector3(),drift:new THREE.Vector3(),age:0,life:0
   }));
@@ -24,10 +27,13 @@ export function createEngineSmoke(scene){
       varying vec2 tint;
       void main(){
         vec4 view=modelViewMatrix*vec4(centerSize.xyz,1.);
-        view.xy+=position.xy*centerSize.w;
+        // Cap projected radius and fade out before the camera enters the plume.
+        float depth=-view.z;
+        float radius=min(centerSize.w,max(0.,depth)*.18/projectionMatrix[1][1]);
+        view.xy+=position.xy*radius;
         gl_Position=projectionMatrix*view;
         offset=position.xy;
-        tint=shade;
+        tint=vec2(shade.x,shade.y*smoothstep(1.,3.,depth));
       }`,
     fragmentShader:`
       varying vec2 offset;
@@ -39,6 +45,7 @@ export function createEngineSmoke(scene){
       }`
   });
   const cloud=new THREE.Mesh(geometry,material);
+  cloud.layers.set(layer);
   cloud.frustumCulled=false;
   cloud.visible=false;
   scene.add(cloud);
@@ -57,6 +64,7 @@ export function createEngineSmoke(scene){
         #include <colorspace_fragment>
       }`
   }));
+  flame.layers.set(layer);
   flame.visible=false;scene.add(flame);
   let next=0,credit=0;
   return function update(car,vehicle,health,speed,dt,night,bloom=false){
@@ -79,13 +87,13 @@ export function createEngineSmoke(scene){
     const rear=vehicle.id.startsWith('kart-')||vehicle.id.startsWith('race');
     const forward=(vehicle.centerForward??0)+(rear?-.34:.36)*vehicle.length;
     const height=vehicle.height*(rear ? .48 : .57);
-    credit+=dt*(2+severity*15);
+    credit+=dt*(1.8+severity*5.2);
     while(credit>=1){
       credit--;
       const p=particles[next];
       next=(next+1)%count;
       p.age=0;
-      p.life=1.25+Math.random()*.65;
+      p.life=1.1+Math.random()*.32;
       p.pos.set((Math.random()-.5)*vehicle.width*.23,height,-forward)
         .applyQuaternion(car.quaternion).add(car.position);
       p.drift.set((Math.random()-.5)*.8,1.1+Math.random()*.65,-speed*.53)
@@ -99,8 +107,9 @@ export function createEngineSmoke(scene){
       p.pos.addScaledVector(p.drift,dt);
       const drag=Math.exp(-1.25*dt);
       p.drift.x*=drag;p.drift.z*=drag;
-      const size=(.14+t*.79)*(.8+severity*.55);
-      const alpha=(.15+severity*.5)*Math.min(1,8*t)*(1-t)*(1-t);
+      const size=(.16+t*.60)*(.85+severity*.25);
+      const alpha=(.24+severity*.59)*Math.min(1,9*t)*(1-t)*(1-t);
+      if(alpha<.016 || p.pos.distanceToSquared(camera.position)<1)continue;
       centers.setXYZW(active,p.pos.x,p.pos.y,p.pos.z,size);
       shades.setXY(active,(.52-.475*severity)*(1-.68*night),alpha);
       active++;

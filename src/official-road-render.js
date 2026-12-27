@@ -1,11 +1,12 @@
-import {walkContacts} from './walk-network.js?v=0.0.103';
-import {pointInConvex} from './road-surface.js?v=0.0.103';
+import {streetLighting,lampCenter} from './street-lighting.js?v=0.0.104';
+import {walkContacts} from './walk-network.js?v=0.0.104';
+import {pointInConvex} from './road-surface.js?v=0.0.104';
 import * as THREE from 'https://cdn.jsdelivr.net/npm/three@0.180.0/build/three.module.js';
-import { createChunkStream,chunkAt,chunkKey } from './chunks.js?v=0.0.103';
-import { officialRoadChunk,officialDrivingHeight,officialRoadBase,PAVEMENT_LIFT } from './official-roads.js?v=0.0.103';
-import { createRoadWorker } from './road-worker-client.js?v=0.0.103';
-import { createTrafficSignals } from './traffic-signals.js?v=0.0.103';
-import { officialTerrainHeight } from './official-map.js?v=0.0.103';
+import { createChunkStream,chunkAt,chunkKey } from './chunks.js?v=0.0.104';
+import { officialRoadChunk,officialDrivingHeight,officialRoadBase,PAVEMENT_LIFT } from './official-roads.js?v=0.0.104';
+import { createRoadWorker } from './road-worker-client.js?v=0.0.104';
+import { createTrafficSignals } from './traffic-signals.js?v=0.0.104';
+import { officialTerrainHeight } from './official-map.js?v=0.0.104';
 
 // The same material/geometry resources are reused by every active chunk.
 // A shared world-aligned tile keeps the wave continuous at chunk seams.
@@ -43,15 +44,9 @@ export function createOfficialRoadRender(scene,network){
   const sharedMaterials=new Set([...Object.values(materials),metal,concrete,lampMaterial]),sharedGeometries=new Set([box,cylinder]);
   const helper=new THREE.Object3D();
   const activeSignals=new Set();
-  let time=0,night=0;
-  const lampChunks=new Map();
-  const lightPool=Array.from({length:4},()=>{const l=new THREE.SpotLight('#ffe8b0',0,24,Math.PI/3.2,.85,2);scene.add(l,l.target);return l;});
-  function updateLamps(x,z){
-    const nearby=[];
-    if(night>.001)for(const lamps of lampChunks.values())for(const p of lamps){const d=(p[0]-x)**2+(p[2]-z)**2;if(d<65**2)nearby.push({p,d});}
-    nearby.sort((a,b)=>a.d-b.d);
-    lightPool.forEach((l,i)=>{const p=nearby[i]?.p;l.intensity=p?480*night:0;if(p){l.position.set(p[0],p[1]-.12,p[2]);l.target.position.set(p[0],p[1]-6,p[2]);}});
-  }
+  let time=0;
+  const lighting=streetLighting(network);
+  for(const mat of [...Object.values(materials),metal,concrete])lighting.apply(mat);
   function mesh(parent,name,data){
     if(!data.indices.length)return;
     const geometry=new THREE.BufferGeometry();
@@ -84,7 +79,8 @@ export function createOfficialRoadRender(scene,network){
       const inwardX=p.tz*p.side,inwardZ=-p.tx*p.side;
       const yaw=Math.atan2(inwardX,inwardZ);
       arms.push({pos:[p.x+inwardX*.75,ground+height,p.z+inwardZ*.75],scale:[.12,.12,1.5],yaw});
-      heads.push({pos:[p.x+inwardX*1.55,ground+height-.06,p.z+inwardZ*1.55],scale:[.43,.14,.72],yaw});
+      const [hx,hz]=lampCenter(p);
+      heads.push({pos:[hx,ground+height-.06,hz],scale:[.43,.14,.72],yaw});
     }
     for(const {road,a,b} of data.bridges){
       const width=road.width/2+road.sidewalk-.18;
@@ -104,7 +100,6 @@ export function createOfficialRoadRender(scene,network){
         if(deck-bottom>1)piers.push({pos:[x,(deck+bottom)/2,z],scale:[2.2,deck-bottom,2.2]});
       }
     }
-    lampChunks.set(parent,heads.map(h=>h.pos));
     instances(parent,'streetlight-poles',cylinder,metal,poles);
     instances(parent,'streetlight-arms',box,metal,arms);
     instances(parent,'streetlight-heads',box,lampMaterial,heads);
@@ -136,7 +131,6 @@ export function createOfficialRoadRender(scene,network){
     dispose(chunk){
       if(!chunk)return;
       contacts.delete(chunk.key);
-      lampChunks.delete(chunk.root);
       if(chunk.signals)activeSignals.delete(chunk.signals);
       group.remove(chunk.root);
       chunk.root.traverse(obj=>{
@@ -156,10 +150,11 @@ export function createOfficialRoadRender(scene,network){
       return y===undefined?Math.max(terrain(x,z),officialDrivingHeight(x,z,network)):terrain(x,z);
     },
     invalidate:stream.invalidate,
-    update(x,z,radius){updateLamps(x,z);return stream.update(x,z,radius);},pump:stream.pump,
+    update(x,z,radius){return stream.update(x,z,radius);},pump:stream.pump,
     get remaining(){return stream.remaining;},get targetSize(){return stream.targetSize;},get size(){return stream.size;},
-    setNight(amount){night=amount;lampMaterial.emissive.set('#ffe8b0');lampMaterial.emissiveIntensity=2.2*amount;},
+    lighting,
+    setNight(amount){lighting.setNight(amount);lampMaterial.emissive.set('#ffe8b0');lampMaterial.emissiveIntensity=2.2*amount;},
     tick(dt){if(dt>0){time+=dt;for(const s of activeSignals)s.update(dt);}},
-    dispose(){for(const l of lightPool){scene.remove(l,l.target);l.dispose();}lampChunks.clear();stream.clear();worker.dispose();scene.remove(group);for(const g of sharedGeometries)g.dispose();for(const m of sharedMaterials)m.dispose();},
+    dispose(){lighting.dispose();stream.clear();worker.dispose();scene.remove(group);for(const g of sharedGeometries)g.dispose();for(const m of sharedMaterials)m.dispose();},
   };
 }
