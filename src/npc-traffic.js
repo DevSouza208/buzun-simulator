@@ -1,11 +1,11 @@
 // Pure traffic network and bounded simulator. Distances are world metres;
 // limits are authored in dashboard km/h, converted with the same driving curve.
-import {pointAtRoad} from './official-roads.js?v=0.0.126';
-import {chunkAt,chunkKey} from './chunks.js?v=0.0.126';
-import {pointInConvex,intersectConvex} from './road-surface.js?v=0.0.126';
-import {rectangle} from './city-layout.js?v=0.0.126';
-import {lightAt} from './traffic.js?v=0.0.126';
-import {gameKphToWorldKph} from './driving.js?v=0.0.126';
+import {pointAtRoad} from './official-roads.js?v=0.0.127';
+import {chunkAt,chunkKey} from './chunks.js?v=0.0.127';
+import {pointInConvex,intersectConvex} from './road-surface.js?v=0.0.127';
+import {rectangle} from './city-layout.js?v=0.0.127';
+import {lightAt} from './traffic.js?v=0.0.127';
+import {gameKphToWorldKph} from './driving.js?v=0.0.127';
 
 const clamp=(v,a,b)=>Math.max(a,Math.min(b,v));
 const mix=(a,b,t)=>a+(b-a)*t;
@@ -84,6 +84,7 @@ export function buildTrafficGraph(network){
           const lane={id:r.id+':'+dir+':'+index+':'+j,kind:'lane',road:r,dir,index,startS,endS,length,offset,
             limit:world(TRAFFIC_LIMITS[r.kind]??30),next:[],humps:[]};
           for(const h of network.humps??[])if(h.roadId===r.id&&h.s>=Math.min(startS,endS)&&h.s<=Math.max(startS,endS))lane.humps.push((h.s-startS)*dir);
+          if(Number.isFinite(r.stopS)&&r.stopS>=Math.min(startS,endS)&&r.stopS<=Math.max(startS,endS))lane.stopAt=(r.stopS-startS)*dir;
           lanes.push(lane);add(byRoad,r.id,lane);
           if(previous)previous.next.push({to:lane,turn:0});
           else if(!r.oneWay)add(outgoing,dir===1?r.a:r.b,lane);
@@ -168,7 +169,7 @@ export function createTrafficSimulation(graph,{maxCars=24,random=Math.random}={}
     return p;
   }
   function addCar(lane,t,speed=0){
-    const car={id:++serial,lane,t,speed,profile:DRIVER_PROFILES[Math.floor(random()*DRIVER_PROFILES.length)],color:Math.floor(random()*8),decision:3+random()*7,signal:0,braking:false,planned:null,change:null,stalled:0};
+    const car={id:++serial,lane,t,speed,profile:DRIVER_PROFILES[Math.floor(random()*DRIVER_PROFILES.length)],color:Math.floor(random()*8),decision:3+random()*7,signal:0,braking:false,planned:null,change:null,stalled:0,stopTimer:0,stopSatisfied:false};
     Object.assign(car,pose(car));car.prev={x:car.x,z:car.z,yaw:car.yaw};choose(car);cars.push(car);return car;
   }
   function remove(i){cars.splice(i,1);}
@@ -221,7 +222,10 @@ export function createTrafficSimulation(graph,{maxCars=24,random=Math.random}={}
       const angle=Math.acos(clamp(here.tx*ahead.tx+here.tz*ahead.tz,-1,1));
       if(angle>.08)desired=Math.min(desired,Math.sqrt(3*d/angle));
     }
-    if(!allowed(car,edge,signalTime,player))stop=Math.max(0,remain-2.6);
+    const hasStop=Number.isFinite(lane.stopAt),atStop=hasStop?Math.max(0,lane.stopAt-2.6):null;
+    if(hasStop&&(!car.stopSatisfied||!allowed(car,edge,signalTime,player)&&car.t<=atStop+.1))
+      stop=Math.max(0,atStop-car.t);
+    else if(!allowed(car,edge,signalTime,player))stop=Math.max(0,remain-2.6);
     else desired=Math.min(desired,Math.sqrt(edge.to.limit**2+2*profile.brake*Math.max(0,remain-1)));
     if(Number.isFinite(stop))desired=Math.min(desired,Math.sqrt(2*profile.brake*stop));
     // Local following and player detection: use forward projection instead of
@@ -242,7 +246,7 @@ export function createTrafficSimulation(graph,{maxCars=24,random=Math.random}={}
     time+=h;
     for(const car of cars){
       car.prev={x:car.x,z:car.z,yaw:car.yaw};
-      const prior={lane:car.lane,t:car.t,planned:car.planned,change:car.change?{...car.change}:null};
+      const prior={lane:car.lane,t:car.t,planned:car.planned,change:car.change?{...car.change}:null,stopTimer:car.stopTimer,stopSatisfied:car.stopSatisfied};
       car.decision-=h;
       if(car.decision<=0){car.decision=4+random()*8;if(random()<.6)changeLane(car,player);}
       if(car.change){
@@ -250,6 +254,11 @@ export function createTrafficSimulation(graph,{maxCars=24,random=Math.random}={}
         if(car.change.elapsed>=car.change.duration){car.lane=car.change.to;car.change=null;choose(car);}
       }
       if(!car.change)car.signal=car.lane.kind==='turn'?car.lane.turn:car.planned&&car.lane.length-car.t<Math.max(30,car.speed*2.4)?car.planned.turn:0;
+      if(Number.isFinite(car.lane.stopAt)&&!car.stopSatisfied){
+        const at=car.lane.stopAt-2.6;
+        if(car.t>=at-.15&&car.speed<.15){car.stopTimer+=h;if(car.stopTimer>=.9)car.stopSatisfied=true;}
+        else car.stopTimer=0;
+      }
       const {desired,stop}=targetSpeed(car,player,signalTime),before=car.speed;
       car.speed=clamp(desired,Math.max(0,before-car.profile.brake*h),before+car.profile.accel*h);
       let move=Math.min((before+car.speed)*h/2,stop);
@@ -259,7 +268,7 @@ export function createTrafficSimulation(graph,{maxCars=24,random=Math.random}={}
         if(move<remaining){car.t+=move;break;}
         const edge=car.planned;
         if(!allowed(car,edge,signalTime,player)){car.t=Math.min(car.t,car.lane.length-.01);car.speed=0;break;}
-        car.lane=edge.to;car.t=0;move-=remaining;car.change=null;
+        car.lane=edge.to;car.t=0;move-=remaining;car.change=null;car.stopTimer=0;car.stopSatisfied=false;
         choose(car);
       }
       const next=pose(car);
@@ -275,14 +284,28 @@ export function createTrafficSimulation(graph,{maxCars=24,random=Math.random}={}
       car.stalled=car.speed<.2&&!car.planned?car.stalled+h:0;
     }
   }
-  function populate(player,radius,initial=false){
+  function travelWindow(player,radius,visibleDistance){
+    const speed=Math.abs(world((player.speed??0)*3.6)),yaw=player.yaw+(player.speed<0?Math.PI:0);
+    const fx=Math.sin(yaw),fz=-Math.cos(yaw),visible=Math.max(0,visibleDistance);
+    return {speed,fx,fz,visible,outer:Math.min(500,Math.max(radius+30,visible+65+speed*3))};
+  }
+  function populate(player,radius,window,initial=false){
     if(!player)return;
     const target=Math.min(maxCars,Math.max(3,Math.round(radius/12)));
-    const choices=graph.spawnPoints.filter(p=>{
-      const d=dist(p,player),away=Math.min(45,radius*.5);
-      return d>away&&d<radius*.94&&p.lane.next.length;
+    let choices=graph.spawnPoints.filter(p=>{
+      if(!p.lane.next.length)return false;
+      const dx=p.x-player.x,dz=p.z-player.z,d=Math.hypot(dx,dz);
+      if(initial)return d>Math.min(30,radius*.45)&&d<radius*.95;
+      const ahead=dx*window.fx+dz*window.fz>d*.2;
+      const lead=ahead?Math.min(160,window.speed*2):0;
+      // Fog/camera safety margin plus a speed-dependent approach corridor.
+      return d>window.visible+24+lead&&d<window.outer;
     });
-    const attempts=initial?Math.min(8,target):1;
+    if(!initial&&window.speed>5){
+      const forward=choices.filter(p=>(p.x-player.x)*window.fx+(p.z-player.z)*window.fz>dist(p,player)*.2);
+      if(forward.length)choices=forward;
+    }
+    const attempts=initial?Math.min(8,target):window.speed>12?3:1;
     for(let i=0;i<attempts&&cars.length<target&&choices.length;i++){
       for(let j=0;j<15;j++){
         const p=choices[Math.floor(random()*choices.length)];
@@ -291,11 +314,20 @@ export function createTrafficSimulation(graph,{maxCars=24,random=Math.random}={}
       }
     }
   }
-  function update(dt,player,radius,signalTime){
+  function prime(player,radius,visibleDistance=radius*.6){
+    // Only called behind the opaque loading overlay, never while driving.
+    if(!cars.length)populate(player,radius,travelWindow(player,radius,visibleDistance),true);
+  }
+  function update(dt,player,radius,signalTime,visibleDistance=radius*.6){
     if(!player)return;
-    for(let i=cars.length-1;i>=0;i--)if(dist(cars[i],player)>radius+40||cars[i].stalled>18&&dist(cars[i],player)>25)remove(i);
+    const window=travelWindow(player,radius,visibleDistance);
+    for(let i=cars.length-1;i>=0;i--){
+      const c=cars[i],dx=c.x-player.x,dz=c.z-player.z,d=Math.hypot(dx,dz),behind=dx*window.fx+dz*window.fz< -d*.25;
+      if(d>window.outer+30||behind&&d>window.visible+65||c.stalled>18&&d>window.visible+24)remove(i);
+    }
     spawnClock+=dt;
-    if(spawnClock>=1){populate(player,radius,cars.length===0);spawnClock=0;}
+    const interval=window.speed>12?.45:1;
+    if(spawnClock>=interval){populate(player,radius,window);spawnClock=0;}
     acc+=Math.min(.5,Math.max(0,dt));
     while(acc>=FIXED){acc-=FIXED;step(FIXED,player,signalTime-acc);}
   }
@@ -304,5 +336,5 @@ export function createTrafficSimulation(graph,{maxCars=24,random=Math.random}={}
     Object.assign(state,{x:previous.x,z:previous.z,yaw:previous.yaw,distance:previous.distance,speed:0,yawRate:0,driveAcceleration:0,longitudinalAcceleration:0});
     return true;
   }
-  return {cars,addCar,step,update,clear,stopPlayer,get blend(){return clamp(acc/FIXED,0,1)},get time(){return time}};
+  return {cars,addCar,step,update,prime,clear,stopPlayer,get blend(){return clamp(acc/FIXED,0,1)},get time(){return time}};
 }

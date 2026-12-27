@@ -1,13 +1,13 @@
-import {PROMENADE} from './orla.js?v=0.0.126';
-import {streetLighting,lampCenter} from './street-lighting.js?v=0.0.126';
-import {walkContacts} from './walk-network.js?v=0.0.126';
-import {pointInConvex} from './road-surface.js?v=0.0.126';
+import {PROMENADE} from './orla.js?v=0.0.127';
+import {streetLighting,lampCenter} from './street-lighting.js?v=0.0.127';
+import {walkContacts} from './walk-network.js?v=0.0.127';
+import {pointInConvex} from './road-surface.js?v=0.0.127';
 import * as THREE from 'https://cdn.jsdelivr.net/npm/three@0.180.0/build/three.module.js';
-import { createChunkStream,chunkAt,chunkKey } from './chunks.js?v=0.0.126';
-import { officialRoadChunk,officialDrivingHeight,officialRoadBase,PAVEMENT_LIFT } from './official-roads.js?v=0.0.126';
-import { createRoadWorker } from './road-worker-client.js?v=0.0.126';
-import { createTrafficSignals } from './traffic-signals.js?v=0.0.126';
-import { officialTerrainHeight } from './official-map.js?v=0.0.126';
+import { createChunkStream,chunkAt,chunkKey } from './chunks.js?v=0.0.127';
+import { officialRoadChunk,officialDrivingHeight,officialRoadBase,PAVEMENT_LIFT } from './official-roads.js?v=0.0.127';
+import { createRoadWorker } from './road-worker-client.js?v=0.0.127';
+import { createTrafficSignals } from './traffic-signals.js?v=0.0.127';
+import { officialTerrainHeight } from './official-map.js?v=0.0.127';
 
 // The same material/geometry resources are reused by every active chunk.
 // A shared world-aligned tile keeps the wave continuous at chunk seams.
@@ -27,6 +27,19 @@ function promenadeTile(){
   tile.wrapS=THREE.RepeatWrapping;tile.colorSpace=THREE.SRGBColorSpace;
   return tile;
 }
+function stopSignTexture(){
+  const canvas=document.createElement('canvas');canvas.width=canvas.height=128;
+  const ctx=canvas.getContext('2d');
+  const octagon=r=>{ctx.beginPath();for(let i=0;i<8;i++){
+    const a=Math.PI/8+i*Math.PI/4,x=64+Math.cos(a)*r,y=64+Math.sin(a)*r;
+    if(i)ctx.lineTo(x,y);else ctx.moveTo(x,y);
+  }ctx.closePath();};
+  octagon(63);ctx.fillStyle='#ad211e';ctx.fill();
+  octagon(59);ctx.fillStyle='#fff7ed';ctx.fill();
+  octagon(53);ctx.fillStyle='#c12420';ctx.fill();
+  ctx.fillStyle='#fff';ctx.font='bold 33px Arial, sans-serif';ctx.textAlign='center';ctx.textBaseline='middle';ctx.fillText('PARE',64,65);
+  const texture=new THREE.CanvasTexture(canvas);texture.colorSpace=THREE.SRGBColorSpace;return texture;
+}
 export function createOfficialRoadRender(scene,network){
   const group=new THREE.Group();group.name='official-road-chunks';scene.add(group);
   const palette={asphalt:'#42494a',sidewalk:'#b9b9ab',white:'#f1f0df',yellow:'#e0b953'};
@@ -42,7 +55,9 @@ export function createOfficialRoadRender(scene,network){
     shader.fragmentShader=shader.fragmentShader.replace('#include <opaque_fragment>',
       '#include <opaque_fragment>\nif(totalEmissiveRadiance.r>1.)gl_FragColor.a=.7;');
   };
-  const sharedMaterials=new Set([...Object.values(materials),metal,concrete,lampMaterial]),sharedGeometries=new Set([box,cylinder]);
+  const stopTexture=stopSignTexture(),stopFace=new THREE.MeshLambertMaterial({map:stopTexture,transparent:true,alphaTest:.5});
+  const stopPlane=new THREE.PlaneGeometry(.84,.84),stopBack=new THREE.CylinderGeometry(.413,.413,.035,8).rotateX(Math.PI/2).rotateZ(Math.PI/8);
+  const sharedMaterials=new Set([...Object.values(materials),metal,concrete,lampMaterial,stopFace]),sharedGeometries=new Set([box,cylinder,stopPlane,stopBack]);
   const helper=new THREE.Object3D();
   const activeSignals=new Set();
   let time=0;
@@ -101,6 +116,13 @@ export function createOfficialRoadRender(scene,network){
         if(deck-bottom>1)piers.push({pos:[x,(deck+bottom)/2,z],scale:[2.2,deck-bottom,2.2]});
       }
     }
+    for(const p of data.stops??[]){
+      const ground=officialDrivingHeight(p.x,p.z,network),yaw=Math.atan2(-p.tx,-p.tz);
+      poles.push({pos:[p.x,ground+1.2,p.z],scale:[.075,2.4,.075]});
+      const back=new THREE.Mesh(stopBack,metal);back.position.set(p.x,ground+2.35,p.z);back.rotation.y=yaw;parent.add(back);
+      const face=new THREE.Mesh(stopPlane,stopFace);face.name='stop-sign-pare';
+      face.position.set(p.x-p.tx*.022,ground+2.35,p.z-p.tz*.022);face.rotation.y=yaw;parent.add(face);
+    }
     instances(parent,'streetlight-poles',cylinder,metal,poles);
     instances(parent,'streetlight-arms',box,metal,arms);
     instances(parent,'streetlight-heads',box,lampMaterial,heads);
@@ -157,7 +179,7 @@ export function createOfficialRoadRender(scene,network){
     setNight(amount){lighting.setNight(amount);lampMaterial.emissive.set('#ffe8b0');lampMaterial.emissiveIntensity=2.2*amount;},
     get signalTime(){return time;},
     tick(dt){if(dt>0){time+=dt;for(const s of activeSignals)s.update(dt);}},
-    dispose(){lighting.dispose();stream.clear();worker.dispose();scene.remove(group);for(const g of sharedGeometries)g.dispose();for(const m of sharedMaterials)m.dispose();},
+    dispose(){lighting.dispose();stream.clear();worker.dispose();scene.remove(group);stopTexture.dispose();for(const g of sharedGeometries)g.dispose();for(const m of sharedMaterials)m.dispose();},
   };
 }
 

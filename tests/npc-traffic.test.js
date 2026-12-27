@@ -62,7 +62,7 @@ test('motoristas preservam distância, freiam para lombada e não ultrapassam li
 
 test('simulação limitada, determinística e capaz de atravessar a praça sem acumular carros',()=>{
   const sim=createTrafficSimulation(graph,{maxCars:16,random:seedRandom()});
-  const player={x:10,z:-555,yaw:0,speed:0};let turns=0,changes=0;
+  const player={x:10,z:-555,yaw:0,speed:0};let turns=0,changes=0;sim.prime(player,140);
   for(let i=0;i<1800;i++){
     sim.update(.1,player,140,i*.1);
     assert.ok(sim.cars.length<=16);
@@ -77,4 +77,44 @@ test('simulação limitada, determinística e capaz de atravessar a praça sem a
   sim.update(.1,{x:750,z:0,yaw:0,speed:0},140,181);
   assert.ok(sim.cars.every(c=>!before.includes(c.id)));
   sim.clear();assert.equal(sim.cars.length,0);
+});
+
+test('alça da praça tem lombada física, placa PARE e espera obrigatória antes de entrar',async()=>{
+  const {officialRoadBase,officialRoadSurfaceHeight,pointAtRoad,prepareOfficialRoadChunk,buildOfficialRoadChunk}=await import('../src/official-roads.js');
+  const lane=graph.lanes.find(l=>l.road.oneWay),road=lane.road;
+  assert.ok(Number.isFinite(road.stopS)&&Number.isFinite(road.humpS));
+  assert.ok(road.humpS+8<road.stopS&&road.stopS<road.length-8);
+  const p=pointAtRoad(road,road.humpS),rise=officialRoadSurfaceHeight(p.x,p.z,network)-officialRoadBase(p.x,p.z,network);
+  assert.ok(rise>.12&&rise<.18);
+  const signs=[...network.stopIndex.values()].flat();assert.equal(signs.length,1);assert.equal(signs[0].roadId,road.id);
+  assert.equal(asphalt(signs[0].x,signs[0].z),false);
+  const c=chunkAt(signs[0].x,signs[0].z),g=buildOfficialRoadChunk(prepareOfficialRoadChunk(c.x,c.z,network));
+  assert.equal(g.stops.length,1);
+  const sim=createTrafficSimulation(graph,{random:()=>.2}),car=sim.addCar(lane,15,8);car.decision=1e6;
+  let waiting=0,passed=false;
+  for(let i=0;i<300;i++){
+    sim.step(.1,null,100);
+    if(car.lane===lane&&car.t>=lane.stopAt-2.8&&car.t<=lane.stopAt-2.4&&car.speed<.15)waiting++;
+    if(car.lane!==lane){passed=true;break;}
+  }
+  assert.ok(waiting>=9&&passed);
+});
+
+test('streaming de tráfego antecipa geração fora da neblina, inclusive acelerando',()=>{
+  const sim=createTrafficSimulation(graph,{maxCars:16,random:seedRandom()});
+  const visible=85;
+  for(const kph of [0,40,90,140]){
+    sim.clear();
+    const player={x:-250,z:0,yaw:Math.PI/2,speed:kph/3.6};
+    sim.update(0,player,140,0,visible);
+    assert.ok(sim.cars.length>0);
+    for(const car of sim.cars){
+      const d=Math.hypot(car.x-player.x,car.z-player.z);
+      assert.ok(d>visible+24);
+      if(kph>40){assert.ok(car.x>player.x);assert.ok(d>visible+100);}
+    }
+  }
+  sim.clear();const player={x:0,z:0,yaw:Math.PI/2,speed:0};
+  sim.prime(player,140,visible);
+  assert.ok(sim.cars.length>0&&sim.cars.some(c=>Math.hypot(c.x-player.x,c.z-player.z)<visible));
 });

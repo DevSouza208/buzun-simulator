@@ -1,8 +1,8 @@
 // All AI cars share a handful of instanced meshes (no vehicle-by-vehicle
 // geometries, materials, shadows, lights or downloads).
 import * as THREE from 'https://cdn.jsdelivr.net/npm/three@0.180.0/build/three.module.js';
-import {buildTrafficGraph,createTrafficSimulation} from './npc-traffic.js?v=0.0.126';
-import {officialDrivingHeight} from './official-roads.js?v=0.0.126';
+import {buildTrafficGraph,createTrafficSimulation} from './npc-traffic.js?v=0.0.127';
+import {officialDrivingHeight} from './official-roads.js?v=0.0.127';
 const PAINT=[0x748b9d,0xf0eee7,0x9f342f,0x59645d,0x2f516c,0xbaa16d,0x373c43,0x86a6a7];
 export function createNpcTraffic(scene,network,{mobile=false}={}){
   const limit=mobile?12:26,sim=createTrafficSimulation(buildTrafficGraph(network),{maxCars:limit});
@@ -25,15 +25,18 @@ export function createNpcTraffic(scene,network,{mobile=false}={}){
     helper.scale.set(w,h,d);helper.updateMatrix();m.setMatrixAt(i,helper.matrix);
     if(paint!==undefined)m.setColorAt(i,color.set(paint));
   }
-  function update(dt,player,renderDistance,signalTime,enabled,night){
+  const radiusFor=distance=>Math.max(55,Math.min(240,(distance-.4)*32));
+  function update(dt,player,renderDistance,signalTime,enabled,night,visibleDistance,loading=false){
     if(!enabled){if(sim.cars.length)sim.clear();for(const m of meshes)m.count=0;return;}
-    const radius=Math.max(55,Math.min(240,(renderDistance-.4)*32));
-    sim.update(dt,player,radius,signalTime);
+    const radius=radiusFor(renderDistance);
+    if(loading)sim.prime(player,radius,visibleDistance);
+    else sim.update(dt,player,radius,signalTime,visibleDistance);
     const blink=Math.floor(sim.time*2.8)%2===0,alpha=sim.blend;
     let i=0;
     for(const car of sim.cars){
       const p=car.prev??car,x=p.x+(car.x-p.x)*alpha,z=p.z+(car.z-p.z)*alpha;
       const yaw=p.yaw+Math.atan2(Math.sin(car.yaw-p.yaw),Math.cos(car.yaw-p.yaw))*alpha;
+      if(Math.hypot(x-player.x,z-player.z)>visibleDistance+24)continue;
       // No terrain/mesh lookup for distant cars; keep height cached between ticks.
       if(car.heightX!==car.x||car.heightZ!==car.z){car.heightX=car.x;car.heightZ=car.z;car.height=officialDrivingHeight(car.x,car.z,network);}
       if(!Number.isFinite(car.height))continue;
