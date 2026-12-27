@@ -1,7 +1,7 @@
-import { normalizeRenderDistance, DEFAULT_RENDER_DISTANCE, CHUNK_SIZE, chunkCount } from './chunks.js?v=0.0.128';
-import { bindBindingSettings } from './binding-settings.js?v=0.0.128';
-import { getBindings,saveBindings } from './bindings.js?v=0.0.128';
-import { normalizeControls, DEFAULT_CONTROLS } from './wheel.js?v=0.0.128';
+import { normalizeRenderDistance, DEFAULT_RENDER_DISTANCE, CHUNK_SIZE, chunkCount } from './chunks.js?v=0.0.129';
+import { bindBindingSettings } from './binding-settings.js?v=0.0.129';
+import { getBindings,saveBindings } from './bindings.js?v=0.0.129';
+import { normalizeControls, DEFAULT_CONTROLS } from './wheel.js?v=0.0.129';
 
 export const CONTROLS_STORAGE_KEY = 'buzun.controls';
 export function loadControls(storage) {

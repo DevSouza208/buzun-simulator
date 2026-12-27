@@ -1,11 +1,13 @@
 // Pure traffic network and bounded simulator. Distances are world metres;
 // limits are authored in dashboard km/h, converted with the same driving curve.
-import {pointAtRoad} from './official-roads.js?v=0.0.128';
-import {chunkAt,chunkKey} from './chunks.js?v=0.0.128';
-import {pointInConvex,intersectConvex} from './road-surface.js?v=0.0.128';
-import {rectangle} from './city-layout.js?v=0.0.128';
-import {lightAt} from './traffic.js?v=0.0.128';
-import {gameKphToWorldKph} from './driving.js?v=0.0.128';
+import {pointAtRoad} from './official-roads.js?v=0.0.129';
+import {chunkAt,chunkKey} from './chunks.js?v=0.0.129';
+import {pointInConvex,intersectConvex} from './road-surface.js?v=0.0.129';
+import {rectangle} from './city-layout.js?v=0.0.129';
+import {lightAt} from './traffic.js?v=0.0.129';
+import {gameKphToWorldKph,worldKphToGameKph} from './driving.js?v=0.0.129';
+
+import {collisionBody,bodyPosition,resolveVehicleContact} from './vehicle-collision.js?v=0.0.129';
 
 const clamp=(v,a,b)=>Math.max(a,Math.min(b,v));
 const mix=(a,b,t)=>a+(b-a)*t;
@@ -156,7 +158,7 @@ const occupied=(a,b,padding=0)=>{
     rectangle(b.x,b.z,-b.yaw,bv?.width??CAR_WIDTH,(bv?.length??CAR_LENGTH)+padding)).length>0;
 };
 export function createTrafficSimulation(graph,{maxCars=24,random=Math.random}={}){
-  const cars=[];let serial=0,time=0,acc=0,spawnClock=1;
+  const cars=[];let serial=0,time=0,acc=0,spawnClock=1,pendingImpact=0;
   const movement=e=>e?.to.kind==='turn'?e.to.next[0]?.to.road.id:e?.to.road.id;
   function choose(car){
     const all=car.lane.next,live=all.filter(e=>e.to.kind==='turn'?e.to.next[0]?.to.next.length:e.to.next.length),list=live.length?live:all;
@@ -178,7 +180,7 @@ export function createTrafficSimulation(graph,{maxCars=24,random=Math.random}={}
     Object.assign(car,pose(car));car.prev={x:car.x,z:car.z,yaw:car.yaw};choose(car);cars.push(car);return car;
   }
   function remove(i){cars.splice(i,1);}
-  function clear(){cars.length=0;acc=0;spawnClock=1;}
+  function clear(){cars.length=0;acc=0;spawnClock=1;pendingImpact=0;}
   function safeGap(car,p,player,range=9){
     return !cars.some(o=>o!==car&&dist(o,p)<range)&&(!player||dist(player,p)>range);
   }
@@ -194,10 +196,10 @@ export function createTrafficSimulation(graph,{maxCars=24,random=Math.random}={}
       let along=dx*p.tx+dz*p.tz,side=Math.abs(dx*p.tz-dz*p.tx);
       // On the same lane use arc distance rather than a straight-line
       // projection, including cars already committed to a lane change.
-      if(o!==player&&(o.lane===lane||o.change?.to===lane)){along=o.t-t;side=0;}
+      if(o!==player&&!o.crash&&(o.lane===lane||o.change?.to===lane)){along=o.t-t;side=0;}
       if(side>2.0)continue;
       const gap=Math.abs(along)-(CAR_LENGTH+(o.vehicle?.length??CAR_LENGTH))/2;
-      const v=speedAlong(o,p,player);
+      const v=o.crash?o.crash.vx*p.tx+o.crash.vz*p.tz:speedAlong(o,p,player);
       if(along>=0&&gap<info.front){info.front=gap;info.frontSpeed=v;}
       else if(along<0&&gap<info.rear){info.rear=gap;info.rearSpeed=v;}
     }
@@ -226,7 +228,7 @@ export function createTrafficSimulation(graph,{maxCars=24,random=Math.random}={}
         const arrival=c=>Math.floor((c.approachAt??time)*2);
         if(cars.some(o=>{
           const other=o.planned?.to;
-          if(o===car||o.approachAt===null||other?.kind!=='turn'||other.node!==path.node||
+          if(o===car||o.crash||o.approachAt===null||other?.kind!=='turn'||other.node!==path.node||
             !(other===path||path.conflicts.has(other.id)))return false;
           if(signalState(o,signalTime)==='red'||!entryFree(o,other.next[0].to,player,9))return false;
           return arrival(o)<arrival(car)||arrival(o)===arrival(car)&&(rank(o)<rank(car)||rank(o)===rank(car)&&o.id<car.id);
@@ -336,10 +338,11 @@ export function createTrafficSimulation(graph,{maxCars=24,random=Math.random}={}
     time+=h;
     // Register approaches together before movement, not in array order.
     for(const car of cars){
-      const approaching=car.planned?.to.kind==='turn'&&car.lane.length-car.t<Math.max(14,car.speed*1.2);
+      const approaching=!car.crash&&car.planned?.to.kind==='turn'&&car.lane.length-car.t<Math.max(14,car.speed*1.2);
       if(approaching){if(car.approachAt===null)car.approachAt=time;}else car.approachAt=null;
     }
     for(const car of cars){
+      if(car.crash){car.stalled=car.speed<.2?car.stalled+h:0;continue;}
       car.prev={x:car.x,z:car.z,yaw:car.yaw};
       const prior={lane:car.lane,t:car.t,planned:car.planned,change:car.change?{...car.change}:null,intent:car.intent?{...car.intent}:null,stopTimer:car.stopTimer,stopSatisfied:car.stopSatisfied,prepared:car.prepared,approachAt:car.approachAt,cooldown:car.cooldown};
       car.cooldown=Math.max(0,car.cooldown-h);
@@ -367,6 +370,16 @@ export function createTrafficSimulation(graph,{maxCars=24,random=Math.random}={}
       }
       const next=pose(car);
       // Final overlap guard for merging vehicles and players who cut in.
+      const struck= cars.find(o=>o!==car&&occupied(next,o)&&!occupied(car,o));
+      const struckPlayer=player&&occupied(next,player)&&!occupied(car,player);
+      if(struckPlayer||struck){
+        // Real closing contacts between moving AI cars or with the player
+        // get the same impulses as the player's collision path.
+        Object.assign(car,next);
+        const impact=struckPlayer?collidePair(player,car,true):collidePair(car,struck);
+        if(car.crash){if(struckPlayer)pendingImpact=Math.max(pendingImpact,impact);continue;}
+        Object.assign(car,prior,pose(car));
+      }
       if(cars.some(o=>o!==car&&occupied(next,o))||player&&occupied(next,player)){
         // Roll back the entire path state. Never allow
         // two cars to occupy the same space, even during a lane transition.
@@ -425,10 +438,84 @@ export function createTrafficSimulation(graph,{maxCars=24,random=Math.random}={}
     acc+=Math.min(.5,Math.max(0,dt));
     while(acc>=FIXED){acc-=FIXED;step(FIXED,player,signalTime-acc);}
   }
-  function stopPlayer(state,previous){
-    if(!cars.some(c=>occupied(state,c)&&(!occupied({...state,...previous},c)||dist(state,c)<=dist(previous,c))))return false;
-    Object.assign(state,{x:previous.x,z:previous.z,yaw:previous.yaw,distance:previous.distance,speed:0,yawRate:0,driveAcceleration:0,longitudinalAcceleration:0});
-    return true;
+  function npcBody(c){
+    const v=c.crash;
+    return collisionBody(c,v?.vx??Math.sin(c.yaw)*c.speed,v?.vz??-Math.cos(c.yaw)*c.speed,v?.spin??0);
   }
-  return {cars,addCar,step,update,prime,clear,stopPlayer,get blend(){return clamp(acc/FIXED,0,1)},get time(){return time}};
+  function playerBody(p){
+    const speed=world((p.speed??0)*3.6);
+    return collisionBody(p,Math.sin(p.yaw)*speed+(p.impactVx??0),-Math.cos(p.yaw)*speed+(p.impactVz??0),p.impactSpin??0);
+  }
+  function applyNpc(car,b,closing){
+    Object.assign(car,bodyPosition(b));
+    car.speed=Math.hypot(b.vx,b.vz);
+    car.crash={vx:b.vx,vz:b.vz,spin:clamp(b.omega,-4,4),wait:Math.max(car.crash?.wait??0,1.7),
+      severe:Boolean(car.crash?.severe||closing>world(19))};
+    car.change=null;car.intent=null;car.approachAt=null;car.signal=0;car.braking=true;
+  }
+  function applyPlayer(p,b){
+    Object.assign(p,bodyPosition(b));
+    const forward=b.vx*Math.sin(p.yaw)-b.vz*Math.cos(p.yaw);
+    p.speed=p.gear==='P'?0:worldKphToGameKph(forward*3.6)/3.6;
+    const motor=world(p.speed*3.6);
+    p.impactVx=b.vx-Math.sin(p.yaw)*motor;p.impactVz=b.vz+Math.cos(p.yaw)*motor;
+    p.impactSpin=clamp(b.omega,-4,4);
+    p.driveAcceleration=0;p.longitudinalAcceleration=0;
+  }
+  let validPosition=()=>true;
+  function collidePair(a,b,isPlayer=false){
+    if(dist(a,b)>((a.vehicle?.length??CAR_LENGTH)+(b.vehicle?.length??CAR_LENGTH))/2+2)return 0;
+    const ba=isPlayer?playerBody(a):npcBody(a),bb=npcBody(b),beforeA={...ba},beforeB={...bb};
+    const contact=resolveVehicleContact(ba,bb);if(!contact)return 0;
+    // Don't separate a pair through a building, cliff or water boundary.
+    const safeA=validPosition({...a,...bodyPosition(ba)}),safeB=validPosition({...b,...bodyPosition(bb)});
+    if(!safeA||!safeB){
+      const amount=contact.depth+.012,n=contact.normal;
+      if(!safeA){ba.x=beforeA.x;ba.z=beforeA.z;bb.x=beforeB.x+n.x*amount;bb.z=beforeB.z+n.z*amount;}
+      if(!safeB){bb.x=beforeB.x;bb.z=beforeB.z;ba.x=beforeA.x-n.x*amount;ba.z=beforeA.z-n.z*amount;}
+      if(!validPosition({...a,...bodyPosition(ba)})||!validPosition({...b,...bodyPosition(bb)})){
+        ba.x=beforeA.x;ba.z=beforeA.z;bb.x=beforeB.x;bb.z=beforeB.z;
+        ba.vx=ba.vz=ba.omega=bb.vx=bb.vz=bb.omega=0;
+      }
+    }
+    if(isPlayer)applyPlayer(a,ba);else applyNpc(a,ba,contact.closing);
+    applyNpc(b,bb,contact.closing);
+    return Math.abs(worldKphToGameKph(contact.closing*3.6));
+  }
+  function advanceCrash(c,h,player){
+    const v=c.crash;if(!v)return;
+    const old={x:c.x,z:c.z,yaw:c.yaw};
+    c.x+=v.vx*h;c.z+=v.vz*h;c.yaw+=v.spin*h;
+    if((v.vx||v.vz||v.spin)&&!validPosition(c)){Object.assign(c,old);v.vx=v.vz=v.spin=0;}
+    const speed=Math.hypot(v.vx,v.vz),fraction=speed?Math.max(0,speed-7.5*h)/speed:0;
+    v.vx*=fraction;v.vz*=fraction;v.spin*=Math.exp(-h*2.4);
+    if(Math.abs(v.spin)<.02)v.spin=0;
+    c.speed=Math.hypot(v.vx,v.vz);v.wait-=h;
+    // Minor straight impacts can rejoin their lane from the actual resting
+    // position. A badly displaced wreck remains stopped until streamed out.
+    if(!v.severe&&v.wait<=0&&c.speed<.1&&!v.spin){
+      const from=Math.max(0,c.t-25),to=Math.min(c.lane.length,c.t+35);
+      let best=null,bestD=Infinity;
+      for(let t=from;t<=to;t+=.2){
+        const p=lanePose(c.lane,t),d=dist(c,p);
+        if(d<bestD){bestD=d;best={t,p};}
+      }
+      if(bestD<.22&&Math.abs(Math.atan2(Math.sin(c.yaw-best.p.yaw),Math.cos(c.yaw-best.p.yaw)))<.13&&
+        !cars.some(o=>o!==c&&occupied(best.p,o))&&(!player||!occupied(best.p,player))){
+        c.t=best.t;c.crash=null;c.stalled=0;Object.assign(c,best.p);c.prev={...best.p};choose(c);
+      }else v.severe=true;
+    }
+  }
+  // Called at the player's existing 120 Hz physics rate. Dynamic bodies
+  // exist only after a collision, so normal traffic stays at 10 Hz.
+  function physicsStep(player,h,valid=()=>true){
+    validPosition=valid;
+    let impact=pendingImpact;pendingImpact=0;
+    for(const c of cars)if(c.crash)advanceCrash(c,h,player);
+    for(const c of cars)if(player)impact=Math.max(impact,collidePair(player,c,true));
+    for(let i=0;i<cars.length;i++)if(cars[i].crash&&(cars[i].speed>.03||cars[i].crash.spin))
+      for(let j=0;j<cars.length;j++)if(i!==j&&(!cars[j].crash||j>i||cars[j].speed<=.03&&!cars[j].crash.spin))collidePair(cars[i],cars[j]);
+    return impact;
+  }
+  return {cars,addCar,step,update,prime,clear,physicsStep,get blend(){return clamp(acc/FIXED,0,1)},get time(){return time}};
 }

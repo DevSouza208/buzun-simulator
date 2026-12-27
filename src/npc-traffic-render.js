@@ -1,8 +1,8 @@
 // All AI cars share a handful of instanced meshes (no vehicle-by-vehicle
 // geometries, materials, shadows, lights or downloads).
 import * as THREE from 'https://cdn.jsdelivr.net/npm/three@0.180.0/build/three.module.js';
-import {buildTrafficGraph,createTrafficSimulation} from './npc-traffic.js?v=0.0.128';
-import {officialDrivingHeight} from './official-roads.js?v=0.0.128';
+import {buildTrafficGraph,createTrafficSimulation} from './npc-traffic.js?v=0.0.129';
+import {officialDrivingHeight} from './official-roads.js?v=0.0.129';
 const PAINT=[0x748b9d,0xf0eee7,0x9f342f,0x59645d,0x2f516c,0xbaa16d,0x373c43,0x86a6a7];
 export function createNpcTraffic(scene,network,{mobile=false}={}){
   const limit=mobile?12:26,sim=createTrafficSimulation(buildTrafficGraph(network),{maxCars:limit});
@@ -34,7 +34,7 @@ export function createNpcTraffic(scene,network,{mobile=false}={}){
     const blink=Math.floor(sim.time*2.8)%2===0,alpha=sim.blend;
     let i=0;
     for(const car of sim.cars){
-      const p=car.prev??car,x=p.x+(car.x-p.x)*alpha,z=p.z+(car.z-p.z)*alpha;
+      const p=car.crash?car:car.prev??car,x=p.x+(car.x-p.x)*alpha,z=p.z+(car.z-p.z)*alpha;
       const yaw=p.yaw+Math.atan2(Math.sin(car.yaw-p.yaw),Math.cos(car.yaw-p.yaw))*alpha;
       if(Math.hypot(x-player.x,z-player.z)>visibleDistance+24)continue;
       // No terrain/mesh lookup for distant cars; keep height cached between ticks.
@@ -49,7 +49,7 @@ export function createNpcTraffic(scene,network,{mobile=false}={}){
         part(wheels,i*4+j,x,y,z,yaw,side*.82,.36,end*1.16,1,1,1);
         const lamp=end<0?(night>.28?0xfff4cc:0x9b9e96):car.braking?0xff3029:0x85332f;
         part(lamps,i*4+j,x,y,z,yaw,side*.58,.72,end*1.9,.32,.16,.045,lamp);
-        const indicator=blink&&car.signal===side?0xffb52c:0x604321;
+        const indicator=blink&&(car.crash||car.signal===side)?0xffb52c:0x604321;
         part(signals,i*4+j,x,y,z,yaw,side*.76,.72,end*1.92,.17,.14,.05,indicator);
         j++;
       }
@@ -59,5 +59,5 @@ export function createNpcTraffic(scene,network,{mobile=false}={}){
     for(const m of [wheels,lamps,signals])m.count=i*4;
     for(const m of meshes){m.instanceMatrix.needsUpdate=true;if(m.instanceColor)m.instanceColor.needsUpdate=true;}
   }
-  return {update,clear:()=>{sim.clear();for(const m of meshes)m.count=0;},stopPlayer:sim.stopPlayer,sim};
+  return {update,clear:()=>{sim.clear();for(const m of meshes)m.count=0;},physicsStep:sim.physicsStep,sim};
 }

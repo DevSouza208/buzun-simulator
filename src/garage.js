@@ -1,5 +1,5 @@
-import { vehiclePerformance } from './driving.js?v=0.0.128';
-import { VEHICLE_CATALOG } from './vehicle-catalog.js?v=0.0.128';
+import { vehiclePerformance } from './driving.js?v=0.0.129';
+import { VEHICLE_CATALOG } from './vehicle-catalog.js?v=0.0.129';
 
 function vehiclePicture(element,vehicle){
   const sedan=vehicle.id==='sedan';

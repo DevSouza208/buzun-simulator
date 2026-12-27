@@ -1,4 +1,4 @@
-import { spring } from './comfort.js?v=0.0.128';
+import { spring } from './comfort.js?v=0.0.129';
 // Unidades do mundo: metros, segundos e radianos. A velocidade interna
 // é em m/s indicados no jogo; o deslocamento usa a curva arcade e um multiplicador global.
 // Cabeçalho 0 aponta para -Z; +PI/2 aponta para +X.
@@ -215,6 +215,18 @@ export function stepVehicle(state, input, dt, grade = 0, smooth = false) {
   // componente vertical da inclinação. Não usa o número do velocímetro.
   state.distance = (state.distance || 0) +
     Math.hypot(state.x-oldX,state.z-oldZ)*Math.hypot(1,grade);
+  // A collision can leave a sideways velocity and angular momentum.
+  // Tyre friction dissipates these without changing normal handling.
+  const driftX=state.impactVx??0,driftZ=state.impactVz??0,spin=state.impactSpin??0;
+  if(driftX||driftZ||spin){
+    state.x+=driftX*dt;state.z+=driftZ*dt;
+    state.distance+=(Math.hypot(state.x-oldX,state.z-oldZ)-Math.abs(horizontalSpeed*dt))*Math.hypot(1,grade);
+    const friction=Math.exp(-dt*2.8),angular=Math.exp(-dt*3.4);
+    state.impactVx=Math.abs(driftX*friction)<.04?0:driftX*friction;
+    state.impactVz=Math.abs(driftZ*friction)<.04?0:driftZ*friction;
+    state.impactSpin=Math.abs(spin*angular)<.015?0:spin*angular;
+    state.yaw+=spin*dt;
+  }
   state.yaw += state.yawRate * dt;
   state.yaw = Math.atan2(Math.sin(state.yaw), Math.cos(state.yaw));
   return state;
