@@ -1,0 +1,60 @@
+// Avenida das Flores. Distances along the boulevard increase inland (-Z).
+export const AXIS=70, LENGTH=600, ISLAND=2.4, LANE=3.4, WALK=6;
+export const breaks=[110,205,300,395,490];
+export const gardens=[20,...breaks.map(s=>s+9)].map((a,i)=>[a,i<breaks.length?breaks[i]-9:LENGTH-21]);
+
+export const shops=[
+  ['MARÉ ALTA','PEIXES & GRELHADOS',0x126a73],
+  ['CASA LUME','ILUMINAÇÃO',0x983e37],
+  ['CAFÉ IPÊ','TORREFAÇÃO',0x88462a],
+  ['VIOLETA','FLORES & JARDIM',0x664272],
+  ['FORNO 27','PIZZA ARTESANAL',0xb33424],
+  ['VENTO SUL','SURF SHOP',0x244960],
+  ['GELATO','SORVETERIA',0xd45b57],
+  ['FOLHA','LIVRARIA',0x285f4f],
+  ['A VARANDA','COZINHA BRASILEIRA',0xb05824],
+  ['ESTÚDIO 9','DESIGN',0x303943],
+  ['TRIGO','PADARIA',0x976023],
+  ['AMORA','MODA & ACESSÓRIOS',0x783649]
+];
+
+export function addGardens(part,level){
+  const base=level+.055;
+  function tree(x,z,i,ground){
+    const h=3.1+.33*Math.sin(i*3.41);
+    const green=[0x407f43,0x2f795e,0x508d45,0x337953][i%4];
+    const flower=i%7===3?0xf3b82e:i%9===1?0xcf6692:null;
+    part('round',x,z,.39,h+.45,.39,0x835435,0,0,0,true,ground);
+    for(const s of [-1,1])part('round',x+s*.45,z,.21,1.75,.21,0x77553a,h-1.27,-s*.65,0,false,ground);
+    part('crown',x,z,4.6,3.45,4.9,green,h-.37,0,i,false,ground);
+    for(let k=0;k<3;k++){
+      const angle=k*2.09+i;
+      part('crown',x+Math.sin(angle)*1.1,z+Math.cos(angle)*1.15,3.1,2.8,3.25,
+        flower??[0x75a747,0x529743,0x86ad50][k],h+.48+k*.29,0,angle,false,ground);
+    }
+  }
+  for(const [a,b] of gardens){
+    const mid=-(a+b)/2;
+    part('box',AXIS,mid,ISLAND*2,.21,b-a,0xd6cdb7,-.02,0,0,true,base);
+    part('box',AXIS,mid,ISLAND*2-.38,.09,b-a-.38,0x78a448,.12,0,0,false,base);
+    const count=Math.floor((b-a)/9);
+    for(let j=0;j<count;j++){
+      const z=-(a+(j+.5)*(b-a)/count);
+      tree(AXIS+.38*Math.sin(j+a),z,j+a,base+.2);
+      for(const s of [-1,1]){
+        part('crown',AXIS+s*1.4,z+2,1.62,.84,2.85,0x367b49,.14,0,0,false,base);
+        part('crown',AXIS+s*1.4,z+2,.93,.39,1.85,j%2?0xffb32d:0xe96e69,.72,0,0,false,base);
+      }
+    }
+    for(const s of [-1,1])for(const d of [a+.71,b-.71])
+      part('box',AXIS+s*1.53,-d,.14,.83,.14,0xffbd36,.2,0,0,false,base);
+  }
+  // A small planted circle leaves a continuous lane around the inland end.
+  part('round',AXIS,-LENGTH,8,.22,8,0xd6cdb7,-.02,0,0,true,base);
+  part('round',AXIS,-LENGTH,7.6,.09,7.6,0x78a448,.13,0,0,false,base);
+  tree(AXIS,-LENGTH,3,base+.2);
+  for(let i=0;i<10;i++){
+    const a=i*Math.PI/5;
+    part('crown',AXIS+2.7*Math.cos(a),-LENGTH+2.7*Math.sin(a),1.9,1.2,1.9,i%2?0x408856:0x8bad4b,.18,0,a,false,base);
+  }
+}

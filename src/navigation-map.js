@@ -1,8 +1,9 @@
-import {mapView,zoomMap,chooseTeleport} from './map-navigation.js?v=0.0.110';
-import {MAP_SIZE,HALF_MAP,OFFICIAL_SPAWNS,officialColorAt} from './official-map.js?v=0.0.110';
-import {urbanBaseElevation,urbanZoneAt,ZONES} from './official-urban.js?v=0.0.110';
-import {CHUNK_SIZE,chunkAt,chunkKey} from './chunks.js?v=0.0.110';
-import {ROADS,roadLength,sampleRoadRange} from './world.js?v=0.0.110';
+import {AXIS,ISLAND,gardens} from './boulevard.js?v=0.0.111';
+import {mapView,zoomMap,chooseTeleport} from './map-navigation.js?v=0.0.111';
+import {MAP_SIZE,HALF_MAP,OFFICIAL_SPAWNS,officialColorAt} from './official-map.js?v=0.0.111';
+import {urbanBaseElevation,urbanZoneAt,ZONES} from './official-urban.js?v=0.0.111';
+import {CHUNK_SIZE,chunkAt,chunkKey} from './chunks.js?v=0.0.111';
+import {ROADS,roadLength,sampleRoadRange} from './world.js?v=0.0.111';
 
 const clamp=(v,a,b)=>Math.max(a,Math.min(b,v));
 const cssSize=canvas=>{
@@ -57,7 +58,7 @@ export function bindNavigationMap({official,network,cityIndex,getPlayer,validTel
   const layers=[
     {kind:'neighborhood',width:4.6,fill:'#d6dac8'},
     {kind:'local',width:7.2,fill:'#e4e6d6'},
-    {kind:'avenue',width:20.4,fill:'#a7c0c8'},
+    {kind:'avenue',width:18.4,fill:'#e3dfcc'},
     {kind:'collector',width:13.6,fill:'#c7d7d3'}
   ].map(l=>({...l,path:roadPath(roads.filter(r=>(r.kind??'local')===l.kind))}));
   const lots=cityIndex&&!official?[...cityIndex.byChunk.values()].flat():[],buildingPath=new Path2D();
@@ -122,6 +123,10 @@ export function bindNavigationMap({official,network,cityIndex,getPlayer,validTel
       const line=Math.max(l.width,(small?1.2:1.3)/view.scale);
       drawStroke(ctx,l.path,line+Math.max(1.2,1.2/view.scale),'#34463f');
       drawStroke(ctx,l.path,line,l.fill);
+    }
+    if(official){
+      ctx.fillStyle='#568456';
+      for(const [a,b] of gardens)ctx.fillRect(AXIS-ISLAND,-b,2*ISLAND,b-a);
     }
     ctx.restore();
     if(official&&!small){

@@ -1,15 +1,15 @@
-import {siteParts,frontages} from './orla.js?v=0.0.110';
-import {doorLink} from './door-links.js?v=0.0.110';
-import {alleyHeight,projection} from './paving.js?v=0.0.110';
-import {coastDistance,constrainCoast} from './official-map.js?v=0.0.110';
+import {siteParts,frontages} from './orla.js?v=0.0.111';
+import {doorLink} from './door-links.js?v=0.0.111';
+import {alleyHeight,projection} from './paving.js?v=0.0.111';
+import {coastDistance,constrainCoast} from './official-map.js?v=0.0.111';
 // Fixed metric lots for the authored road network. Low-cost CPU descriptors;
 // buildings, pads and entrances are rendered only in the active chunks.
-import {ORLA_CATALOG as CITY_MODELS} from './orla-catalog.js?v=0.0.110';
-import {rectangle,indexCity} from './city-layout.js?v=0.0.110';
-import {facadeSize,localToWorld} from './city-access.js?v=0.0.110';
-import {addCurbCut,pointAtRoad,roadTerrainElevation,isOfficialPaved} from './official-roads.js?v=0.0.110';
-import {chunkAt,chunkKey,CHUNK_SIZE} from './chunks.js?v=0.0.110';
-import {intersectConvex,pointInConvex} from './road-surface.js?v=0.0.110';
+import {ORLA_CATALOG as CITY_MODELS} from './orla-catalog.js?v=0.0.111';
+import {rectangle,indexCity} from './city-layout.js?v=0.0.111';
+import {facadeSize,localToWorld} from './city-access.js?v=0.0.111';
+import {addCurbCut,pointAtRoad,roadTerrainElevation,isOfficialPaved} from './official-roads.js?v=0.0.111';
+import {chunkAt,chunkKey,CHUNK_SIZE} from './chunks.js?v=0.0.111';
+import {intersectConvex,pointInConvex} from './road-surface.js?v=0.0.111';
 
 export const LOT_RECORD_BYTES=9;
 const PAD_MARGIN=.75,PAD_BLEND=4.5;
@@ -36,7 +36,7 @@ export function intersectsRoad(poly,network){
   return false;
 }
 export function beachfrontLots(network){
-  return frontages().map((record,id)=>makeOfficialLot(network,{...record,modelIndex:CITY_MODELS.indexOf(record.model)},id));
+  return frontages().map((record,id)=>makeOfficialLot(network,{...record,modelIndex:CITY_MODELS.indexOf(record.model)},record.id??id));
 }
 export function makeOfficialLot(network,record,id){
   const {roadIndex,s,side,modelIndex,setback,pad}=record,road=network.roads[roadIndex],model=CITY_MODELS[modelIndex],p=pointAtRoad(road,s);
@@ -45,7 +45,7 @@ export function makeOfficialLot(network,record,id){
   const polygon=rectangle(x,z,yaw,width,depth),lotPolygon=rectangle(x,z,yaw,width+1.1,depth+1.1);
   const padBounds=polyBounds(rectangle(x,z,yaw,width+2*(PAD_MARGIN+PAD_BLEND),depth+2*(PAD_MARGIN+PAD_BLEND)));
   const accessBounds=polyBounds(rectangle(x,z,yaw,width+3,depth+2*Math.max(9,setback-road.width/2-road.sidewalk)));
-  return {id:'official-lot-'+id,roadId:road.id,roadIndex,s,side,modelIndex,model,x,z,yaw,width,depth,polygon,lotPolygon,
+  return {id:'official-lot-'+id,shop:record.shop,roadId:road.id,roadIndex,s,side,modelIndex,model,x,z,yaw,width,depth,polygon,lotPolygon,
     pad,base:pad+.12,bottom:pad-.12,bounds:polyBounds(polygon),padBounds,accessBounds,accesses:[]};
 }
 export function decodeOfficialLots(encoded,network){
@@ -141,6 +141,16 @@ export function createOfficialCityIndex(lots,network,target={}){
     if(part.solid){
       const polygon=rectangle(part.x,part.z,0,part.w,part.d),bounds=polyBounds(polygon);
       indexBounds(index.collisionChunks,bounds,{...part,width:part.w,depth:part.d,yaw:0,polygon,bounds});
+    }
+  }
+  // Keep the shop entrance open between the two terrace furniture groups.
+  for(const lot of lots)if(lot.shop!=null){
+    for(const side of [-1,1]){
+      const cafe=lot.shop%2===0;
+      const {x,z}=localToWorld(lot,side*lot.width*.263,lot.depth/2+(cafe?1.41:.42));
+      const width=cafe?2.46:lot.width*.31,depth=cafe?1.92:.52;
+      const polygon=rectangle(x,z,lot.yaw,width,depth),bounds=polyBounds(polygon);
+      indexBounds(index.collisionChunks,bounds,{x,z,yaw:lot.yaw,width,depth,polygon,bounds});
     }
   }
   for(const l of lots)for(const door of l.model.entrances){

@@ -1,17 +1,17 @@
 import * as T from 'three';
-import {END,LEVEL} from './orla.js?v=0.0.110';
+import {END,LEVEL} from './orla.js?v=0.0.111';
 
 export function lampCenter(p){
   return [p.x+p.tz*p.side*1.55,p.z-p.tx*p.side*1.55];
 }
 
-// Flat beachfront. One 128 KiB irradiance map shared across chunk boundaries.
+// Flat beachfront. One shared irradiance map shared across chunk boundaries.
 export function streetLighting(network){
-  const width=2048,height=64,span=2*(END+16),depth=48;
+  const width=2048,height=768,span=2*(END+16),depth=680,offset=310;
   const data=new Uint8Array(width*height);
   for(const lamps of network.lampIndex.values())for(const p of lamps){
     const [x,z]=lampCenter(p);
-    const u=(x/span+.5)*width-.5,v=(z/depth+.5)*height-.5;
+    const u=(x/span+.5)*width-.5,v=((z+offset)/depth+.5)*height-.5;
     const rx=11*width/span,rz=11*height/depth;
     for(let j=Math.max(0,Math.ceil(v-rz));j<=Math.min(height-1,v+rz);j++){
       for(let i=Math.max(0,Math.ceil(u-rx));i<=Math.min(width-1,u+rx);i++){
@@ -44,7 +44,7 @@ export function streetLighting(network){
       shader.fragmentShader='varying vec3 streetWorld; uniform sampler2D streetMap; uniform float streetNight;\n'+
         shader.fragmentShader.replace('#include <opaque_fragment>',`
           if(streetNight>0.001){
-            vec2 streetUV=streetWorld.xz/vec2(${span}.0,${depth}.0)+.5;
+            vec2 streetUV=(streetWorld.xz+vec2(0.,${offset}.0))/vec2(${span}.0,${depth}.0)+.5;
             float pool=texture2D(streetMap,streetUV).r*streetNight;
             pool*=1.-smoothstep(3.,6.2,streetWorld.y-${LEVEL});
             outgoingLight+=diffuseColor.rgb*vec3(2.65,2.21,1.48)*pool;

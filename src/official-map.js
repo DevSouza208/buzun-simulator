@@ -1,4 +1,5 @@
-import {places,LEVEL} from './orla.js?v=0.0.110';
+import {AXIS,LENGTH} from './boulevard.js?v=0.0.111';
+import {places,LEVEL} from './orla.js?v=0.0.111';
 export const MAP_SIZE=2000,HALF_MAP=1000,SEA_LEVEL=0,HEIGHT_SAMPLE_SPACING=1;
 export const BIOMES=Object.freeze({sea:0,land:1,beach:2,rock:3,mountain:4});
 const smooth=t=>{t=Math.max(0,Math.min(1,t));return t*t*(3-2*t)};
@@ -10,8 +11,9 @@ export function constrainCoast(x,z,h){
   const d=coastDistance(x,z);
   return d<=0?Math.max(-6,d*.35-.04):Math.min(h,LEVEL*d/29);
 }
+const corridor=(x,z)=>Math.max(Math.abs(x-AXIS)-45,-z-LENGTH-25);
 export function officialElevation(x,z){
-  const rise=smooth((-z-48)/180);
+  const rise=smooth((-z-48)/180)*smooth(corridor(x,z)/110);
   return constrainCoast(x,z,LEVEL+rise*(25+8*Math.sin(x/84)+6*Math.cos(z/42+x/71)));
 }
 export function officialTerrainHeight(x,z) {
@@ -24,7 +26,7 @@ export function officialTerrainHeight(x,z) {
 export function officialBiome(x,z) {
   if(coastDistance(x,z)<=0)return BIOMES.sea;
   if(isOfficialSand(x,z))return BIOMES.beach;
-  return z< -210?BIOMES.mountain:BIOMES.land;
+  return z< -210 && corridor(x,z)>45?BIOMES.mountain:BIOMES.land;
 }
 export function isOfficialLand(x,z) {
   return Math.abs(x)<HALF_MAP && Math.abs(z)<HALF_MAP &&
