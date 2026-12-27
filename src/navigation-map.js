@@ -1,9 +1,9 @@
-import {AXIS,ISLAND,gardens} from './boulevard.js?v=0.0.120';
-import {mapView,zoomMap,chooseTeleport} from './map-navigation.js?v=0.0.120';
-import {MAP_SIZE,HALF_MAP,OFFICIAL_SPAWNS,officialColorAt} from './official-map.js?v=0.0.120';
-import {urbanBaseElevation,urbanZoneAt,ZONES} from './official-urban.js?v=0.0.120';
-import {CHUNK_SIZE,chunkAt,chunkKey} from './chunks.js?v=0.0.120';
-import {ROADS,roadLength,sampleRoadRange} from './world.js?v=0.0.120';
+import {AXIS,ISLAND,gardens} from './boulevard.js?v=0.0.121';
+import {mapView,zoomMap,chooseTeleport} from './map-navigation.js?v=0.0.121';
+import {MAP_SIZE,HALF_MAP,OFFICIAL_SPAWNS,officialColorAt} from './official-map.js?v=0.0.121';
+import {urbanBaseElevation,urbanZoneAt,ZONES} from './official-urban.js?v=0.0.121';
+import {CHUNK_SIZE,chunkAt,chunkKey} from './chunks.js?v=0.0.121';
+import {ROADS,roadLength,sampleRoadRange} from './world.js?v=0.0.121';
 
 const clamp=(v,a,b)=>Math.max(a,Math.min(b,v));
 const cssSize=canvas=>{
@@ -60,7 +60,8 @@ export function bindNavigationMap({official,network,cityIndex,getPlayer,validTel
     {kind:'local',width:7.2,fill:'#e4e6d6'},
     {kind:'avenue',width:18.4,fill:'#e3dfcc'},
     {kind:'collector',width:13.6,fill:'#c7d7d3'},
-    {kind:'diagonal',width:21,fill:'#efdbbf'}
+    {kind:'diagonal',width:21,fill:'#efdbbf'},
+    {kind:'arterial',width:14,fill:'#e4d7b8'}
   ].map(l=>({...l,path:roadPath(roads.filter(r=>(r.kind??'local')===l.kind))}));
   const lots=cityIndex&&!official?[...cityIndex.byChunk.values()].flat():[],buildingPath=new Path2D();
   for(const l of lots){l.polygon.forEach((p,i)=>i?buildingPath.lineTo(p.x,p.z):buildingPath.moveTo(p.x,p.z));buildingPath.closePath();}
@@ -72,7 +73,7 @@ export function bindNavigationMap({official,network,cityIndex,getPlayer,validTel
     for(let cz=start.z;cz<=end.z;cz++)for(let cx=start.x;cx<=end.x;cx++){
       for(const s of network.segments.get(chunkKey(cx,cz))??[]){
         if(seen.has(s))continue;seen.add(s);
-        const p=paths[s.road.kind==='diagonal'?4:s.road.kind==='collector'?3:s.road.kind==='avenue'?2:s.road.kind==='neighborhood'?0:1].path;
+        const p=(paths.find(l=>l.kind===s.road.kind)??paths[1]).path;
         p.moveTo(s.a.x,s.a.z);p.lineTo(s.b.x,s.b.z);
       }
     }

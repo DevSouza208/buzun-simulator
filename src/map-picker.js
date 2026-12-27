@@ -1,6 +1,6 @@
-import { MAP_SIZE, HALF_MAP, OFFICIAL_SPAWNS, officialElevation, officialColorAt, readMapSelection } from './official-map.js?v=0.0.120';
+import { MAP_SIZE, HALF_MAP, OFFICIAL_SPAWNS, officialElevation, officialColorAt, readMapSelection } from './official-map.js?v=0.0.121';
 
-import {getRoadMapSpawn,getOfficialNetwork} from './official-roads.js?v=0.0.120';
+import {getRoadMapSpawn,getOfficialNetwork} from './official-roads.js?v=0.0.121';
 
 function drawOverview(canvas,spawnId) {
   const ctx=canvas.getContext('2d'),size=canvas.width;
@@ -17,13 +17,13 @@ function drawOverview(canvas,spawnId) {
   }
   ctx.putImageData(image,0,0);
   const network=getOfficialNetwork();
-  for(const kind of ['neighborhood','local','collector','avenue','diagonal']){
+  for(const kind of ['neighborhood','local','collector','avenue','diagonal','arterial']){
     ctx.beginPath();
     for(const road of network.roads)if(road.kind===kind){
       road.samples.forEach((p,i)=>{const x=(p.x+HALF_MAP)/MAP_SIZE*size,z=(p.z+HALF_MAP)/MAP_SIZE*size;i?ctx.lineTo(x,z):ctx.moveTo(x,z);});
     }
-    ctx.strokeStyle=kind==='diagonal'?'#ffcb76':kind==='avenue'?'#48525a':kind==='collector'?'#aec8c9':kind==='local'?'#e8e5d2':'#b6c2b2';
-    ctx.lineWidth=kind==='diagonal'?2:kind==='avenue'?1.6:kind==='collector'?1.2:kind==='local'?.8:.45;ctx.stroke();
+    ctx.strokeStyle=kind==='arterial'?'#e4d7b8':kind==='diagonal'?'#ffcb76':kind==='avenue'?'#48525a':kind==='collector'?'#aec8c9':kind==='local'?'#e8e5d2':'#b6c2b2';
+    ctx.lineWidth=kind==='arterial'?1.5:kind==='diagonal'?2:kind==='avenue'?1.6:kind==='collector'?1.2:kind==='local'?.8:.45;ctx.stroke();
   }
   for(const spawn of OFFICIAL_SPAWNS){
     const point=getRoadMapSpawn(spawn.id,network);

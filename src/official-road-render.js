@@ -1,12 +1,13 @@
-import {streetLighting,lampCenter} from './street-lighting.js?v=0.0.120';
-import {walkContacts} from './walk-network.js?v=0.0.120';
-import {pointInConvex} from './road-surface.js?v=0.0.120';
+import {PROMENADE} from './orla.js?v=0.0.121';
+import {streetLighting,lampCenter} from './street-lighting.js?v=0.0.121';
+import {walkContacts} from './walk-network.js?v=0.0.121';
+import {pointInConvex} from './road-surface.js?v=0.0.121';
 import * as THREE from 'https://cdn.jsdelivr.net/npm/three@0.180.0/build/three.module.js';
-import { createChunkStream,chunkAt,chunkKey } from './chunks.js?v=0.0.120';
-import { officialRoadChunk,officialDrivingHeight,officialRoadBase,PAVEMENT_LIFT } from './official-roads.js?v=0.0.120';
-import { createRoadWorker } from './road-worker-client.js?v=0.0.120';
-import { createTrafficSignals } from './traffic-signals.js?v=0.0.120';
-import { officialTerrainHeight } from './official-map.js?v=0.0.120';
+import { createChunkStream,chunkAt,chunkKey } from './chunks.js?v=0.0.121';
+import { officialRoadChunk,officialDrivingHeight,officialRoadBase,PAVEMENT_LIFT } from './official-roads.js?v=0.0.121';
+import { createRoadWorker } from './road-worker-client.js?v=0.0.121';
+import { createTrafficSignals } from './traffic-signals.js?v=0.0.121';
+import { officialTerrainHeight } from './official-map.js?v=0.0.121';
 
 // The same material/geometry resources are reused by every active chunk.
 // A shared world-aligned tile keeps the wave continuous at chunk seams.
@@ -83,8 +84,8 @@ export function createOfficialRoadRender(scene,network){
       heads.push({pos:[hx,ground+height-.06,hz],scale:[.43,.14,.72],yaw});
     }
     for(const {road,a,b} of data.bridges){
-      const width=road.width/2+road.sidewalk-.18;
       for(const side of [-1,1]){
+        const width=road.width/2+(road.kind==='collector'&&side>0?PROMENADE:road.sidewalk)-.18;
         const x1=a.x-a.tz*side*width,z1=a.z+a.tx*side*width;
         const x2=b.x-b.tz*side*width,z2=b.z+b.tx*side*width;
         const x=(x1+x2)/2,z=(z1+z2)/2;

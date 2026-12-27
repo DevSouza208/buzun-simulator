@@ -43,7 +43,7 @@ test('cache de vias reaproveita dados CPU e descarta após edição',()=>{
   worker.dispose();
 });
 
-test('Praça da Luz conserva faixas transversais nas três avenidas, sem travessias em X',()=>{
+test('Praça da Luz conserva faixas transversais em todas as avenidas, sem travessias em X',()=>{
   const plaza=network.nodes[3];
   const paint=[...new Set([...network.paint.values()].flat())];
   assert.ok(!paint.some(e=>e.roadId==='scramble'));
@@ -79,4 +79,36 @@ test('Catedral da Luz tem terreno próprio, sem sobrepor a via ou lotes vizinhos
   });
   assert.equal(top,66);assert.ok(parts<300);
   assert.ok(shapes.has('gable')&&shapes.has('spire')&&shapes.has('round'));
+});
+
+test('Canal e Ipês integram a malha, com três pontes e canal aberto sob o tabuleiro',async()=>{
+  const {canalX,canalDistance}=await import('../src/canal-avenues.js');
+  const {officialElevation}=await import('../src/official-map.js');
+  const {roadTerrainHeight,officialDrivingHeight,isRoadMapPassable}=await import('../src/official-roads.js');
+  assert.ok(canalX(-930)-canalX(0)>250);
+  for(const z of [0,-440,-930]){
+    const x=canalX(z);
+    assert.ok(officialElevation(x,z)<0);
+    assert.ok(roadTerrainHeight(x,z,network)<0);
+    assert.ok(officialDrivingHeight(x,z,network)>3);
+    assert.ok(isRoadMapPassable(x,z,network));
+    const c=chunkAt(x,z),geometry=buildOfficialRoadChunk(prepareOfficialRoadChunk(c.x,c.z,network));
+    assert.ok(geometry.asphalt.indices.length&&geometry.bridges.length);
+    assert.ok(geometry.asphalt.positions.every(Number.isFinite));
+  }
+  assert.equal(isRoadMapPassable(canalX(-200),-200,network),false);
+  assert.equal(network.nodes[3].roads.filter(r=>r.name==='Avenida dos Ipês').length,2);
+  assert.equal(network.nodes[6].roads.length,3);
+  assert.equal(network.nodes[7].roads.length,3);
+  for(const r of network.roads.filter(r=>r.name==='Avenida do Canal')){
+    assert.ok(r.samples.every(p=>canalDistance(p.x,p.z)>15));
+  }
+  const bridges=new Set([...network.bridgeIndex.values()].flat().map(b=>b.road.id));
+  assert.deepEqual([...bridges].sort(),['road-0','road-11','road-9']);
+  for(const id of ['canal','ipes']){
+    const pose=getRoadMapSpawn(id,network);
+    assert.ok(isRoadMapPassable(pose.x,pose.z,network));
+    assert.ok(Math.abs(pose.x)>100);
+  }
+  assert.ok(beachfrontLots(network).every(l=>l.lotPolygon.every(p=>canalDistance(p.x,p.z)>0)));
 });

@@ -1,5 +1,5 @@
-import {shadeHeader,shadeUniforms} from './shading.js?v=0.0.120';
-import {urban} from './urban-texture.js?v=0.0.120';
+import {shadeHeader,shadeUniforms} from './shading.js?v=0.0.121';
+import {urban} from './urban-texture.js?v=0.0.121';
 import * as T from 'three';
 
 // One tile shared by all chunks. RG = height gradients, B = cavity AO, A = height.
@@ -171,13 +171,18 @@ const sea=`
     vec2 p=coastPos.xz;
     float d=shoreDistance(p),t=coastTime;
     float noise=texture2D(coastTile,p*.044+vec2(t*.008,0.)).a;
+    float canalT=clamp((-p.y-250.)/700.,0.,1.);
+    float canalX=-760.+290.*canalT*canalT*(3.-2.*canalT);
+    float slope=290.*6.*canalT*(1.-canalT)/700.;
+    float cd=abs(p.x-canalX)/sqrt(1.+slope*slope)-13.;
+    float channel=(1.-smoothstep(-1.,3.,cd))*smoothstep(0.,40.,d);
     float wave=sin(d*2.7-t*1.9+noise*3.+sin(p.x*.53));
     float foam=1.-smoothstep(.1,1.35,abs(d+.6+.48*wave));
     foam+=.52*smoothstep(.75,1.,wave)*(1.-smoothstep(1.,7.,abs(d)));
     float sparkle=smoothstep(.74,.96,texture2D(coastTile,p*vec2(.08,.29)+vec2(.013,-.04)*t).a);
     vec3 seaColor=mix(vec3(.035,.62,.56),vec3(.026,.23,.39),smoothstep(1.,29.,abs(d)+noise*4.));
     seaColor*=.94+.13*noise+.04*wave;
-    diffuseColor.rgb=mix(seaColor,vec3(.89,.98,.95),clamp(foam+sparkle*.5,0.,1.))*mix(1.,.085,coastNight);
+    diffuseColor.rgb=mix(mix(seaColor,vec3(.89,.98,.95),clamp(foam+sparkle*.5,0.,1.)),vec3(.07,.29,.31)*(.92+.14*noise+.025*wave)+sparkle*.025,channel)*mix(1.,.085,coastNight);
   }
 `;
 

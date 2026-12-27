@@ -1,9 +1,9 @@
-import {chunkKey,CHUNK_SIZE as N} from './chunks.js?v=0.0.120';
-import {intersectConvex,subtractConvex,polygonArea,pointInConvex} from './road-surface.js?v=0.0.120';
-import {rectangle} from './city-layout.js?v=0.0.120';
-import {alleyHeight,projection} from './paving.js?v=0.0.120';
-import {CURB,curbHeight} from './curbs.js?v=0.0.120';
-import {isOfficialPaved,PAVEMENT_LIFT,officialRoadBase,cutsAt} from './official-roads.js?v=0.0.120';
+import {chunkKey,CHUNK_SIZE as N} from './chunks.js?v=0.0.121';
+import {intersectConvex,subtractConvex,polygonArea,pointInConvex} from './road-surface.js?v=0.0.121';
+import {rectangle} from './city-layout.js?v=0.0.121';
+import {alleyHeight,projection} from './paving.js?v=0.0.121';
+import {CURB,curbHeight} from './curbs.js?v=0.0.121';
+import {isOfficialPaved,PAVEMENT_LIFT,officialRoadBase,cutsAt} from './official-roads.js?v=0.0.121';
 
 const clamp=(v,lo,hi)=>Math.max(lo,Math.min(hi,v));
 const middle=([a,b])=>({x:(a.x+b.x)/2,y:(a.y+b.y)/2,z:(a.z+b.z)/2});
@@ -181,7 +181,7 @@ export function attachWalks(network,index,terrain,elevation=terrain){
     const lift=curbHeight(mx,mz,cutsAt(network,key));
     // Entrances meet the sloped street at its outside edge. Do not stamp
     // the level doorway onto the full width of a longitudinal sidewalk.
-    if(network.beachfront&&best<=width&&(section.kind==="avenue"||section.kind==="diagonal"))return base+lift;
+    if(network.beachfront&&best<=width&&(section.kind==="avenue"||section.kind==="diagonal"||section.kind==="arterial"))return base+lift;
     const sx=ex+nx*width,sz=ez+nz*width;
     const k=chunkKey(Math.floor(sx/N),Math.floor(sz/N));
     const h=entranceLevel(sx,sz,k,base+lift);

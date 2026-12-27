@@ -1,19 +1,20 @@
-import {districtRise} from './avenue-grades.js?v=0.0.120';
-import {diagonalDistance} from './diagonal.js?v=0.0.120';
-import {AXIS,LENGTH} from './boulevard.js?v=0.0.120';
-import {places,LEVEL} from './orla.js?v=0.0.120';
+import {canalDistance,newAvenueDistance} from './canal-avenues.js?v=0.0.121';
+import {districtRise} from './avenue-grades.js?v=0.0.121';
+import {diagonalDistance} from './diagonal.js?v=0.0.121';
+import {AXIS,LENGTH} from './boulevard.js?v=0.0.121';
+import {places,LEVEL} from './orla.js?v=0.0.121';
 export const MAP_SIZE=2000,HALF_MAP=1000,SEA_LEVEL=0,HEIGHT_SAMPLE_SPACING=1;
 export const BIOMES=Object.freeze({sea:0,land:1,beach:2,rock:3,mountain:4});
 const smooth=t=>{t=Math.max(0,Math.min(1,t));return t*t*(3-2*t)};
 export function coastDistance(x,z){
-  return Math.min(52+3*Math.sin(x/75)+1.8*Math.cos(x/33)-z,902-Math.abs(x));
+  return Math.min(52+3*Math.sin(x/75)+1.8*Math.cos(x/33)-z,902-Math.abs(x),canalDistance(x,z));
 }
 export function isOfficialSand(x,z){return coastDistance(x,z)>0&&(z>15.7||Math.abs(x)>835)}
 export function constrainCoast(x,z,h){
   const d=coastDistance(x,z);
   return d<=0?Math.max(-6,d*.35-.04):Math.min(h,LEVEL*d/29);
 }
-const corridor=(x,z)=>Math.min(Math.max(Math.abs(x-AXIS)-45,-z-LENGTH-25),diagonalDistance(x,z)-57);
+const corridor=(x,z)=>Math.min(Math.max(Math.abs(x-AXIS)-45,-z-LENGTH-25),diagonalDistance(x,z)-57,newAvenueDistance(x,z)-50);
 export function officialElevation(x,z){
   const rise=smooth((-z-48)/180)*smooth(corridor(x,z)/110);
   return constrainCoast(x,z,LEVEL+districtRise(x,z)+rise*(25+8*Math.sin(x/84)+6*Math.cos(z/42+x/71)));

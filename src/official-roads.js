@@ -1,19 +1,21 @@
-import {EAST,plaza} from './diagonal.js?v=0.0.120';
-import {AXIS,LENGTH,ISLAND,LANE,WALK,breaks,gardens} from './boulevard.js?v=0.0.120';
+import {canalDistance} from './canal-avenues.js?v=0.0.121';
+import {EAST,plaza} from './diagonal.js?v=0.0.121';
+import {AXIS,LENGTH,ISLAND,LANE,WALK,breaks,gardens} from './boulevard.js?v=0.0.121';
 // Boulevard and beachfront promenade.
 // Independent of WebGL. The index contains only vector geometry, never
 // millions of world cells; fine triangulation is generated per active chunk.
-import {curbHeight,curbWalls} from './curbs.js?v=0.0.120';
-import {coastalGraph,PROMENADE,END} from './orla.js?v=0.0.120';
-import { CHUNK_SIZE, chunkAt,chunkKey } from './chunks.js?v=0.0.120';
-import { MAP_SIZE, HALF_MAP, SEA_LEVEL, OFFICIAL_SPAWNS, officialElevation, officialTerrainHeight, constrainCoast, coastDistance, isOfficialLand, canDriveOfficial, stopAtOfficialBoundary } from './official-map.js?v=0.0.120';
+import {curbHeight,curbWalls} from './curbs.js?v=0.0.121';
+import {coastalGraph,PROMENADE,END} from './orla.js?v=0.0.121';
+import { CHUNK_SIZE, chunkAt,chunkKey } from './chunks.js?v=0.0.121';
+import { MAP_SIZE, HALF_MAP, SEA_LEVEL, OFFICIAL_SPAWNS, officialElevation, officialTerrainHeight, constrainCoast, coastDistance, isOfficialLand, canDriveOfficial, stopAtOfficialBoundary } from './official-map.js?v=0.0.121';
 
-import { urbanBaseElevation,officialDistrictAt } from './official-urban.js?v=0.0.120';
-import { ribbonPolygons,isCovered,pointInConvex,indexFootprints,surfaceTiles,meshFromTiles } from './road-surface.js?v=0.0.120';
+import { urbanBaseElevation,officialDistrictAt } from './official-urban.js?v=0.0.121';
+import { ribbonPolygons,isCovered,pointInConvex,indexFootprints,surfaceTiles,meshFromTiles } from './road-surface.js?v=0.0.121';
 
 export const ROAD_TYPES=Object.freeze({
   diagonal:{width:21,lanes:3,laneWidth:3.5,sidewalk:7},
   avenue:{width:2*(ISLAND+2*LANE),lanes:2,laneWidth:LANE,sidewalk:WALK},
+  arterial:{width:14,lanes:2,laneWidth:3.5,sidewalk:4},
   collector:{width:13.6,lanes:2,sidewalk:3},
   local:{width:7.2,lanes:1,sidewalk:2},
   neighborhood:{width:4.6,lanes:1,sidewalk:1.4},
@@ -121,7 +123,7 @@ function groupApproaches(approaches){
 // without reproducing abrupt raster-height jumps.
 function gradeTarget(p){
   const y=officialElevation(p.x,p.z);
-  return y<SEA_LEVEL+.5?BRIDGE_LEVEL:y;
+  return canalDistance(p.x,p.z)<29?Math.max(BRIDGE_LEVEL,y):y<SEA_LEVEL+.5?BRIDGE_LEVEL:y;
 }
 function gradeProfiles(roads,nodes){
   const vertices=nodes.map(n=>({y:gradeTarget(n),links:[]}));
@@ -273,7 +275,7 @@ export function createOfficialBasePaths(){
   const roads=edges.map((e,i)=>{
     const kind=e.kind,type=ROAD_TYPES[kind];
     const samples=smoothSamples(e.points);
-    const road={id:'road-'+i,a:e.a,b:e.b,kind,...type,samples,length:samples.at(-1).s,markStart:0,markEnd:samples.at(-1).s};
+    const road={id:'road-'+i,a:e.a,b:e.b,kind,name:e.name,...type,samples,length:samples.at(-1).s,markStart:0,markEnd:samples.at(-1).s};
     for(const ni of [e.a,e.b]){nodes[ni].roads.push(road);nodes[ni].radius=Math.max(nodes[ni].radius,road.width/2+1.0);}
     return road;
   });
@@ -391,7 +393,7 @@ export function createOfficialNetwork(){
     const interval=road.kind==='avenue'?27:35;
     for(let s=Math.max(12,road.markStart+8);s<Math.min(road.length-10,road.markEnd-7);s+=interval){
       const p=pointAtRoad(road,s);
-      if(road.kind==='avenue' ? breaks.some(d=>Math.abs(d-s)<3) : Math.abs(p.x-140*Math.round(p.x/140))<2.5)continue;
+      if(road.kind==='avenue' ? breaks.some(d=>Math.abs(d-s)<3) : road.kind==='collector'&&Math.abs(p.x-140*Math.round(p.x/140))<2.5)continue;
       for(const side of [-1,1]){
         if(road.lanes===1&&side<0)continue;
         const q=across(p,side*(road.width/2+(road.kind==='avenue'?1.15:road.sidewalk*.65)));
@@ -490,7 +492,7 @@ function dashPieces(seg,left,right,period,on,tag){
     if(to<=from)continue;
     // Interrupt lane paint at the pedestrian crossings.
     const mid=(from+to)*.5,start=road.id==='road-1'?140-AXIS:END-700;
-    const cross=road.kind==='diagonal'?Infinity:road.kind==='avenue'?breaks.find(d=>Math.abs(mid-d)<6)??Infinity:
+    const cross=road.kind==='diagonal'||road.kind==='arterial'?Infinity:road.kind==='avenue'?breaks.find(d=>Math.abs(mid-d)<6)??Infinity:
       start+140*Math.round((mid-start)/140);
     const spans=to<=cross-2||from>=cross+2?[[from,to]]:[[from,cross-2],[cross+2,to]];
     for(const [l,r] of spans)if(r>l){

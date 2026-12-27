@@ -1,7 +1,8 @@
-import {PLAZA_RISE,floresRise,luzRise} from './avenue-grades.js?v=0.0.120';
-import {EAST,NW,along,diagonalLots,skyline,highrise,tx,tz} from './diagonal.js?v=0.0.120';
-import {cathedral,CATHEDRAL_STATION,cathedralFacade} from './cathedral.js?v=0.0.120';
-import {AXIS,LENGTH,addGardens,shops} from './boulevard.js?v=0.0.120';
+import {bankPoint,bankPath,IPES_WEST,IPES_EAST,LUZ_EXTENSION} from './canal-avenues.js?v=0.0.121';
+import {PLAZA_RISE,floresRise,luzRise} from './avenue-grades.js?v=0.0.121';
+import {EAST,NW,along,diagonalLots,skyline,highrise,tx,tz} from './diagonal.js?v=0.0.121';
+import {cathedral,CATHEDRAL_STATION,cathedralFacade} from './cathedral.js?v=0.0.121';
+import {AXIS,LENGTH,addGardens,shops} from './boulevard.js?v=0.0.121';
 // Metres. Positive Z faces the sea, negative Z is the building frontage.
 export const END=800,LEVEL=3.55,PROMENADE=9;
 export const places=[
@@ -11,11 +12,19 @@ places.push({id:'flores',name:'Avenida das Flores',x:AXIS+7.5,z:-34,yaw:0});
 places.push({id:'luz',name:'Praça da Luz',x:AXIS+7.5,z:-LENGTH+94,yaw:0});
 const cathedralSpawn=along(CATHEDRAL_STATION,-7.1);
 places.push({id:'catedral',name:'Catedral da Luz',...cathedralSpawn,yaw:Math.atan2(-tx,tz)});
+places.push({id:"canal",name:"Avenida do Canal",x:-796.5,z:-190,yaw:0},{id:"ipes",name:"Avenida dos Ipês",x:350,z:-642,yaw:Math.PI/2});
 export function coastalGraph(){
-  const nodes=[[-END,0],[END,0],[AXIS,0],[AXIS,-LENGTH],[EAST,0],[along(-NW).x,along(-NW).z]].map(([x,z],id)=>({id,x,z,roads:[],radius:0}));
+  const nodes=[[-END,0],[END,0],[AXIS,0],[AXIS,-LENGTH],[EAST,0],[along(-NW).x,along(-NW).z],...[-440,-930,-977].map(z=>{const p=bankPoint(z);return [p.x,p.z]}),[750,-905]].map(([x,z],id)=>({id,x,z,roads:[],radius:0}));
   const edge=(a,b,kind)=>({a,b,kind,points:[a,b].map(i=>({x:nodes[i].x,z:nodes[i].z}))});
+  const curved=(a,b,name,points)=>({...edge(a,b,'arterial'),name,points:[{x:nodes[a].x,z:nodes[a].z},...points.slice(1,-1),{x:nodes[b].x,z:nodes[b].z}]});
   return {nodes,edges:[edge(0,2,'collector'),edge(2,4,'collector'),edge(2,3,'avenue'),
-    edge(3,4,'diagonal'),edge(5,3,'diagonal'),edge(4,1,'collector')]};
+    edge(3,4,'diagonal'),edge(5,3,'diagonal'),edge(4,1,'collector'),
+    curved(0,6,'Avenida do Canal',bankPath(0,-440)),
+    curved(6,7,'Avenida do Canal',bankPath(-440,-930)),
+    curved(7,8,'Avenida do Canal',bankPath(-930,-977)),
+    curved(3,6,'Avenida dos Ipês',IPES_WEST),
+    curved(3,9,'Avenida dos Ipês',IPES_EAST),
+    curved(5,7,'Avenida da Luz',LUZ_EXTENSION)]};
 }
 
 const colors=[0xf3d3a0,0xf7ebcd,0x9bc7c4,0xe3a28a,0xb6c9df,0xecbe75,0xe8dfd4,0xb1c7a3];
