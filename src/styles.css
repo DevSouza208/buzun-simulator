@@ -464,7 +464,7 @@ body.editing #game{cursor:crosshair}
 #graphics input:checked::before{transform:translateX(14px);background:#1a3029}
 #graphics input:disabled{opacity:.4}
 
-/* Menu principal em blocos (v0.0.98) */
+/* Menu principal em blocos (v0.0.99) */
 #game-actions[hidden]{display:none!important}
 #mobile-menu{display:grid!important;place-items:center;pointer-events:auto;padding:0;width:48px;height:48px;border:1px solid #ffffff38;background:rgba(16,28,24,.92);border-radius:6px;color:#f0f5f2;margin-left:auto}
 #mobile-menu:hover{background:#2e493d}
@@ -520,7 +520,7 @@ body.menu-open .dashboard,body.menu-open .map-hud,body.menu-open .touch,body.men
   .menu-tile.map-tile{grid-column:span 2;min-height:180px}
 }
 
-/* Submenus no visual da referência (v0.0.98) */
+/* Submenus no visual da referência (v0.0.99) */
 #garage-dialog,#map-dialog,#settings-dialog,#radio-dialog{background:#0d1a16;border:1px solid #ffffff1f;border-radius:22px;width:min(1180px,calc(100vw - 24px));max-width:none;max-height:calc(100dvh - 24px);box-shadow:0 24px 90px #000c;color:#f0f5f2}
 #garage-dialog .settings-header,#map-dialog .settings-header,#settings-dialog .settings-header,#radio-dialog .settings-header{padding:22px 26px 14px}
 #garage-dialog h1,#map-dialog h1,#settings-dialog h1,#radio-dialog h1{font-size:27px;letter-spacing:-.03em}
@@ -597,7 +597,7 @@ body.menu-open .dashboard,body.menu-open .map-hud,body.menu-open .touch,body.men
   .radio-cover{aspect-ratio:16/9}
 }
 
-/* Menu ocupa ~90% da altura da tela (v0.0.98) */
+/* Menu ocupa ~90% da altura da tela (v0.0.99) */
 .menu-shell{height:min(90dvh,980px);display:flex;flex-direction:column}
 .menu-grid{flex:1;min-height:0;grid-template-rows:1.5fr 1fr .62fr}
 .menu-tile{min-height:0}
@@ -608,7 +608,7 @@ body.menu-open .dashboard,body.menu-open .map-hud,body.menu-open .touch,body.men
   .menu-grid{grid-template-rows:1.4fr .9fr 1fr .62fr}
 }
 
-/* Correções de proporção dos submenus (v0.0.98) */
+/* Correções de proporção dos submenus (v0.0.99) */
 #garage-dialog,#map-dialog,#settings-dialog,#radio-dialog{height:min(90dvh,940px)}
 #map-dialog[open]{display:flex;flex-direction:column;overflow:hidden}
 .map-choice{flex:1;min-height:0;overflow-y:auto}
@@ -627,3 +627,35 @@ body.menu-open .dashboard,body.menu-open .map-hud,body.menu-open .touch,body.men
   .radio-cover{max-height:240px}
   .map-art,#official-overview{height:220px}
 }
+
+/* Submenus em escala menor (v0.0.99) */
+#garage-dialog,#map-dialog,#settings-dialog,#radio-dialog{width:min(1040px,calc(100vw - 32px));height:min(88dvh,860px)}
+#garage-dialog h1,#map-dialog h1,#settings-dialog h1,#radio-dialog h1{font-size:22px}
+#garage-dialog .settings-header,#map-dialog .settings-header,#settings-dialog .settings-header,#radio-dialog .settings-header{padding:16px 20px 10px}
+.garage-filter{gap:8px;padding:2px 20px 10px}
+.garage-filter button{padding:10px 8px;font-size:13px;border-radius:8px}
+#garage-preview{margin:0 20px 10px;height:min(24dvh,220px)}
+#garage-preview-name{font-size:15px;left:14px;bottom:10px}
+.garage-list{gap:9px;padding:2px 20px 12px}
+.vehicle-card{padding:10px;border-radius:10px}
+.vehicle-card .vehicle-thumb{width:48px}
+.vehicle-card strong{font-size:13px}
+.garage-footer{padding:0 20px 16px}
+#garage-select{min-height:46px;font-size:15px}
+.map-choice{gap:11px;padding:2px 20px 20px}
+.map-art,#official-overview{height:min(28dvh,260px)}
+.map-option h2{font-size:17px;padding:11px 14px 0}
+.map-option p{padding:0 14px;font-size:13px}
+.map-option label{padding:4px 14px 0;font-size:13px}
+#map-spawn{margin:0 14px;width:calc(100% - 28px);padding:10px}
+.map-option button{margin:2px 14px 0;min-height:44px;font-size:14px}
+#settings-dialog{grid-template-columns:240px 1fr}
+#settings-dialog .settings-tabs{padding:2px 0 12px 20px;gap:8px}
+#settings-dialog .settings-tabs button{padding:14px;font-size:15px}
+#settings-dialog [role="tabpanel"]{margin:2px 20px 12px 11px;padding:18px}
+#radio-dialog .radio-body{grid-template-columns:minmax(220px,320px) minmax(0,1fr);padding:2px 20px 20px;gap:11px 20px}
+.radio-cover{max-height:min(42dvh,380px)}
+.radio-cover strong{font-size:19px}
+#radio-track{font-size:24px}
+#radio-dialog .radio-source button{min-height:46px;font-size:14px}
+#radio-power{width:54px;height:54px}
