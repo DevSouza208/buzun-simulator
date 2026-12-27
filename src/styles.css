@@ -464,7 +464,7 @@ body.editing #game{cursor:crosshair}
 #graphics input:checked::before{transform:translateX(14px);background:#1a3029}
 #graphics input:disabled{opacity:.4}
 
-/* Menu principal em blocos (v0.0.96) */
+/* Menu principal em blocos (v0.0.97) */
 #game-actions[hidden]{display:none!important}
 #mobile-menu{display:grid!important;place-items:center;pointer-events:auto;padding:0;width:48px;height:48px;border:1px solid #ffffff38;background:rgba(16,28,24,.92);border-radius:6px;color:#f0f5f2;margin-left:auto}
 #mobile-menu:hover{background:#2e493d}
@@ -520,7 +520,7 @@ body.menu-open .dashboard,body.menu-open .map-hud,body.menu-open .touch,body.men
   .menu-tile.map-tile{grid-column:span 2;min-height:180px}
 }
 
-/* Submenus no visual da referência (v0.0.96) */
+/* Submenus no visual da referência (v0.0.97) */
 #garage-dialog,#map-dialog,#settings-dialog,#radio-dialog{background:#0d1a16;border:1px solid #ffffff1f;border-radius:22px;width:min(1180px,calc(100vw - 24px));max-width:none;max-height:calc(100dvh - 24px);box-shadow:0 24px 90px #000c;color:#f0f5f2}
 #garage-dialog .settings-header,#map-dialog .settings-header,#settings-dialog .settings-header,#radio-dialog .settings-header{padding:22px 26px 14px}
 #garage-dialog h1,#map-dialog h1,#settings-dialog h1,#radio-dialog h1{font-size:27px;letter-spacing:-.03em}
@@ -595,4 +595,15 @@ body.menu-open .dashboard,body.menu-open .map-hud,body.menu-open .touch,body.men
   .garage-footer{padding:0 16px 18px}
   #radio-dialog .radio-body{grid-template-columns:1fr;grid-template-areas:'cover' 'display' 'list' 'controls' 'source' 'volume' 'note' 'note2';padding:4px 16px 20px}
   .radio-cover{aspect-ratio:16/9}
+}
+
+/* Menu ocupa ~90% da altura da tela (v0.0.97) */
+.menu-shell{height:min(90dvh,980px);display:flex;flex-direction:column}
+.menu-grid{flex:1;min-height:0;grid-template-rows:1.5fr 1fr .62fr}
+.menu-tile{min-height:0}
+.menu-tile.hero,.menu-tile.map-tile{min-height:0}
+.menu-tile.editor-tile,.menu-tile.reset-tile{min-height:0}
+@media (max-width:760px){
+  .menu-shell{height:min(92dvh,980px)}
+  .menu-grid{grid-template-rows:1.4fr .9fr 1fr .62fr}
 }

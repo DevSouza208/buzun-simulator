@@ -1,4 +1,4 @@
-import {places,reserves} from './coastal-plan.js?v=0.0.96';
+import {places,reserves} from './coastal-plan.js?v=0.0.97';
 export const MAP_SIZE=6000,HALF_MAP=3000,SEA_LEVEL=0,HEIGHT_SAMPLE_SPACING=1;
 export const BIOMES=Object.freeze({sea:0,land:1,beach:2,rock:3,mountain:4});
 const smooth=t=>{t=Math.max(0,Math.min(1,t));return t*t*(3-2*t)};

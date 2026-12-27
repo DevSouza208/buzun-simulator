@@ -1,5 +1,5 @@
 import * as T from 'three';
-import { createFinish } from './finish.js?v=0.0.96';
+import { createFinish } from './finish.js?v=0.0.97';
 
 const options=[
   ['sun','Sol baixo e sombras suaves','Sol quente a 14° durante o dia.'],
