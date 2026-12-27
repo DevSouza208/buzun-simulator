@@ -1,5 +1,6 @@
-import {AXIS,LENGTH} from './boulevard.js?v=0.0.111';
-import {places,LEVEL} from './orla.js?v=0.0.111';
+import {diagonalDistance} from './diagonal.js?v=0.0.112';
+import {AXIS,LENGTH} from './boulevard.js?v=0.0.112';
+import {places,LEVEL} from './orla.js?v=0.0.112';
 export const MAP_SIZE=2000,HALF_MAP=1000,SEA_LEVEL=0,HEIGHT_SAMPLE_SPACING=1;
 export const BIOMES=Object.freeze({sea:0,land:1,beach:2,rock:3,mountain:4});
 const smooth=t=>{t=Math.max(0,Math.min(1,t));return t*t*(3-2*t)};
@@ -11,7 +12,7 @@ export function constrainCoast(x,z,h){
   const d=coastDistance(x,z);
   return d<=0?Math.max(-6,d*.35-.04):Math.min(h,LEVEL*d/29);
 }
-const corridor=(x,z)=>Math.max(Math.abs(x-AXIS)-45,-z-LENGTH-25);
+const corridor=(x,z)=>Math.min(Math.max(Math.abs(x-AXIS)-45,-z-LENGTH-25),diagonalDistance(x,z)-57);
 export function officialElevation(x,z){
   const rise=smooth((-z-48)/180)*smooth(corridor(x,z)/110);
   return constrainCoast(x,z,LEVEL+rise*(25+8*Math.sin(x/84)+6*Math.cos(z/42+x/71)));

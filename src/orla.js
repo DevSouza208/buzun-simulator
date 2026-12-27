@@ -1,14 +1,17 @@
-import {AXIS,LENGTH,addGardens,shops} from './boulevard.js?v=0.0.111';
+import {EAST,NW,along,diagonalLots,skyline,highrise} from './diagonal.js?v=0.0.112';
+import {AXIS,LENGTH,addGardens,shops} from './boulevard.js?v=0.0.112';
 // Metres. Positive Z faces the sea, negative Z is the building frontage.
 export const END=800,LEVEL=3.55,PROMENADE=9;
 export const places=[
-  ['south','Orla Oeste',-710],['center','Praia Central',0],['east','Orla Leste',690]
+  ['south','Orla Oeste',-710],['center','Praia Central',0],['east','Orla Leste',750]
 ].map(([id,name,x])=>({id,name,x,z:5,yaw:Math.PI/2}));
 places.push({id:'flores',name:'Avenida das Flores',x:AXIS+7.5,z:-34,yaw:0});
+places.push({id:'luz',name:'Praça da Luz',x:AXIS+7.5,z:-LENGTH+94,yaw:0});
 export function coastalGraph(){
-  const nodes=[[-END,0],[END,0],[AXIS,0],[AXIS,-LENGTH]].map(([x,z],id)=>({id,x,z,roads:[],radius:0}));
+  const nodes=[[-END,0],[END,0],[AXIS,0],[AXIS,-LENGTH],[EAST,0],[along(-NW).x,along(-NW).z]].map(([x,z],id)=>({id,x,z,roads:[],radius:0}));
   const edge=(a,b,kind)=>({a,b,kind,points:[a,b].map(i=>({x:nodes[i].x,z:nodes[i].z}))});
-  return {nodes,edges:[edge(0,2,'collector'),edge(2,1,'collector'),edge(2,3,'avenue')]};
+  return {nodes,edges:[edge(0,2,'collector'),edge(2,4,'collector'),edge(2,3,'avenue'),
+    edge(3,4,'diagonal'),edge(5,3,'diagonal'),edge(4,1,'collector')]};
 }
 
 const colors=[0xf3d3a0,0xf7ebcd,0x9bc7c4,0xe3a28a,0xb6c9df,0xecbe75,0xe8dfd4,0xb1c7a3];
@@ -39,24 +42,27 @@ export function frontages(){
   records.forEach((r,id)=>{
     const x=r.s-END;
     if(Math.abs(x-AXIS)<r.model.width/2+16)return;
-    lots.push({...r,id,roadIndex:x<AXIS?0:1,s:x<AXIS?r.s:x-AXIS});
+    if(x+ r.model.width/2>EAST-85&&x-r.model.width/2<EAST+26)return;
+    lots.push({...r,id,roadIndex:x<AXIS?0:x<EAST?1:5,s:x<AXIS?r.s:x-(x<EAST?AXIS:EAST)});
   });
   for(const side of [-1,1]){
     let start=35,i=0;
     while(start<LENGTH-32){
       const model=towers[[0,2,5,4,9,1,8,6,10,12,14,16][(i+(side>0?4:0))%12]];
-      if(start+model.width>LENGTH-18)break;
+      if(start+model.width>LENGTH-(side>0?89:38))break;
       lots.push({id:'flores-'+side+'-'+i,model,roadIndex:2,side,s:start+model.width/2,
         pad:LEVEL,setback:15.55+model.depth/2,shop:(i*5+(side>0?3:0))%shops.length});
       start+=model.width+1.55;
       i++;
     }
   }
+  diagonalLots(lots,towers,LEVEL);
   return lots;
 }
 
 // All dimensions relative to the lot base. One colored box batch per chunk.
 export function facade(m,box,shop){
+  if(skyline.includes(m))return highrise(m,box);
   const {width:w,depth:d,height:h,wall,trim,style,floors}=m;
   const glass=0x345866,white=0xfff4df,front=d/2;
   box(0,h/2,0,w,h,d,wall);

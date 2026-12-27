@@ -1,7 +1,7 @@
 // Avenida das Flores. Distances along the boulevard increase inland (-Z).
 export const AXIS=70, LENGTH=600, ISLAND=2.4, LANE=3.4, WALK=6;
 export const breaks=[110,205,300,395,490];
-export const gardens=[20,...breaks.map(s=>s+9)].map((a,i)=>[a,i<breaks.length?breaks[i]-9:LENGTH-21]);
+export const gardens=[20,...breaks.map(s=>s+9)].map((a,i)=>[a,i<breaks.length?breaks[i]-9:LENGTH-41]);
 
 export const shops=[
   ['MARÉ ALTA','PEIXES & GRELHADOS',0x126a73],
@@ -48,13 +48,5 @@ export function addGardens(part,level){
     }
     for(const s of [-1,1])for(const d of [a+.71,b-.71])
       part('box',AXIS+s*1.53,-d,.14,.83,.14,0xffbd36,.2,0,0,false,base);
-  }
-  // A small planted circle leaves a continuous lane around the inland end.
-  part('round',AXIS,-LENGTH,8,.22,8,0xd6cdb7,-.02,0,0,true,base);
-  part('round',AXIS,-LENGTH,7.6,.09,7.6,0x78a448,.13,0,0,false,base);
-  tree(AXIS,-LENGTH,3,base+.2);
-  for(let i=0;i<10;i++){
-    const a=i*Math.PI/5;
-    part('crown',AXIS+2.7*Math.cos(a),-LENGTH+2.7*Math.sin(a),1.9,1.2,1.9,i%2?0x408856:0x8bad4b,.18,0,a,false,base);
   }
 }

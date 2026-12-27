@@ -1,15 +1,15 @@
-import {siteParts,frontages} from './orla.js?v=0.0.111';
-import {doorLink} from './door-links.js?v=0.0.111';
-import {alleyHeight,projection} from './paving.js?v=0.0.111';
-import {coastDistance,constrainCoast} from './official-map.js?v=0.0.111';
+import {siteParts,frontages} from './orla.js?v=0.0.112';
+import {doorLink} from './door-links.js?v=0.0.112';
+import {alleyHeight,projection} from './paving.js?v=0.0.112';
+import {coastDistance,constrainCoast} from './official-map.js?v=0.0.112';
 // Fixed metric lots for the authored road network. Low-cost CPU descriptors;
 // buildings, pads and entrances are rendered only in the active chunks.
-import {ORLA_CATALOG as CITY_MODELS} from './orla-catalog.js?v=0.0.111';
-import {rectangle,indexCity} from './city-layout.js?v=0.0.111';
-import {facadeSize,localToWorld} from './city-access.js?v=0.0.111';
-import {addCurbCut,pointAtRoad,roadTerrainElevation,isOfficialPaved} from './official-roads.js?v=0.0.111';
-import {chunkAt,chunkKey,CHUNK_SIZE} from './chunks.js?v=0.0.111';
-import {intersectConvex,pointInConvex} from './road-surface.js?v=0.0.111';
+import {ORLA_CATALOG as CITY_MODELS} from './orla-catalog.js?v=0.0.112';
+import {rectangle,indexCity} from './city-layout.js?v=0.0.112';
+import {facadeSize,localToWorld} from './city-access.js?v=0.0.112';
+import {addCurbCut,pointAtRoad,roadTerrainElevation,isOfficialPaved} from './official-roads.js?v=0.0.112';
+import {chunkAt,chunkKey,CHUNK_SIZE} from './chunks.js?v=0.0.112';
+import {intersectConvex,pointInConvex} from './road-surface.js?v=0.0.112';
 
 export const LOT_RECORD_BYTES=9;
 const PAD_MARGIN=.75,PAD_BLEND=4.5;
@@ -45,7 +45,7 @@ export function makeOfficialLot(network,record,id){
   const polygon=rectangle(x,z,yaw,width,depth),lotPolygon=rectangle(x,z,yaw,width+1.1,depth+1.1);
   const padBounds=polyBounds(rectangle(x,z,yaw,width+2*(PAD_MARGIN+PAD_BLEND),depth+2*(PAD_MARGIN+PAD_BLEND)));
   const accessBounds=polyBounds(rectangle(x,z,yaw,width+3,depth+2*Math.max(9,setback-road.width/2-road.sidewalk)));
-  return {id:'official-lot-'+id,shop:record.shop,roadId:road.id,roadIndex,s,side,modelIndex,model,x,z,yaw,width,depth,polygon,lotPolygon,
+  return {id:'official-lot-'+id,screen:record.screen,shop:record.shop,roadId:road.id,roadIndex,s,side,modelIndex,model,x,z,yaw,width,depth,polygon,lotPolygon,
     pad,base:pad+.12,bottom:pad-.12,bounds:polyBounds(polygon),padBounds,accessBounds,accesses:[]};
 }
 export function decodeOfficialLots(encoded,network){

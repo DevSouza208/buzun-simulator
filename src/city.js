@@ -1,12 +1,13 @@
-import {signMaterial,shopsForChunk} from './storefronts.js?v=0.0.111';
+import {screenMaterial,screensForChunk} from './light-square.js?v=0.0.112';
+import {signMaterial,shopsForChunk} from './storefronts.js?v=0.0.112';
 import * as THREE from 'https://cdn.jsdelivr.net/npm/three@0.180.0/build/three.module.js';
-import {frondGeometry,parasolGeometry} from './seafront-materials.js?v=0.0.111';
-import {facade} from './orla.js?v=0.0.111';
-import {props,keyOf} from './map-edits.js?v=0.0.111';
-import { accessGeometry } from './city-access.js?v=0.0.111';
-import { terrainHeight } from './world.js?v=0.0.111';
-import { landscapeChunk } from './official-landscape.js?v=0.0.111';
-import { createChunkStream, chunkKey } from './chunks.js?v=0.0.111';
+import {frondGeometry,parasolGeometry} from './seafront-materials.js?v=0.0.112';
+import {facade} from './orla.js?v=0.0.112';
+import {props,keyOf} from './map-edits.js?v=0.0.112';
+import { accessGeometry } from './city-access.js?v=0.0.112';
+import { terrainHeight } from './world.js?v=0.0.112';
+import { landscapeChunk } from './official-landscape.js?v=0.0.112';
+import { createChunkStream, chunkKey } from './chunks.js?v=0.0.112';
 
 // Modelos GLB são carregados uma vez por tipo; cada chunk usa instâncias
 // que compartilham geometria e materiais. A direção não depende da rede.
@@ -14,6 +15,7 @@ export function createCity(scene,index,{shadows=true,heightAt=terrainHeight,netw
   const group=new THREE.Group();group.name='city-chunks';scene.add(group);
   const unitBox=new THREE.BoxGeometry(1,1,1);
   const shopSigns=network?.beachfront?signMaterial():null;
+  const screens=shopSigns?screenMaterial():null;
   const shapes={crown:new THREE.IcosahedronGeometry(.5,0),box:unitBox,round:new THREE.CylinderGeometry(.5,.5,1,20),cone:parasolGeometry(),frond:frondGeometry()};
   const foliage=new THREE.MeshLambertMaterial({side:THREE.DoubleSide});
   const parasol=new THREE.MeshLambertMaterial({side:THREE.DoubleSide,vertexColors:true});
@@ -115,6 +117,7 @@ export function createCity(scene,index,{shadows=true,heightAt=terrainHeight,netw
         }),lot.shop);
       }
       if(shopSigns)shopsForChunk(chunk,lots,shopSigns,modules);
+      if(screens)screensForChunk(chunk,lots,screens,modules);
       for(const [shape,geometry] of Object.entries(shapes)){
         const parts=sites.filter(o=>o.shape===shape);
         if(shape==="box")parts.push(...modules);

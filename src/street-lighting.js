@@ -1,5 +1,7 @@
+import {tx,tz} from './diagonal.js?v=0.0.112';
+import {AXIS,LENGTH} from './boulevard.js?v=0.0.112';
 import * as T from 'three';
-import {END,LEVEL} from './orla.js?v=0.0.111';
+import {END,LEVEL} from './orla.js?v=0.0.112';
 
 export function lampCenter(p){
   return [p.x+p.tz*p.side*1.55,p.z-p.tx*p.side*1.55];
@@ -7,7 +9,7 @@ export function lampCenter(p){
 
 // Flat beachfront. One shared irradiance map shared across chunk boundaries.
 export function streetLighting(network){
-  const width=2048,height=768,span=2*(END+16),depth=680,offset=310;
+  const width=2048,height=1024,span=2*(END+16),depth=1024,offset=482;
   const data=new Uint8Array(width*height);
   for(const lamps of network.lampIndex.values())for(const p of lamps){
     const [x,z]=lampCenter(p);
@@ -44,6 +46,15 @@ export function streetLighting(network){
       shader.fragmentShader='varying vec3 streetWorld; uniform sampler2D streetMap; uniform float streetNight;\n'+
         shader.fragmentShader.replace('#include <opaque_fragment>',`
           if(streetNight>0.001){
+            // Diffuse glow below the LED frontage without per-panel lights.
+            vec2 relativeXZ=streetWorld.xz-vec2(${AXIS}.0,-${LENGTH}.0);
+            vec2 axis=vec2(${tx},${tz});
+            float longitudinal=dot(relativeXZ,axis);
+            float acrossSquare=dot(relativeXZ,vec2(-axis.y,axis.x));
+            float falloff=(1.-smoothstep(56.,84.,abs(longitudinal)))*
+              (1.-smoothstep(0.,40.,abs(acrossSquare+30.)));
+            vec3 neon=mix(vec3(.18,.62,1.),vec3(1.,.13,.47),.5+.5*sin(.14*longitudinal));
+            outgoingLight+=diffuseColor.rgb*neon*falloff*streetNight*.82;
             vec2 streetUV=(streetWorld.xz+vec2(0.,${offset}.0))/vec2(${span}.0,${depth}.0)+.5;
             float pool=texture2D(streetMap,streetUV).r*streetNight;
             pool*=1.-smoothstep(3.,6.2,streetWorld.y-${LEVEL});

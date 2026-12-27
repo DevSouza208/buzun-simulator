@@ -1,12 +1,12 @@
-import {streetLighting,lampCenter} from './street-lighting.js?v=0.0.111';
-import {walkContacts} from './walk-network.js?v=0.0.111';
-import {pointInConvex} from './road-surface.js?v=0.0.111';
+import {streetLighting,lampCenter} from './street-lighting.js?v=0.0.112';
+import {walkContacts} from './walk-network.js?v=0.0.112';
+import {pointInConvex} from './road-surface.js?v=0.0.112';
 import * as THREE from 'https://cdn.jsdelivr.net/npm/three@0.180.0/build/three.module.js';
-import { createChunkStream,chunkAt,chunkKey } from './chunks.js?v=0.0.111';
-import { officialRoadChunk,officialDrivingHeight,officialRoadBase,PAVEMENT_LIFT } from './official-roads.js?v=0.0.111';
-import { createRoadWorker } from './road-worker-client.js?v=0.0.111';
-import { createTrafficSignals } from './traffic-signals.js?v=0.0.111';
-import { officialTerrainHeight } from './official-map.js?v=0.0.111';
+import { createChunkStream,chunkAt,chunkKey } from './chunks.js?v=0.0.112';
+import { officialRoadChunk,officialDrivingHeight,officialRoadBase,PAVEMENT_LIFT } from './official-roads.js?v=0.0.112';
+import { createRoadWorker } from './road-worker-client.js?v=0.0.112';
+import { createTrafficSignals } from './traffic-signals.js?v=0.0.112';
+import { officialTerrainHeight } from './official-map.js?v=0.0.112';
 
 // The same material/geometry resources are reused by every active chunk.
 // A shared world-aligned tile keeps the wave continuous at chunk seams.
