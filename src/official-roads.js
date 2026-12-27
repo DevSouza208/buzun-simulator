@@ -1,15 +1,15 @@
-import {EAST,plaza,along,tx,tz} from './diagonal.js?v=0.0.116';
-import {AXIS,LENGTH,ISLAND,LANE,WALK,breaks,gardens} from './boulevard.js?v=0.0.116';
+import {EAST,plaza,along,tx,tz} from './diagonal.js?v=0.0.117';
+import {AXIS,LENGTH,ISLAND,LANE,WALK,breaks,gardens} from './boulevard.js?v=0.0.117';
 // Boulevard and beachfront promenade.
 // Independent of WebGL. The index contains only vector geometry, never
 // millions of world cells; fine triangulation is generated per active chunk.
-import {curbHeight,curbWalls} from './curbs.js?v=0.0.116';
-import {coastalGraph,PROMENADE,END} from './orla.js?v=0.0.116';
-import { CHUNK_SIZE, chunkAt,chunkKey } from './chunks.js?v=0.0.116';
-import { MAP_SIZE, HALF_MAP, SEA_LEVEL, OFFICIAL_SPAWNS, officialElevation, officialTerrainHeight, constrainCoast, coastDistance, isOfficialLand, canDriveOfficial, stopAtOfficialBoundary } from './official-map.js?v=0.0.116';
+import {curbHeight,curbWalls} from './curbs.js?v=0.0.117';
+import {coastalGraph,PROMENADE,END} from './orla.js?v=0.0.117';
+import { CHUNK_SIZE, chunkAt,chunkKey } from './chunks.js?v=0.0.117';
+import { MAP_SIZE, HALF_MAP, SEA_LEVEL, OFFICIAL_SPAWNS, officialElevation, officialTerrainHeight, constrainCoast, coastDistance, isOfficialLand, canDriveOfficial, stopAtOfficialBoundary } from './official-map.js?v=0.0.117';
 
-import { urbanBaseElevation,officialDistrictAt } from './official-urban.js?v=0.0.116';
-import { ribbonPolygons,isCovered,pointInConvex,indexFootprints,surfaceTiles,meshFromTiles } from './road-surface.js?v=0.0.116';
+import { urbanBaseElevation,officialDistrictAt } from './official-urban.js?v=0.0.117';
+import { ribbonPolygons,isCovered,pointInConvex,indexFootprints,surfaceTiles,meshFromTiles } from './road-surface.js?v=0.0.117';
 
 export const ROAD_TYPES=Object.freeze({
   diagonal:{width:21,lanes:3,laneWidth:3.5,sidewalk:7},
@@ -429,8 +429,7 @@ export function cutsAt(network,key){
 }
 // Keep the curb at the asphalt edge and let the sidewalk follow the
 // street lengthwise. At junctions choose the closest pavement edge.
-function walkVertex(x,z,network){
-  const base=profileVertex(network,x,z,'deck');
+function walkVertex(x,z,network,base=profileVertex(network,x,z,'deck')){
   let best=Infinity,edge=base;
   for(const {a,b,road} of entriesAt(network.segments,x,z)){
     const dx=b.x-a.x,dz=b.z-a.z;
@@ -523,7 +522,7 @@ export function prepareOfficialRoadChunk(cx,cz,network=getOfficialNetwork()){
   const heights=new Float64Array((CHUNK_SIZE+1)**2),bumps=new Float32Array(heights.length),walks=new Float64Array(heights.length);
   for(let z=0;z<=CHUNK_SIZE;z++)for(let x=0;x<=CHUNK_SIZE;x++){
     const i=z*(CHUNK_SIZE+1)+x,wx=cx*CHUNK_SIZE+x,wz=cz*CHUNK_SIZE+z;
-    heights[i]=profileVertex(network,wx,wz,'deck');walks[i]=walkVertex(wx,wz,network);bumps[i]=humpVertex(wx,wz,network);
+    heights[i]=profileVertex(network,wx,wz,'deck');walks[i]=walkVertex(wx,wz,network,heights[i]);bumps[i]=humpVertex(wx,wz,network);
   }
   const cuts=cutsAt(network,key);
   const layer=network.walkLayer?.(cx,cz,sidewalk,walks,heights,cuts);
@@ -582,3 +581,4 @@ export function buildOfficialRoadChunk(input){
 export function officialRoadChunk(cx,cz,network=getOfficialNetwork()){
   return buildOfficialRoadChunk(prepareOfficialRoadChunk(cx,cz,network));
 }
+

@@ -1,12 +1,12 @@
-import {streetLighting,lampCenter} from './street-lighting.js?v=0.0.116';
-import {walkContacts} from './walk-network.js?v=0.0.116';
-import {pointInConvex} from './road-surface.js?v=0.0.116';
+import {streetLighting,lampCenter} from './street-lighting.js?v=0.0.117';
+import {walkContacts} from './walk-network.js?v=0.0.117';
+import {pointInConvex} from './road-surface.js?v=0.0.117';
 import * as THREE from 'https://cdn.jsdelivr.net/npm/three@0.180.0/build/three.module.js';
-import { createChunkStream,chunkAt,chunkKey } from './chunks.js?v=0.0.116';
-import { officialRoadChunk,officialDrivingHeight,officialRoadBase,PAVEMENT_LIFT } from './official-roads.js?v=0.0.116';
-import { createRoadWorker } from './road-worker-client.js?v=0.0.116';
-import { createTrafficSignals } from './traffic-signals.js?v=0.0.116';
-import { officialTerrainHeight } from './official-map.js?v=0.0.116';
+import { createChunkStream,chunkAt,chunkKey } from './chunks.js?v=0.0.117';
+import { officialRoadChunk,officialDrivingHeight,officialRoadBase,PAVEMENT_LIFT } from './official-roads.js?v=0.0.117';
+import { createRoadWorker } from './road-worker-client.js?v=0.0.117';
+import { createTrafficSignals } from './traffic-signals.js?v=0.0.117';
+import { officialTerrainHeight } from './official-map.js?v=0.0.117';
 
 // The same material/geometry resources are reused by every active chunk.
 // A shared world-aligned tile keeps the wave continuous at chunk seams.
@@ -60,7 +60,7 @@ export function createOfficialRoadRender(scene,network){
       geometry.setAttribute('uv',new THREE.BufferAttribute(uv,2));
     }
     geometry.setIndex(ArrayBuffer.isView(data.indices)?new THREE.BufferAttribute(data.indices,1):data.indices);geometry.computeVertexNormals();
-    const m=new THREE.Mesh(geometry,group.userData.roadMaterial?.(materials[name],name)??materials[name]);m.name=name;m.receiveShadow=true;parent.add(m);
+    const m=new THREE.Mesh(geometry,group.userData.roadMaterial?.(materials[name],name)??materials[name]);m.name=name;m.receiveShadow=true;m.matrixAutoUpdate=false;geometry.computeBoundingSphere();parent.add(m);
   }
   function instances(parent,name,geometry,material,items){
     if(!items.length)return;
@@ -69,7 +69,7 @@ export function createOfficialRoadRender(scene,network){
       helper.position.set(...v.pos);helper.rotation.set(v.pitch??0,v.yaw??0,0,'YXZ');
       helper.scale.set(...v.scale);helper.updateMatrix();m.setMatrixAt(i,helper.matrix);
     });
-    m.instanceMatrix.needsUpdate=true;m.computeBoundingSphere();m.receiveShadow=true;parent.add(m);
+    m.instanceMatrix.needsUpdate=true;m.computeBoundingSphere();m.receiveShadow=true;m.matrixAutoUpdate=false;parent.add(m);
   }
   function addProps(parent,data){
     const poles=[],arms=[],heads=[],rails=[],fascias=[],piers=[];
@@ -149,7 +149,7 @@ export function createOfficialRoadRender(scene,network){
       if(Number.isFinite(y))return y;
       return y===undefined?Math.max(terrain(x,z),officialDrivingHeight(x,z,network)):terrain(x,z);
     },
-    invalidate:stream.invalidate,
+    invalidate(x,z,radius){worker.invalidate();stream.invalidate(x,z,radius);},
     update:stream.update,pump:stream.pump,
     get remaining(){return stream.remaining;},get targetSize(){return stream.targetSize;},get size(){return stream.size;},
     lighting,
@@ -158,3 +158,4 @@ export function createOfficialRoadRender(scene,network){
     dispose(){lighting.dispose();stream.clear();worker.dispose();scene.remove(group);for(const g of sharedGeometries)g.dispose();for(const m of sharedMaterials)m.dispose();},
   };
 }
+

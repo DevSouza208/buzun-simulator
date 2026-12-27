@@ -130,3 +130,12 @@ Próxima etapa: validar os percursos do mapa oficial no PC/celular, ajustar pont
 ## Modelos da cidade
 
 Seleção dos pacotes City Kit Suburban 2.0, Commercial 2.1 e Industrial 2.0 de [Kenney](https://www.kenney.nl), CC0. Os arquivos GLB, paletas PNG e licenças correspondentes estão em `assets/kenney/`. O Car Kit 3.1 (CC0) contém 25 veículos completos jogáveis; peças e acessórios avulsos não entram no catálogo. O sedã é padrão e o menu Garagem permite trocar sem recarregar. Cada veículo é carregado somente ao escolhê-lo; a prévia utiliza um único atlas WebP. Medidas, rodas, entre-eixos, colisão e enquadramento são individuais; a velocidade máxima, aceleração e frenagem também são individuais e aparecem no catálogo. Os valores são fictícios, não especificações automotivas reais. O mapa e a conversão entre velocidade indicada e deslocamento físico continuam iguais. O cenário atual mantém as ruas de teste; a cidade poderá crescer com novos setores e quarteirões. As calçadas têm 2 m de largura e acompanham a altura do terreno; ainda não têm meio-fio elevado.
+
+
+### v0.0.117 — streaming e visibilidade
+
+- Região de segurança 360° em torno do carro; corredor preditivo adicional, limitado a cinco chunks de avanço, com prioridade por deslocamento real e suporte a ré.
+- Visibilidade por malha/câmera do Three.js, sem ocultar grupos inteiros; validação de matrizes e rotação dos itens instanciados.
+- Cache LRU de dados CPU de vias (32 entradas/24 MiB), invalidado ao editar o mapa; descarte de malhas GPU fora da janela ativa permanece imediato.
+- Fila de streaming com cursor e orçamento compartilhado por quadro; diagnóstico do HUD de FPS inclui vias, cidade, terreno, fila, chamadas de desenho e triângulos.
+- Testes de regressão de streaming, transformação e geometria nas regiões Orla, Flores e Luz.

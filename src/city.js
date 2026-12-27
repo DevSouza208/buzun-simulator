@@ -1,13 +1,13 @@
-import {screenMaterial,screensForChunk} from './light-square.js?v=0.0.116';
-import {signMaterial,shopsForChunk} from './storefronts.js?v=0.0.116';
+import {screenMaterial,screensForChunk} from './light-square.js?v=0.0.117';
+import {signMaterial,shopsForChunk} from './storefronts.js?v=0.0.117';
 import * as THREE from 'https://cdn.jsdelivr.net/npm/three@0.180.0/build/three.module.js';
-import {frondGeometry,parasolGeometry} from './seafront-materials.js?v=0.0.116';
-import {facade} from './orla.js?v=0.0.116';
-import {props,keyOf} from './map-edits.js?v=0.0.116';
-import { accessGeometry } from './city-access.js?v=0.0.116';
-import { terrainHeight } from './world.js?v=0.0.116';
-import { landscapeChunk } from './official-landscape.js?v=0.0.116';
-import { createChunkStream, chunkKey } from './chunks.js?v=0.0.116';
+import {frondGeometry,parasolGeometry} from './seafront-materials.js?v=0.0.117';
+import {facade} from './orla.js?v=0.0.117';
+import {props,keyOf} from './map-edits.js?v=0.0.117';
+import { accessGeometry } from './city-access.js?v=0.0.117';
+import { terrainHeight } from './world.js?v=0.0.117';
+import { landscapeChunk } from './official-landscape.js?v=0.0.117';
+import { createChunkStream, chunkKey, finiteInstanceTransform } from './chunks.js?v=0.0.117';
 
 // Modelos GLB são carregados uma vez por tipo; cada chunk usa instâncias
 // que compartilham geometria e materiais. A direção não depende da rede.
@@ -60,13 +60,20 @@ export function createCity(scene,index,{shadows=true,heightAt=terrainHeight,netw
     return cache.get(model.id);
   }
   function instance(parent,geometry,material,lots,transform,castShadow=shadows){
-    const mesh=new THREE.InstancedMesh(geometry,material,lots.length);
-    lots.forEach((lot,i)=>{
+    const records=[];
+    for(const lot of lots){
       const {position,scale,yaw=lot.yaw}=transform(lot);
-      helper.position.set(...position);helper.scale.set(...scale);helper.rotation.set(0,yaw,0);
+      const value=finiteInstanceTransform(position,scale,yaw);
+      if(value)records.push({lot,value});
+    }
+    if(!records.length)return null;
+    const mesh=new THREE.InstancedMesh(geometry,material,records.length);
+    records.forEach(({value},i)=>{
+      helper.position.set(...value.position);helper.scale.set(...value.scale);helper.rotation.set(0,value.yaw,0);
       helper.updateMatrix();mesh.setMatrixAt(i,helper.matrix);
     });
-    mesh.userData.items=lots;mesh.instanceMatrix.needsUpdate=true;mesh.computeBoundingSphere();
+    mesh.userData.items=records.map(r=>r.lot);mesh.instanceMatrix.needsUpdate=true;
+    mesh.computeBoundingSphere();mesh.matrixAutoUpdate=false;
     mesh.castShadow=typeof castShadow==='function'?castShadow():castShadow;
     if(typeof castShadow==='function')mesh.userData.buildingShadow=true;
     mesh.receiveShadow=true;parent.add(mesh);
@@ -78,9 +85,9 @@ export function createCity(scene,index,{shadows=true,heightAt=terrainHeight,netw
     }));
     load(model).then(parts=>{
       if(!parts||!parent.parent)return;
-      parent.remove(placeholder);placeholder.dispose();
+      if(placeholder){parent.remove(placeholder);placeholder.dispose();}
       for(const part of parts)instance(parent,part.geometry,part.material,lots,l=>({
-        position:[l.x,l.base,l.z],scale:[model.scale,model.scale,model.scale],yaw:l.yaw+model.frontYaw
+        position:[l.x,l.base,l.z],scale:[model.scale,model.scale,model.scale],yaw:(l.yaw??0)+(model.frontYaw??0)
       }));
     });
   }
@@ -119,9 +126,18 @@ export function createCity(scene,index,{shadows=true,heightAt=terrainHeight,netw
       if(shopSigns)shopsForChunk(chunk,lots,shopSigns,modules,network);
       if(screens)screensForChunk(chunk,lots,screens,modules);
       for(const [shape,geometry] of Object.entries(shapes)){
-        const parts=sites.filter(o=>o.shape===shape);
+        let parts=sites.filter(o=>o.shape===shape);
         if(shape==="box")parts.push(...modules);
-        if(!parts.length)continue;
+        // Filter invalid coordinates before allocating the batch. Missing
+        // rotations are normalized, rather than infecting every building.
+        const records=[];
+        for(const o of parts){
+          const base=Array.isArray(o.base)?heightAt(...o.base):o.base??heightAt(o.x,o.z);
+          const value=finiteInstanceTransform([o.x,base+o.y+o.h/2,o.z],[o.w,o.h,o.d],o.yaw,o.pitch,o.angle);
+          if(value)records.push({part:o,value});
+        }
+        if(!records.length)continue;
+        parts=records.map(r=>r.part);
         const building=shape==='box'&&modules.length&&shore;
         const material=building?shore.building:shape==='frond'||shape==='crown'?foliage:shape==='cone'?parasol:siteMaterial;
         const mesh=new THREE.InstancedMesh(building?geometry.clone():geometry,material,parts.length);
@@ -129,15 +145,15 @@ export function createCity(scene,index,{shadows=true,heightAt=terrainHeight,netw
           mesh.geometry.setAttribute('finishKind',new THREE.InstancedBufferAttribute(Float32Array.from(parts,o=>o.finish??0),1));
           mesh.userData.ownGeometry=true;
         }
-        parts.forEach((o,i)=>{
-          const base=Array.isArray(o.base)?heightAt(...o.base):o.base??heightAt(o.x,o.z);
-          helper.position.set(o.x,base+o.y+o.h/2,o.z);
-          helper.rotation.set(o.pitch??0,o.yaw??0,o.angle??0,'YXZ');
-          helper.scale.set(o.w,o.h,o.d);
+        records.forEach(({part:o,value},i)=>{
+          helper.position.set(...value.position);
+          helper.rotation.set(value.pitch,value.yaw,value.roll,'YXZ');
+          helper.scale.set(...value.scale);
           helper.updateMatrix();
           mesh.setMatrixAt(i,helper.matrix);
           mesh.setColorAt(i,new THREE.Color(o.color));
         });
+        mesh.instanceMatrix.needsUpdate=true;mesh.computeBoundingSphere();mesh.matrixAutoUpdate=false;
         if(parts.some(o=>o.lot))mesh.userData.items=parts.map(o=>o.lot);
         mesh.castShadow=typeof shadows==='function'?shadows():shadows;mesh.userData.buildingShadow=true;mesh.receiveShadow=true;chunk.add(mesh);
       }
@@ -161,15 +177,11 @@ export function createCity(scene,index,{shadows=true,heightAt=terrainHeight,netw
       }
       for(const items of models.values())showModel(chunk,items[0].model,items);
       showLandscape(chunk,landscape);
-      // Static beachfront batches have world-space coordinates. Bound the
-      // complete batch, including pieces that extend into adjacent blocks.
-      if(network?.beachfront&&!models.size&&!landscape.length){
-        const bounds=new THREE.Box3().setFromObject(chunk);
-        // Only reject blocks with a valid extent. A malformed prop should
-        // never hide all the other meshes in the same city block.
-        if(!bounds.isEmpty()&&bounds.min.toArray().every(Number.isFinite)&&bounds.max.toArray().every(Number.isFinite))
-          chunk.userData.extent=bounds;
-      }
+      // World-space batches keep their native per-mesh bounds. Do not hide
+      // a parent group based on the main camera: shadow, editor and
+      // reflection passes each have their own camera/frustum.
+      chunk.matrixAutoUpdate=false;
+      for(const child of chunk.children){child.updateMatrix();child.matrixAutoUpdate=false;}
       return chunk;
     },
     dispose(chunk){
@@ -183,19 +195,6 @@ export function createCity(scene,index,{shadows=true,heightAt=terrainHeight,netw
       }
     }
   });
-  const view=new THREE.Vector3();
-  function cullBehind(camera){
-    if(!network?.beachfront)return;
-    if(camera)camera.getWorldDirection(view);
-    for(const block of group.children){
-      const b=block.userData.extent;
-      if(!camera||!b||Math.abs(view.y)>.55){block.visible=true;continue;}
-      // Use the support corner facing the camera's direction. Keep a
-      // generous buffer for nearby shadow casters and road reflections.
-      const x=(view.x>=0?b.max.x:b.min.x)-camera.position.x;
-      const z=(view.z>=0?b.max.z:b.min.z)-camera.position.z;
-      block.visible=x*view.x+z*view.z>=-42;
-    }
-  }
-  return {cullBehind,invalidate:stream.invalidate,update:stream.update,pump:stream.pump,get remaining(){return stream.remaining;},get size(){return stream.size;},get targetSize(){return stream.targetSize;}};
+  return {invalidate:stream.invalidate,update:stream.update,pump:stream.pump,get remaining(){return stream.remaining;},get size(){return stream.size;},get targetSize(){return stream.targetSize;}};
 }
+

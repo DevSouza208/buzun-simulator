@@ -111,3 +111,64 @@ test('fila respeita distâncias e orçamento de trabalho compartilhado',async()=
   assert.equal(pumpChunkStreams([a,b],3,()=>time),2);assert.equal(first,1);assert.equal(second,1);
   assert.equal(pumpChunkStreams([a,b],1000,()=>time,4),4);
 });
+
+
+test('streaming preditivo conserva 360 graus em qualquer velocidade, com corredor limitado',async()=>{
+  const {streamPlan,chunksAround}=await import('../src/chunks.js');
+  for(const speed of [0,2,12,45,110,250])for(let direction=0;direction<16;direction++){
+    const plan=streamPlan(-3,4,5,direction*Math.PI/8,speed);
+    const keys=new Set(plan.queue.map(p=>p.x+','+p.z));
+    assert.equal(keys.size,plan.queue.length);
+    for(const cell of chunksAround(-3,4,5))assert.ok(keys.has(cell.x+','+cell.z));
+    assert.equal(plan.queue[0].x,-3);assert.equal(plan.queue[0].z,4);
+    assert.ok(plan.queue.slice(0,9).every(p=>Math.max(Math.abs(p.x+3),Math.abs(p.z-4))<=1));
+    assert.ok(plan.queue.length<=121+45);
+    assert.ok(plan.lead<=5);
+    if(speed===0)assert.equal(plan.queue.length,121);
+  }
+  const slow=streamPlan(0,0,5,0,2),fast=streamPlan(0,0,5,0,110);
+  assert.ok(fast.queue.length>slow.queue.length);
+  assert.ok(fast.queue.some(p=>p.z===-10));
+  assert.ok(streamPlan(0,0,5,Math.PI,110).queue.some(p=>p.z===10));
+});
+
+test('viaja a 2 e 100 m/s a 10, 30 e 60 FPS sem perder o núcleo ou acumular chunks',async()=>{
+  const {pumpChunkStreams}=await import('../src/chunks.js');
+  for(const speed of [2,100])for(const fps of [10,30,60]){
+    const active=new Set();
+    const stream=createChunkStream({deferred:true,create(x,z){const key=x+','+z;active.add(key);return key;},dispose:key=>active.delete(key)});
+    stream.update(0,0,5,0,speed);
+    while(stream.pump()){}
+    for(let frame=1;frame<=12*fps;frame++){
+      const x=0,z=-speed*frame/fps;
+      stream.update(x,z,5,0,speed);
+      pumpChunkStreams([stream],3,()=>0,12);
+      const c=chunkAt(x,z);
+      for(let dz=-1;dz<=1;dz++)for(let dx=-1;dx<=1;dx++)assert.ok(active.has((c.x+dx)+','+(c.z+dz)));
+      assert.ok(active.size<=166);
+    }
+    stream.update(0,0,2,Math.PI,speed);
+    while(stream.pump()){}
+    assert.ok(active.size<=70);assert.equal(active.size,stream.targetSize);
+    stream.clear();assert.equal(active.size,0);
+  }
+});
+
+test('invalidação de edição reprocessa um chunk ainda em preparo',async()=>{
+  let resolve,requests=0;const created=[];
+  const stream=createChunkStream({deferred:true,prepare(){requests++;return new Promise(r=>resolve=r);},create(x,z,data){created.push(data);return data;},dispose(){}});
+  stream.update(0,0,2);stream.pump();stream.invalidate(0,0,32);
+  resolve('old');await Promise.resolve();stream.pump();
+  assert.equal(requests,2);
+  resolve('fresh');await Promise.resolve();stream.pump();
+  assert.deepEqual(created,['fresh']);
+});
+
+test('uma rotação ausente ou inválida nunca contamina as matrizes do lote inteiro',async()=>{
+  const {finiteInstanceTransform}=await import('../src/chunks.js');
+  const a=finiteInstanceTransform([1,2,3],[1,1,1],undefined,NaN,undefined);
+  assert.deepEqual(a,{position:[1,2,3],scale:[1,1,1],yaw:0,pitch:0,roll:0});
+  assert.equal(finiteInstanceTransform([NaN,2,3],[1,1,1]),null);
+  assert.equal(finiteInstanceTransform([1,2,3],[1,Infinity,1]),null);
+  assert.equal(finiteInstanceTransform([1,2,3],[1,2,3],Math.PI).yaw,Math.PI);
+});

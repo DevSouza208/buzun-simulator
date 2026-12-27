@@ -1,5 +1,5 @@
-import { vehiclePerformance } from './driving.js?v=0.0.116';
-import { VEHICLE_CATALOG } from './vehicle-catalog.js?v=0.0.116';
+import { vehiclePerformance } from './driving.js?v=0.0.117';
+import { VEHICLE_CATALOG } from './vehicle-catalog.js?v=0.0.117';
 
 function vehiclePicture(element,vehicle){
   const sedan=vehicle.id==='sedan';
@@ -77,3 +77,4 @@ export function bindGarage({button,dialog,list,notice,filter,close,onOpen,onClos
   dialog.addEventListener('cancel',e=>{if(busy)e.preventDefault();});
   dialog.addEventListener('close',()=>{onClose();button.focus();});
 }
+

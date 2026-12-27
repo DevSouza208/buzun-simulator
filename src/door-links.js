@@ -1,9 +1,9 @@
-import {localToWorld} from './city-access.js?v=0.0.116';
-import {pointInConvex,polygonArea} from './road-surface.js?v=0.0.116';
-import {chunkAt,chunkKey} from './chunks.js?v=0.0.116';
-import {officialDrivingHeight,isOfficialPaved} from './official-roads.js?v=0.0.116';
-import {coastDistance} from './official-map.js?v=0.0.116';
-import {alleyHeight} from './paving.js?v=0.0.116';
+import {localToWorld} from './city-access.js?v=0.0.117';
+import {pointInConvex,polygonArea} from './road-surface.js?v=0.0.117';
+import {chunkAt,chunkKey} from './chunks.js?v=0.0.117';
+import {officialDrivingHeight,isOfficialPaved} from './official-roads.js?v=0.0.117';
+import {coastDistance} from './official-map.js?v=0.0.117';
+import {alleyHeight} from './paving.js?v=0.0.117';
 
 function alleyAt(index,x,z){
   const c=chunkAt(x,z);
@@ -63,3 +63,4 @@ export function doorLink(lot,door,index,network,terrain){
   return {door,sections,triangles,polygons:triangles,run,slope,destination:end.kind,
     bounds:{minX:Math.min(...points.map(p=>p.x)),maxX:Math.max(...points.map(p=>p.x)),minZ:Math.min(...points.map(p=>p.z)),maxZ:Math.max(...points.map(p=>p.z))}};
 }
+

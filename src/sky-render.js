@@ -1,5 +1,5 @@
 import * as THREE from 'https://cdn.jsdelivr.net/npm/three@0.180.0/build/three.module.js';
-import { skyState } from './day-night.js?v=0.0.116';
+import { skyState } from './day-night.js?v=0.0.117';
 
 const COLORS=[
   {fog:'#aec3f2',sky:'#fff6e5',ground:'#778a77',sun:'#fff0d2',water:'#639db9',ambient:2.3,direct:2.1},
@@ -104,3 +104,4 @@ export function createSkyRenderer(scene,camera,hemisphere,sun,{onNight=()=>{},on
   function followCamera(){dome.position.copy(camera.position);}
   return {apply,followCamera,ready,dome};
 }
+

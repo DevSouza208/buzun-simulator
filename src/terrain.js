@@ -1,5 +1,5 @@
 import * as THREE from 'https://cdn.jsdelivr.net/npm/three@0.180.0/build/three.module.js';
-import { CHUNK_SIZE, createChunkStream, sampleChunk } from './chunks.js?v=0.0.116';
+import { CHUNK_SIZE, createChunkStream, sampleChunk } from './chunks.js?v=0.0.117';
 
 // Grid de 1 m produzido por uma única textura repetível de 8 m.
 // Não há caixas individuais nem linhas sobrepostas nos limites dos chunks.
@@ -91,6 +91,7 @@ export function createTerrain(scene, heightAt = () => 0, {colorAt=null,waterLeve
       const mesh = new THREE.Mesh(geometry, material);
       mesh.name = 'chunk:' + cx + ',' + cz;
       mesh.position.set(data.originX + CHUNK_SIZE / 2, useFlat ? data.heights[0] : 0, data.originZ + CHUNK_SIZE / 2);
+      mesh.updateMatrix();mesh.matrixAutoUpdate=false;
       mesh.receiveShadow = true;
       group.add(mesh);
       return { mesh, data };
@@ -115,3 +116,4 @@ export function createTerrain(scene, heightAt = () => 0, {colorAt=null,waterLeve
     },
   };
 }
+

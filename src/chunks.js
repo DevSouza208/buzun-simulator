@@ -54,33 +54,60 @@ export function chunksAround(cx, cz, distance) {
   return result.sort((a, b) => a.offset - b.offset);
 }
 
-// O streaming não conhece renderização, física ou modelo. Mantém somente
-// chunks dentro da janela ativa e reutiliza aqueles que continuam visíveis.
+// A janela de segurança é omnidirecional: câmera livre, curvas e marcha ré
+// nunca dependem do cone. O corredor adicional é só antecipação de streaming.
+export function streamPlan(cx,cz,distance,heading=null,speed=0){
+  const radius=normalizeRenderDistance(distance),queue=chunksAround(cx,cz,radius);
+  const sector=Number.isFinite(heading)?Math.round(heading*8/Math.PI):null;
+  // Speed is actual world m/s, not the dashboard's arcade speed.
+  const lead=sector===null||!Number.isFinite(speed)||speed<1.5?0:
+    Math.min(5,Math.max(1,Math.ceil(speed*2.5/CHUNK_SIZE)));
+  if(!lead)return {queue,sector:null,lead};
+  const fx=Math.sin(sector*Math.PI/8),fz=-Math.cos(sector*Math.PI/8);
+  const width=Math.min(3,1.5+lead*.3);
+  // Keep the extra corridor bounded even at maximum speed. On diagonals
+  // the projected edge of the square is farther from its centre.
+  for(let dx=-radius-lead;dx<=radius+lead;dx++)for(let dz=-radius-lead;dz<=radius+lead;dz++){
+    if(Math.max(Math.abs(dx),Math.abs(dz))<=radius)continue;
+    const ahead=dx*fx+dz*fz,lateral=Math.abs(dx*fz-dz*fx);
+    if(ahead<=0||lateral>width)continue;
+    queue.push({x:cx+dx,z:cz+dz,offset:dx*dx+dz*dz,prefetch:true});
+  }
+  // The immediate 3x3 wins, then the travel path wins over equally
+  // distant rear/side chunks. Extra chunks may beat the rear fringe,
+  // but never the inner 360-degree safety region.
+  for(const p of queue){
+    const dx=p.x-cx,dz=p.z-cz,ahead=dx*fx+dz*fz,lateral=Math.abs(dx*fz-dz*fx);
+    if(Math.max(Math.abs(dx),Math.abs(dz))<=1)continue;
+    p.offset=3+Math.max(0,Math.abs(ahead)-Math.max(0,ahead)*.62)**2+lateral*lateral*1.2;
+    if(p.prefetch)p.offset=Math.max((radius-1)**2+3,p.offset);
+  }
+  queue.sort((a,b)=>a.offset-b.offset);
+  return {queue,sector,lead};
+}
+
+// Validate transforms before they reach an instance buffer. One NaN
+// poisons the bounding sphere of an InstancedMesh, hiding its entire batch.
+export function finiteInstanceTransform(position,scale,yaw=0,pitch=0,roll=0){
+  if(!position.every(Number.isFinite)||!scale.every(Number.isFinite))return null;
+  return {position,scale,yaw:Number.isFinite(yaw)?yaw:0,
+    pitch:Number.isFinite(pitch)?pitch:0,roll:Number.isFinite(roll)?roll:0};
+}
+
+// The stream owns residency; Three.js decides visibility for each camera.
 export function createChunkStream({create,dispose,deferred=false,prepare=null}) {
   const active=new Map();
   let wanted=new Map(),signature=null,inFlight=null,ready=null,epoch=0;
-  function update(x,z,distance,heading=null){
+  let queue=[],cursor=0;
+  function update(x,z,distance,heading=null,speed=0){
     const center=chunkAt(x,z),radius=normalizeRenderDistance(distance);
-    const sector=Number.isFinite(heading)?Math.round(heading*8/Math.PI):null;
-    const next=chunkKey(center.x,center.z)+':'+radius+':'+sector;
+    const sector=Number.isFinite(heading)&&Number.isFinite(speed)&&speed>=1.5?Math.round(heading*8/Math.PI):null;
+    const lead=sector===null?0:Math.min(5,Math.max(1,Math.ceil(speed*2.5/CHUNK_SIZE)));
+    const next=chunkKey(center.x,center.z)+':'+radius+':'+sector+':'+lead;
     if(signature===next)return false;
     signature=next;
-    const queue=chunksAround(center.x,center.z,radius);
-    if(sector!==null){
-      // Preserve the entire visible square (including free look). Only
-      // prefetch a narrow strip ahead, up to two more 32 m blocks.
-      const fx=Math.sin(sector*Math.PI/8),fz=-Math.cos(sector*Math.PI/8);
-      for(let dx=-radius-2;dx<=radius+2;dx++)for(let dz=-radius-2;dz<=radius+2;dz++){
-        if(Math.max(Math.abs(dx),Math.abs(dz))<=radius)continue;
-        if(dx*fx+dz*fz<=0||Math.abs(dx*fz-dz*fx)>1.55)continue;
-        queue.push({x:center.x+dx,z:center.z+dz,offset:dx*dx+dz*dz});
-      }
-      for(const p of queue){
-        const forward=(p.x-center.x)*fx+(p.z-center.z)*fz;
-        if(p.offset>2)p.offset=Math.max(2.1,p.offset-.68*forward*Math.abs(forward));
-      }
-      queue.sort((a,b)=>a.offset-b.offset);
-    }
+    queue=streamPlan(center.x,center.z,radius,heading,speed).queue;
+    cursor=0;
     wanted=new Map(queue.map(p=>[chunkKey(p.x,p.z),p]));
     // Remove GPU objects immediately, including when the radius shrinks or
     // the player teleports. Unfinished work never installs outside the window.
@@ -100,7 +127,8 @@ export function createChunkStream({create,dispose,deferred=false,prepare=null}) 
       }
     }
     if(inFlight)return false;
-    for(const [key,p] of wanted){
+    while(cursor<queue.length){
+      const p=queue[cursor++],key=chunkKey(p.x,p.z);
       if(active.has(key))continue;
       const result=prepare?.(p.x,p.z);
       if(result&&typeof result.then==='function'){
@@ -122,11 +150,11 @@ export function createChunkStream({create,dispose,deferred=false,prepare=null}) 
   function clear(){
     epoch++;inFlight=null;ready=null;
     for(const chunk of active.values())dispose(chunk);
-    active.clear();wanted.clear();signature=null;
+    active.clear();wanted.clear();queue=[];cursor=0;signature=null;
   }
   function invalidate(x,z,radius){
     if(inFlight)epoch++;
-    ready=null;
+    ready=null;cursor=0;
     for(const [key,p] of wanted){
       if(!active.has(key)||Math.abs((p.x+.5)*CHUNK_SIZE-x)>radius+CHUNK_SIZE/2||Math.abs((p.z+.5)*CHUNK_SIZE-z)>radius+CHUNK_SIZE/2)continue;
       dispose(active.get(key));active.delete(key);
@@ -150,3 +178,4 @@ export function pumpChunkStreams(streams,budgetMs=3,now=()=>performance.now(),ma
   }
   return jobs;
 }
+
