@@ -700,3 +700,48 @@ body.menu-open .dashboard,body.menu-open .map-hud,body.menu-open .touch,body.men
 .menu-tile{min-height:64px}
 .menu-tile.hero,.menu-tile.map-tile{min-height:100px}
 }
+
+
+/* Garage — single-screen collection and vehicle details */
+#garage-dialog{box-sizing:border-box;position:fixed;inset:0;margin:0;width:100vw;height:100dvh;max-width:none;max-height:none;border:0;border-radius:0;padding:clamp(12px,2vw,32px);background:#101512;color:#f0f5f2;box-shadow:none}
+#garage-dialog[open]{display:grid;grid-template-columns:minmax(0,1.8fr) minmax(0,1fr);grid-template-rows:auto auto minmax(0,1fr) auto;gap:16px;overflow:hidden}
+#garage-dialog .settings-header{grid-column:1/-1;padding:0 0 12px;border-bottom:1px solid #ffffff19}
+#garage-dialog h1{font-size:clamp(20px,2vw,30px);font-weight:650}
+#garage-dialog .garage-filter{grid-column:1/-1;padding:0;gap:18px;flex-wrap:nowrap;overflow-x:auto}
+#garage-dialog .garage-filter button{flex:0 0 auto;background:transparent;color:#aab6ae;border:0;border-bottom:2px solid transparent;border-radius:0;padding:10px 5px;font-size:13px}
+#garage-dialog .garage-filter button[aria-pressed=true]{color:#d2f58c;border-bottom-color:#d2f58c}
+#garage-dialog .garage-list{grid-column:1;grid-row:3;min-height:0;padding:2px 8px 8px 2px;gap:10px;grid-template-columns:repeat(3,minmax(0,1fr));align-content:start}
+#garage-dialog .vehicle-card{position:relative;display:flex;align-items:stretch;text-align:left;gap:4px;padding:10px;background:#1b231e;color:#f0f5f2;border:1px solid #ffffff15;border-radius:5px;transition:border-color .16s,background .16s}
+#garage-dialog .vehicle-card[hidden]{display:none}
+#garage-dialog .vehicle-card:hover{background:#26332b}
+#garage-dialog .vehicle-card[aria-pressed=true]{background:#243229;border-color:#d2f58c;box-shadow:inset 0 -2px #d2f58c}
+#garage-dialog button:focus-visible{outline:2px solid #d2f58c;outline-offset:2px}
+#garage-dialog .vehicle-thumb{width:100%;aspect-ratio:220/150;background-color:transparent;border-radius:0}
+#garage-dialog .vehicle-card strong{font-size:13px;font-weight:600;padding:0}
+#garage-dialog .vehicle-specs{border:0;padding:0;display:block}
+#garage-dialog .vehicle-specs>span{display:none}
+#garage-dialog .vehicle-card .vehicle-max{font-size:12px;color:#b8c8bd}
+#garage-dialog .vehicle-card small{padding:0;color:#aab6ae;font-size:11px}
+#garage-dialog .vehicle-card[aria-pressed=true] small{color:#d2f58c}
+#garage-dialog #garage-preview{grid-column:2;grid-row:3;margin:0;min-height:0;height:auto;display:flex;flex-direction:column;align-items:stretch;justify-content:flex-start;gap:12px;padding:18px;background:radial-gradient(ellipse at 50% 24%,#34443a,#171f1a 60%);border:1px solid #ffffff12;border-radius:6px;overflow:auto}
+#garage-dialog #garage-preview-name{position:static;order:-1;font-size:clamp(18px,2vw,26px);font-weight:600}
+#garage-dialog #garage-preview-thumb{width:100%;height:auto;max-width:100%;aspect-ratio:220/150;flex-shrink:0;max-height: none;border-radius:0}
+.garage-details{display:grid;gap:14px;margin-top:auto}
+.garage-metric{display:grid;grid-template-columns:1fr auto;gap:6px;font-size:12px;color:#aab6ae}
+.garage-metric strong{color:#f0f5f2;font-weight:600}
+.garage-meter{grid-column:1/-1;height:4px;background:#ffffff18;overflow:hidden;border-radius:2px}
+.garage-meter i{display:block;height:100%;background:#d2f58c;transition:width .2s}
+#garage-dialog .garage-footer{grid-column:2;grid-row:4;padding:0;gap:6px}
+#garage-dialog #garage-select{border-radius:5px;min-height:46px;font-size:14px}
+@media(max-width:900px){#garage-dialog .garage-list{grid-template-columns:repeat(2,minmax(0,1fr))}}
+@media(max-width:650px) and (orientation:portrait){
+#garage-dialog[open]{grid-template-columns:minmax(0,1fr);grid-template-rows:auto auto minmax(150px,1fr) auto auto;gap:8px}
+#garage-dialog .garage-list{grid-column:1;grid-row:3;gap:8px}
+#garage-dialog #garage-preview{grid-column:1;grid-row:4;display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1.3fr);gap:6px 12px;padding:10px;max-height:32dvh}
+#garage-dialog #garage-preview-name{grid-column:1/-1;font-size:16px}
+#garage-dialog #garage-preview-thumb{align-self:center}
+.garage-details{gap:7px;margin:0}
+#garage-dialog .garage-footer{grid-column:1;grid-row:5}
+#garage-dialog .garage-filter{gap:12px}
+}
+@media(prefers-reduced-motion:reduce){#garage-dialog *{transition:none!important}}
