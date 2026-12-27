@@ -1,4 +1,5 @@
-import {urban} from './urban-texture.js?v=0.0.107';
+import {shadeHeader,shadeUniforms} from './shading.js?v=0.0.108';
+import {urban} from './urban-texture.js?v=0.0.108';
 import * as T from 'three';
 
 // One tile shared by all chunks. RG = height gradients, B = cavity AO, A = height.
@@ -131,6 +132,22 @@ const facade=`
   if(coastDetail && coastMat>1.5){
     roughnessFactor=.39;metalnessFactor=.28;
   }
+  if(shadeStrength>0.){
+    vec3 tint=facetTint(coastN);
+    float y=(coastLocal.y+.5)*coastSize.y;
+    float occlusion=0.;
+    if(abs(coastN.y)<.5){
+      if(coastSize.y>9.){
+        float underSlab=smoothstep(2.12,2.93,mod(y-4.,3.))*step(3.1,y);
+        occlusion=.31*(1.-smoothstep(0.,1.35,y))+.20*underSlab;
+      }else if(coastMat>.5 && coastMat<1.5){
+        occlusion=.29*smoothstep(.18,.5,coastLocal.y);
+      }else if(coastSize.x>1. && coastSize.y<1.){
+        occlusion=.15*smoothstep(.19,.5,coastLocal.y);
+      }
+    }
+    diffuseColor.rgb*=tint*(1.-shadeStrength*occlusion);
+  }
 `;
 const beach=`
   if(urbanEnabled){
@@ -171,7 +188,7 @@ export function seafrontMaterials(config){
     const building=kind==='facade';
     material.customProgramCacheKey=()=> 'orla-'+kind;
     material.onBeforeCompile=s=>{
-      Object.assign(s.uniforms,uniforms,urban);
+      Object.assign(s.uniforms,uniforms,urban,shadeUniforms);
       const vars=building?facadeVarying:'';
       s.vertexShader='varying vec3 coastPos;\n'+vars+(building?'attribute float finishKind;\n':'')+s.vertexShader.replace('#include <project_vertex>',`
         #include <project_vertex>
@@ -182,7 +199,7 @@ export function seafrontMaterials(config){
         coastEye=normalize(cameraPosition-coastM[3].xyz)*mat3(coastM)* (1./coastSize);
         coastPos=(coastM*vec4(transformed,1.)).xyz;`:'coastPos=(modelMatrix*vec4(transformed,1.)).xyz;'}
       `);
-      s.fragmentShader=shared+vars+s.fragmentShader;
+      s.fragmentShader=shadeHeader+shared+vars+s.fragmentShader;
       if(kind==='sea')s.fragmentShader=s.fragmentShader.replace('#include <color_fragment>','#include <color_fragment>\n'+sea);
       else s.fragmentShader=s.fragmentShader
         .replace('#include <normal_fragment_maps>','#include <normal_fragment_maps>\nfloat coastMat='+(building?'coastKind':'0.')+';\n'+surface+(building?facade:beach))

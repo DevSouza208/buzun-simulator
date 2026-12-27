@@ -1,8 +1,10 @@
-import {urban,updateUrban} from './urban-texture.js?v=0.0.107';
+import {shadeVehicle} from './shading.js?v=0.0.108';
+import {urban,updateUrban} from './urban-texture.js?v=0.0.108';
 import * as T from 'three';
-import { createFinish } from './finish.js?v=0.0.107';
+import { createFinish } from './finish.js?v=0.0.108';
 
 const options=[
+  ['shading','Shading · luz e sombra','Tons frios na sombra, luz quente nas faces e sombra de contato sob o carro.'],
   ['urban','Texturas urbanas','Pedras do calçadão, placas de concreto, asfalto e revestimentos das fachadas.'],
   ['calmCamera','Câmera suave','Visão mais alta e distante, com atraso nas curvas e desfoque reduzido.'],
   ['smoothDrive','Condução progressiva','Suaviza o volante e a aceleração. Mantém a resposta do freio.'],
@@ -26,7 +28,7 @@ const options=[
 ];
 export function bindGraphics(mobile,hdr){
   const key='buzun.graphics.1',root=document.getElementById('graphics');
-  const defaults={urban:true,calmCamera:true,smoothDrive:true,suspension:true,coast:true,depth:!mobile,windows:true,surf:true,sun:!mobile,aces:true,detail:true,coat:!mobile,normals:!mobile,grain:!mobile};
+  const defaults={shading:true,urban:true,calmCamera:true,smoothDrive:true,suspension:true,coast:true,depth:!mobile,windows:true,surf:true,sun:!mobile,aces:true,detail:true,coat:!mobile,normals:!mobile,grain:!mobile};
   const config={},inputs={};
   let saved={};
   try{saved=JSON.parse(localStorage.getItem(key))||{}}catch{}
@@ -267,6 +269,7 @@ function prepareCar(car,config,lighting){
           '#include <opaque_fragment>\ngl_FragColor.a=.4;')};
         mat.customProgramCacheKey=()=>'moving-car';
       }
+      shadeVehicle(mat);
       return lighting?.apply(mat)??mat;
     };
     const trim=mark(new T.MeshLambertMaterial(plain));

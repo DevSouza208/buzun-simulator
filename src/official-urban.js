@@ -1,4 +1,4 @@
-import {officialElevation,coastDistance,isOfficialSand} from './official-map.js?v=0.0.107';
+import {officialElevation,coastDistance,isOfficialSand} from './official-map.js?v=0.0.108';
 export const ZONES=Object.freeze({water:0,external:1,rock:2,industrial:3,residential:4,urban:5,park:6,grass:7,skate:8,special:9,cemetery:10,amusement:11,beach:12});
 export function urbanZoneAt(x,z){
   if(coastDistance(x,z)<=0)return ZONES.water;
