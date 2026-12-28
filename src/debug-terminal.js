@@ -1,4 +1,4 @@
-import {executeTimeCommand} from './day-night.js?v=0.0.148';
+import {executeTimeCommand} from './day-night.js?v=0.0.149';
 export function bindDebugTerminal({dialog,button,clock,readout,phase,picker,form,entry,log,close,apply,onOpen,onClose,onTimeChange,canOpen=()=>true}){
   const history=[];let cursor=0;
   function sync(){

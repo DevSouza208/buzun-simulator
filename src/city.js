@@ -1,14 +1,15 @@
-import {screenMaterial,screensForChunk} from './light-square.js?v=0.0.148';
-import {signMaterial,shopsForChunk} from './storefronts.js?v=0.0.148';
+import {screenMaterial,screensForChunk} from './light-square.js?v=0.0.149';
+import {signMaterial,shopsForChunk} from './storefronts.js?v=0.0.149';
 import * as THREE from 'https://cdn.jsdelivr.net/npm/three@0.180.0/build/three.module.js';
-import {frondGeometry,parasolGeometry} from './seafront-materials.js?v=0.0.148';
-import {facade} from './orla.js?v=0.0.148';
-import {mall,mallSignBoards} from './mall.js?v=0.0.148';
-import {props,keyOf} from './map-edits.js?v=0.0.148';
-import { accessGeometry } from './city-access.js?v=0.0.148';
-import { terrainHeight } from './world.js?v=0.0.148';
-import { landscapeChunk } from './official-landscape.js?v=0.0.148';
-import { createChunkStream, chunkKey, finiteInstanceTransform } from './chunks.js?v=0.0.148';
+import {frondGeometry,parasolGeometry} from './seafront-materials.js?v=0.0.149';
+import {facade} from './orla.js?v=0.0.149';
+import {mall,mallSignBoards} from './mall.js?v=0.0.149';
+import {cornerBar,barSignBoards} from './corner-bar.js?v=0.0.149';
+import {props,keyOf} from './map-edits.js?v=0.0.149';
+import { accessGeometry } from './city-access.js?v=0.0.149';
+import { terrainHeight } from './world.js?v=0.0.149';
+import { landscapeChunk } from './official-landscape.js?v=0.0.149';
+import { createChunkStream, chunkKey, finiteInstanceTransform } from './chunks.js?v=0.0.149';
 
 // Modelos GLB são carregados uma vez por tipo; cada chunk usa instâncias
 // que compartilham geometria e materiais. A direção não depende da rede.
@@ -17,13 +18,21 @@ export function createCity(scene,index,{shadows=true,heightAt=terrainHeight,netw
   const unitBox=new THREE.BoxGeometry(1,1,1);
   const shopSigns=network?.beachfront?signMaterial():null;
   const screens=shopSigns?screenMaterial():null;
-  let mallSignMaterial=null;
-  function addMallSigns(chunk,lots){
-    const landmarks=lots.filter(l=>l.model.id===mall.id);
+  const landmarkSignMaterials=new Map();
+  function addLandmarkSigns(chunk,lots,model,boards){
+    const landmarks=lots.filter(l=>l.model.id===model.id);
     if(!landmarks.length)return;
-    if(!mallSignMaterial){
+    let landmarkSignMaterial=landmarkSignMaterials.get(model.id);
+    if(!landmarkSignMaterial){
       const canvas=document.createElement('canvas');canvas.width=768;canvas.height=144;
       const ctx=canvas.getContext('2d');
+      if(model.id===cornerBar.id){
+        ctx.fillStyle='#31584b';ctx.fillRect(0,0,768,144);
+        ctx.strokeStyle='#d9bd86';ctx.lineWidth=4;ctx.strokeRect(9,9,750,126);
+        ctx.fillStyle='#fff1cc';ctx.textAlign='center';
+        ctx.font='bold 67px Georgia,serif';ctx.fillText('BAR DA ESQUINA',384,79,700);
+        ctx.font='bold 26px sans-serif';ctx.fillText('PETISCOS  •  CAFÉ  •  PORÇÕES',384,119,690);
+      }else{
       ctx.fillStyle='#253e46';ctx.fillRect(0,0,768,144);
       ctx.fillStyle='#71c5c0';ctx.beginPath();ctx.moveTo(24,94);
       ctx.bezierCurveTo(53,35,86,111,120,55);ctx.lineTo(120,78);
@@ -31,13 +40,15 @@ export function createCity(scene,index,{shadows=true,heightAt=terrainHeight,netw
       ctx.fillStyle='#fff5de';ctx.textAlign='left';
       ctx.font='bold 30px sans-serif';ctx.fillText('SHOPPING',145,43);
       ctx.font='900 76px sans-serif';ctx.fillText('ENSEADA',140,120,590);
+      }
       const map=new THREE.CanvasTexture(canvas);map.colorSpace=THREE.SRGBColorSpace;
-      mallSignMaterial=new THREE.MeshBasicMaterial({map,side:THREE.DoubleSide});
+      landmarkSignMaterial=new THREE.MeshBasicMaterial({map,side:THREE.DoubleSide});
+      landmarkSignMaterials.set(model.id,landmarkSignMaterial);
     }
     const positions=[],uv=[];
     for(const lot of landmarks){
       const c=Math.cos(lot.yaw),s=Math.sin(lot.yaw);
-      for(const sign of mallSignBoards){
+      for(const sign of boards){
         for(const [u,v] of [[0,0],[1,0],[1,1],[0,0],[1,1],[0,1]]){
           const dx=(u-.5)*sign.width,x=sign.x+Math.cos(sign.yaw)*dx,z=sign.z-Math.sin(sign.yaw)*dx;
           positions.push(lot.x+c*x+s*z,lot.base+sign.y+(v-.5)*sign.height,lot.z-s*x+c*z);
@@ -49,7 +60,7 @@ export function createCity(scene,index,{shadows=true,heightAt=terrainHeight,netw
     geometry.setAttribute('position',new THREE.Float32BufferAttribute(positions,3));
     geometry.setAttribute('uv',new THREE.Float32BufferAttribute(uv,2));
     geometry.computeBoundingSphere();
-    const mesh=new THREE.Mesh(geometry,mallSignMaterial);mesh.name='shopping-enseada-signs';chunk.add(mesh);
+    const mesh=new THREE.Mesh(geometry,landmarkSignMaterial);mesh.name=model.id+'-signs';chunk.add(mesh);
   }
 
   const triangle=new THREE.Shape();
@@ -165,7 +176,8 @@ export function createCity(scene,index,{shadows=true,heightAt=terrainHeight,netw
       }
       if(shopSigns)shopsForChunk(chunk,lots,shopSigns,modules,network);
       if(screens)screensForChunk(chunk,lots,screens,modules);
-      addMallSigns(chunk,lots);
+      addLandmarkSigns(chunk,lots,mall,mallSignBoards);
+      addLandmarkSigns(chunk,lots,cornerBar,barSignBoards);
       for(const [shape,geometry] of Object.entries(shapes)){
         let parts=sites.filter(o=>o.shape===shape);
         parts.push(...modules.filter(o=>o.shape===shape));

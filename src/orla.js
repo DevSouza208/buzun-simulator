@@ -1,9 +1,10 @@
-import {mall,MALL_STATION,MALL_SETBACK,mallFacade} from './mall.js?v=0.0.148';
-import {bankPoint,bankPath,IPES_WEST,IPES_EAST,LUZ_EXTENSION} from './canal-avenues.js?v=0.0.148';
-import {PLAZA_RISE,floresRise,luzRise} from './avenue-grades.js?v=0.0.148';
-import {EAST,NW,along,diagonalLots,skyline,highrise,tx,tz} from './diagonal.js?v=0.0.148';
-import {cathedral,CATHEDRAL_STATION,cathedralFacade} from './cathedral.js?v=0.0.148';
-import {AXIS,LENGTH,addGardens,shops,distributeShops} from './boulevard.js?v=0.0.148';
+import {cornerBar,BAR_STATION,BAR_SETBACK,cornerBarFacade} from './corner-bar.js?v=0.0.149';
+import {mall,MALL_STATION,MALL_SETBACK,mallFacade} from './mall.js?v=0.0.149';
+import {bankPoint,bankPath,IPES_WEST,IPES_EAST,LUZ_EXTENSION} from './canal-avenues.js?v=0.0.149';
+import {PLAZA_RISE,floresRise,luzRise} from './avenue-grades.js?v=0.0.149';
+import {EAST,NW,along,diagonalLots,skyline,highrise,tx,tz} from './diagonal.js?v=0.0.149';
+import {cathedral,CATHEDRAL_STATION,cathedralFacade} from './cathedral.js?v=0.0.149';
+import {AXIS,LENGTH,addGardens,shops,distributeShops} from './boulevard.js?v=0.0.149';
 // Metres. Positive Z faces the sea, negative Z is the building frontage.
 export const END=800,LEVEL=3.55,PROMENADE=9;
 export const places=[
@@ -78,13 +79,14 @@ export function frontages(){
   // Shopping no lote livre a leste do encontro da Luz com a Orla.
   // Acrescentado após as marcas, sem deslocar nenhuma loja já existente.
   return [...distributeShops(reserved),{id:mall.id,model:mall,roadIndex:5,s:MALL_STATION,
-    side:-1,setback:MALL_SETBACK,pad:LEVEL}];
+    side:-1,setback:MALL_SETBACK,pad:LEVEL},{id:cornerBar.id,model:cornerBar,roadIndex:1,s:BAR_STATION,side:-1,setback:BAR_SETBACK,pad:LEVEL}];
 }
 
 // All dimensions relative to the lot base. One colored box batch per chunk.
 export function facade(m,box,shop){
   if(m.id===cathedral.id)return cathedralFacade(box);
   if(m.id===mall.id)return mallFacade(box);
+  if(m.id===cornerBar.id)return cornerBarFacade(box);
   if(skyline.some(model=>model.id===m.id))return highrise(m,box,shop);
   const {width:w,depth:d,height:h,wall,trim,style,floors}=m;
   const glass=0x345866,white=0xfff4df,front=d/2;
