@@ -1,7 +1,8 @@
+import {vehicleHandling} from './vehicle-handling.js?v=0.0.143';
 // Small planar rigid-body solver. Only invoked for nearby car contacts;
 // ordinary NPC navigation stays kinematic.
-import {rectangle} from './city-layout.js?v=0.0.142';
-import {intersectConvex} from './road-surface.js?v=0.0.142';
+import {rectangle} from './city-layout.js?v=0.0.143';
+import {intersectConvex} from './road-surface.js?v=0.0.143';
 const dot=(a,b)=>a.x*b.x+a.z*b.z;
 const cross=(a,b)=>a.x*b.z-a.z*b.x;
 const clamp=(v,a,b)=>Math.max(a,Math.min(b,v));
@@ -10,8 +11,9 @@ const axis=yaw=>[{x:Math.cos(yaw),z:Math.sin(yaw)},{x:Math.sin(yaw),z:-Math.cos(
 export function collisionBody(state,vx,vz,omega=0){
   const width=state.vehicle?.width??1.78,length=state.vehicle?.length??3.8;
   const offset=state.vehicle?.centerForward??0;
-  // Approximate mass by vehicle footprint, not by the player's speed.
-  const mass=state.vehicle?.mass??clamp(width*length*190,900,6500);
+  // Catalog vehicles have calibrated gameplay masses; NPCs and anonymous
+  // fixtures retain the original footprint-based fallback.
+  const mass=state.vehicle?.mass??vehicleHandling(state.vehicle).mass??clamp(width*length*190,900,6500);
   return {x:state.x+Math.sin(state.yaw)*offset,z:state.z-Math.cos(state.yaw)*offset,yaw:state.yaw,
     vx,vz,omega,width,length,offset,mass,invMass:1/mass,invInertia:12/(mass*(width**2+length**2))};
 }

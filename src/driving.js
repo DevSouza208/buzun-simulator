@@ -1,4 +1,5 @@
-import { spring } from './comfort.js?v=0.0.142';
+import { vehicleHandling } from './vehicle-handling.js?v=0.0.143';
+import { spring } from './comfort.js?v=0.0.143';
 // Unidades do mundo: metros, segundos e radianos. A velocidade interna
 // é em m/s reais do mapa; o painel exibe a mesma velocidade em km/h.
 // Cabeçalho 0 aponta para -Z; +PI/2 aponta para +X.
@@ -35,10 +36,6 @@ export function worldKphToGameKph(worldKph) {
 export const WHEELBASE = 2 * 1.44 * .78;
 export const TRACK_WIDTH = 2 * 1.02 * .78;
 // Batente de estacionamento e redução contínua da curvatura com v².
-const DEG = Math.PI / 180;
-const PARKING_ANGLE = 33*DEG;
-const PARKING_TANGENT = Math.tan(PARKING_ANGLE);
-const STEERING_TRANSITION_SPEED = 4.8; // m/s; ajuste do jogo, não um modelo de pneus
 const clamp = (x, min, max) => Math.max(min, Math.min(max, x));
 
 export function createVehicleState(initial = {}) {
@@ -64,17 +61,18 @@ export function selectGear(state,gear) {
 
 // O limite é um ângulo real das rodas dianteiras, não uma rotação do carro
 // aplicada diretamente a partir de cada tecla pressionada.
-export function steeringLimit(speed) {
-  const ratio=Math.abs(speed)/STEERING_TRANSITION_SPEED;
-  return Math.atan(PARKING_TANGENT/(1+ratio*ratio));
+export function steeringLimit(speed,vehicle) {
+  const profile=vehicleHandling(vehicle);
+  const ratio=Math.abs(speed)/profile.steeringSpeed;
+  return Math.atan(profile.parkingTangent/(1+ratio*ratio));
 }
 
 // Manobras lentas preservam a relação direta do volante. Em velocidade,
 // uma curva cúbica dá mais precisão perto do centro, mantendo os batentes.
-export function steeringResponse(request,speed) {
+export function steeringResponse(request,speed,vehicle) {
   const value=clamp(request,-1,1);
   const t=clamp(Math.abs(speed)*3.6/80,0,1);
-  const precision=.40*t*t*(3-2*t);
+  const precision=vehicleHandling(vehicle).precision*t*t*(3-2*t);
   return value*(1-precision+precision*value*value);
 }
 
@@ -86,10 +84,11 @@ function stabilityBlend(speed){
   const t=clamp((Math.abs(speed)-2)/12,0,1);
   return t*t*(3-2*t);
 }
-export function stableYawRate(previous,target,speed,dt){
+export function stableYawRate(previous,target,speed,dt,vehicle){
   const velocity=Math.abs(speed);
   if(velocity<1e-6)return 0;
-  const maximum=MAX_LATERAL_ACCELERATION/velocity;
+  const profile=vehicleHandling(vehicle);
+  const maximum=profile.lateralGrip/velocity;
   const desired=clamp(target,-maximum,maximum);
   const current=clamp(previous,-maximum,maximum);
   const blend=stabilityBlend(speed);
@@ -98,8 +97,16 @@ export function stableYawRate(previous,target,speed,dt){
   // uma curva. Não gira sozinho para voltar à direção antiga ou à faixa.
   const reversing=current*desired<0;
   const easing=Math.abs(desired)<Math.abs(current);
-  const tau=(reversing?.045:easing?.060:.135)*blend;
+  const tau=(reversing?.045:easing?.060:.135)*blend*profile.yawTime;
   return desired+(current-desired)*Math.exp(-dt/tau);
+}
+
+// Ângulo equivalente do modelo de bicicleta -> ângulo de cada roda.
+// A interna faz um arco menor; física e volante continuam em ângulo central.
+export function ackermannAngle(centerAngle,side,vehicle){
+  const wheelbase=vehicle?.wheelbase??WHEELBASE,track=vehicle?.trackWidth??TRACK_WIDTH;
+  const tangent=Math.tan(centerAngle);
+  return Math.atan2(wheelbase*tangent,Math.max(wheelbase*.2,wheelbase-side*track/2*tangent));
 }
 
 export function modelYawFromHeading(heading) {
@@ -117,6 +124,7 @@ export function pedalResponse(value,linearShare){
 export function stepVehicle(state, input, dt, grade = 0, smooth = false) {
   if (!Number.isFinite(dt) || dt <= 0) return state;
   const performance=vehiclePerformance(state.vehicle);
+  const handling=vehicleHandling(state.vehicle);
   const maxForward=forwardSpeedLimit(state.vehicle),maxReverse=reverseSpeedLimit(state.vehicle);
   const throttle = clamp(input.throttle || 0, 0, 1);
   const brake = clamp(input.brake || 0, 0, 1);
@@ -134,14 +142,14 @@ export function stepVehicle(state, input, dt, grade = 0, smooth = false) {
   const demand=brake?0:throttle*Math.abs(motorDirection);
   const pedal=state.pedal??0;
   state.pedal=smooth && demand>pedal
-    ? demand-(demand-pedal)*Math.exp(-dt/.28) : demand;
-  const motorThrottle=pedalResponse(state.pedal,.60);
-  const brakeForce=pedalResponse(brake,.50);
+    ? demand-(demand-pedal)*Math.exp(-dt/handling.pedalRise) : demand;
+  const motorThrottle=pedalResponse(state.pedal,handling.throttleLinear);
+  const brakeForce=pedalResponse(brake,handling.brakeLinear);
   // Transição contínua entre marcha lenta e aceleração: tocar o pedal
   // nunca retira a força de marcha lenta antes de substituí-la.
   const creepSpeed=(motorDirection<0?3:5)/3.6;
   const creep=motorDirection&&!brake
-    ? 1.2*clamp(1-previousSpeed*motorDirection/creepSpeed,0,1):0;
+    ? handling.creepForce*clamp(1-previousSpeed*motorDirection/creepSpeed,0,1):0;
   const motorForce=motorDirection<0?performance.reverseAcceleration:performance.acceleration;
   const traction=creep+(Math.max(creep,motorForce)-creep)*motorThrottle;
   // O freio tem prioridade absoluta e nunca inverte o movimento.
@@ -154,7 +162,7 @@ export function stepVehicle(state, input, dt, grade = 0, smooth = false) {
   if(targetAcceleration===0 || (!brake && !motorDirection))actuator=0;
   else {
     if(actuator*targetAcceleration<0)actuator=0;
-    const tau=brake?.09:.15;
+    const tau=brake?handling.brakeRise:handling.driveRise;
     actuator+=(targetAcceleration-actuator)*(1-Math.exp(-dt/tau));
   }
   state.driveAcceleration=actuator;
@@ -167,10 +175,10 @@ export function stepVehicle(state, input, dt, grade = 0, smooth = false) {
   state.speed+=acceleration*dt;
   // Resistência contínua também sob aceleração. Em N não existe freio
   // motor; em D/R ele desaparece gradualmente à medida que se acelera.
-  const rolling=.10;
-  const air=.00053*state.speed**2;
+  const rolling=handling.rolling;
+  const air=handling.aero*state.speed**2;
   const engineBraking=motorDirection*state.speed>0&&!brake
-    ? .10*(1-motorThrottle)*Math.min(1,Math.abs(state.speed)/3):0;
+    ? handling.engineBrake*(1-motorThrottle)*Math.min(1,Math.abs(state.speed)/3):0;
   const drag=(rolling+air+engineBraking)*dt;
   state.speed=Math.sign(state.speed)*Math.max(0,Math.abs(state.speed)-drag);
   if (brake && (previousSpeed===0 || previousSpeed*state.speed<=0)) {
@@ -183,7 +191,7 @@ export function stepVehicle(state, input, dt, grade = 0, smooth = false) {
   state.speed = state.gear==='P'?0:clamp(state.speed, -maxReverse, maxForward);
   state.longitudinalAcceleration = (state.speed-previousSpeed)/dt;
 
-  const angleLimit = steeringLimit(state.speed);
+  const angleLimit = steeringLimit(state.speed,state.vehicle);
   const kph=Math.abs(state.speed)*3.6;
   const speedBlend=clamp(kph/100,0,1);
   // A assistência do gamepad suaviza o início da solicitação, mas não
@@ -193,12 +201,12 @@ export function stepVehicle(state, input, dt, grade = 0, smooth = false) {
   const returning=!request&&state.padActive;
   if(assist){
     const previous=Math.max(0,(state.padTravel||0)*Math.sign(request));
-    const rate=7-2*speedBlend;
+    const rate=(7-2*speedBlend)*handling.steerRate;
     state.padTravel=Math.sign(request)*Math.min(Math.abs(request),previous+rate*dt);
     steer=request+(state.padTravel-request)*assist;
   }else state.padTravel=0;
   state.padActive=assist>0||Boolean(returning&&Math.abs(state.steerAngle)>.00001);
-  const targetAngle = steeringResponse(steer,state.speed)*angleLimit;
+  const targetAngle = steeringResponse(steer,state.speed,state.vehicle)*angleLimit;
   const currentAngle = clamp(state.steerAngle||0,-angleLimit,angleLimit);
   const countersteering=request*currentAngle<0;
   if(smooth){
@@ -208,7 +216,7 @@ export function stepVehicle(state, input, dt, grade = 0, smooth = false) {
     if(wheel.x!==currentAngle){wheel.x=currentAngle;wheel.v=0;}
     if(targetAngle===wheel.x||(targetAngle-wheel.x)*wheel.v<0)wheel.v=0;
     const before=wheel.x;
-    const frequency=steer===0?12+7*speedBlend+(returning?2:0):countersteering?24:17-4*speedBlend;
+    const frequency=(steer===0?12+7*speedBlend+(returning?2:0):countersteering?24:17-4*speedBlend)*handling.steerRate;
     const next=spring(wheel,targetAngle,frequency,dt);
     // Sem passar do alvo nem oscilar em torno do centro.
     if((targetAngle-before)*(targetAngle-next)<0||Math.abs(next)>angleLimit){
@@ -217,7 +225,7 @@ export function stepVehicle(state, input, dt, grade = 0, smooth = false) {
     state.steerAngle=wheel.x;
   }else{
     state.steeringSpring=null;
-    const tau=steer===0?(.09-.045*speedBlend):countersteering?.055:(.095+.045*speedBlend);
+    const tau=(steer===0?(.09-.045*speedBlend):countersteering?.055:(.095+.045*speedBlend))/handling.steerRate;
     state.steerAngle=clamp(currentAngle+(targetAngle-currentAngle)*(1-Math.exp(-dt/tau)),
       -angleLimit,angleLimit);
   }
@@ -230,7 +238,7 @@ export function stepVehicle(state, input, dt, grade = 0, smooth = false) {
   const geometricBeta=Math.atan(tangent/2);
   const desiredYaw=horizontalSpeed*Math.cos(geometricBeta)*tangent/wheelbase;
   const previousYaw=previousSpeed*state.speed<=0?0:state.yawRate||0;
-  state.yawRate=stableYawRate(previousYaw,desiredYaw,horizontalSpeed,dt);
+  state.yawRate=stableYawRate(previousYaw,desiredYaw,horizontalSpeed,dt,state.vehicle);
   // A direção de deslocamento acompanha a curvatura REAL, não o ângulo
   // comandado antes do amortecimento. Em baixa velocidade dá o mesmo arco.
   const beta=horizontalSpeed?Math.asin(clamp(state.yawRate*wheelbase/(2*horizontalSpeed),-1,1)):0;
@@ -255,10 +263,11 @@ export function stepVehicle(state, input, dt, grade = 0, smooth = false) {
     const support=stabilityBlend(horizontalSpeed);
     const fx=Math.sin(state.yaw),fz=-Math.cos(state.yaw),rx=Math.cos(state.yaw),rz=Math.sin(state.yaw);
     const longitudinal=(driftX*fx+driftZ*fz)*Math.exp(-dt*2.8);
-    const lateral=(driftX*rx+driftZ*rz)*Math.exp(-dt*(2.8+1.2*support));
+    const grip=Math.sqrt(handling.lateralGrip/MAX_LATERAL_ACCELERATION);
+    const lateral=(driftX*rx+driftZ*rz)*Math.exp(-dt*(2.8+1.2*support)*grip);
     const nextX=longitudinal*fx+lateral*rx,nextZ=longitudinal*fz+lateral*rz;
     const counter=spin*state.yawRate<0?Math.abs(request)*support:0;
-    const angular=Math.exp(-dt*(3.4+1.8*counter));
+    const angular=Math.exp(-dt*(3.4+1.8*counter)*grip);
     state.impactVx=Math.abs(nextX)<.04?0:nextX;
     state.impactVz=Math.abs(nextZ)<.04?0:nextZ;
     state.impactSpin=Math.abs(spin*angular)<.015?0:spin*angular;

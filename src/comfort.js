@@ -1,3 +1,4 @@
+import {vehicleHandling} from './vehicle-handling.js?v=0.0.143';
 // Solução exata de uma mola com amortecimento crítico para um alvo fixo.
 // Conserva a velocidade entre quadros, inclusive em celulares a 30 Hz.
 export function spring(axis, target, frequency, dt, reset=false) {
@@ -34,6 +35,7 @@ const clamp=(v,min,max)=>Math.max(min,Math.min(max,v));
 export const BODY_TRAVEL_LIMIT=.085;
 export function bodyMotion(rig,player,dt,ground={},enabled=true) {
   rig.roll??={};rig.pitch??={};rig.heave??={};
+  const handling=vehicleHandling(player.vehicle);
   const speed=player.speed??0;
   const lateral=speed*(player.yawRate??0),longitudinal=player.longitudinalAcceleration??0;
   const grade=ground.grade??0;
@@ -43,12 +45,12 @@ export function bodyMotion(rig,player,dt,ground={},enabled=true) {
   const roadAcceleration=dt>0&&rig.roadVelocity!=null
     ? clamp((roadVelocity-rig.roadVelocity)/dt,-12,12):0;
   rig.roadVelocity=roadVelocity;
-  const rollTarget=enabled ? .115*Math.tanh(lateral/5.5) : clamp(lateral*.0045,-.075,.075);
-  const pitchTarget=enabled ? .085*Math.tanh(longitudinal/5.5) : clamp(longitudinal*.0028,-.032,.025);
-  const heaveTarget=enabled&&roadAcceleration!==0?clamp(-roadAcceleration*.006,-.035,.035):0;
-  const roll=spring(rig.roll,rollTarget,enabled?10:13,dt,!dt);
-  const pitch=spring(rig.pitch,pitchTarget,enabled?11:14,dt,!dt);
-  const heave=spring(rig.heave,heaveTarget,15,dt,!dt);
+  const rollTarget=enabled ? .115*handling.rollGain*Math.tanh(lateral/5.5) : clamp(lateral*.0045,-.075,.075);
+  const pitchTarget=enabled ? .085*handling.pitchGain*Math.tanh(longitudinal/5.5) : clamp(longitudinal*.0028,-.032,.025);
+  const heaveTarget=enabled&&roadAcceleration!==0?clamp(-roadAcceleration*.006*handling.heaveGain,-.035,.035):0;
+  const roll=spring(rig.roll,rollTarget,enabled?10*handling.suspensionRate:13,dt,!dt);
+  const pitch=spring(rig.pitch,pitchTarget,enabled?11*handling.suspensionRate:14,dt,!dt);
+  const heave=spring(rig.heave,heaveTarget,enabled?15*handling.suspensionRate:15,dt,!dt);
   const halfTrack=(player.vehicle?.trackWidth??1.6)/2;
   const halfWheelbase=(player.vehicle?.wheelbase??2.25)/2;
   // Aproxima o deslocamento vertical máximo nos quatro cantos.

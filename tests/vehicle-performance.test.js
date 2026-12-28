@@ -24,7 +24,7 @@ test('25 veículos têm fichas individuais positivas e compatíveis com o sedã 
 });
 test('todos atingem sua própria máxima em avanço e em ré',()=>{
   for(const vehicle of VEHICLE_CATALOG){
-    const forward=simulate(createVehicleState({vehicle}),50,{throttle:1});
+    const forward=simulate(createVehicleState({vehicle,gear:"D"}),50,{throttle:1});
     const reverse=simulate(createVehicleState({vehicle,gear:'R'}),30,{throttle:1});
     close(forward.speed,forwardSpeedLimit(vehicle));
     close(reverse.speed,-reverseSpeedLimit(vehicle));
@@ -35,11 +35,11 @@ test('todos atingem sua própria máxima em avanço e em ré',()=>{
 test('força de motor e frenagem convergem aos valores de cada ficha',()=>{
   for(const vehicle of VEHICLE_CATALOG){
     const p=vehiclePerformance(vehicle);
-    const acceleration=simulate(createVehicleState({vehicle}),1,{throttle:1});
+    const acceleration=simulate(createVehicleState({vehicle,gear:"D"}),2.5,{throttle:1});
     assert.ok(acceleration.driveAcceleration>p.acceleration*.99);
     assert.ok(acceleration.driveAcceleration<=p.acceleration);
-    const braking=createVehicleState({vehicle,speed:forwardSpeedLimit(vehicle)});
-    simulate(braking,.5,{brake:1,throttle:1});
+    const braking=createVehicleState({vehicle,gear:"D",speed:forwardSpeedLimit(vehicle)});
+    simulate(braking,.85,{brake:1,throttle:1});
     assert.ok(braking.driveAcceleration< -p.braking*.99,vehicle.id);
     assert.ok(braking.driveAcceleration>=-p.braking);
     simulate(braking,15,{brake:1,throttle:1});
@@ -51,9 +51,9 @@ test('força de motor e frenagem convergem aos valores de cada ficha',()=>{
 });
 test('esportivo acelera mais que sedã; caminhão é mais lento e precisa de maior distância de frenagem',()=>{
   const sport=byId('sedan-sports'),sedan=DEFAULT_VEHICLE,truck=byId('delivery');
-  const speeds=[sport,sedan,truck].map(vehicle=>simulate(createVehicleState({vehicle}),2,{throttle:1}).speed);
+  const speeds=[sport,sedan,truck].map(vehicle=>simulate(createVehicleState({vehicle,gear:"D"}),2,{throttle:1}).speed);
   assert.ok(speeds[0]>speeds[1]&&speeds[1]>speeds[2]);
-  const stopping=[sport,sedan,truck].map(vehicle=>simulate(createVehicleState({vehicle,speed:50/3.6}),10,{brake:1}).distance);
+  const stopping=[sport,sedan,truck].map(vehicle=>simulate(createVehicleState({vehicle,gear:"D",speed:50/3.6}),10,{brake:1}).distance);
   assert.ok(stopping[0]<stopping[1]&&stopping[1]<stopping[2]);
 });
 test('calibração de deslocamento é métrica e direção reduz ângulo acima da faixa antiga',()=>{

@@ -24,9 +24,11 @@ test('todos os 25 veículos completos, prévias e texturas existem e têm quatro
     for(const img of doc.images)assert.ok(readFileSync(new URL(img.uri,root)).length>0);
   }
 });
-test('entre-eixos distintos mudam o raio de curva mantendo calibração de velocidade',()=>{
+test('entre-eixos distintos mudam o raio de curva quando o restante da calibração é igual',()=>{
   const small=VEHICLE_CATALOG.find(v=>v.category==='Karts'),large=VEHICLE_CATALOG.find(v=>v.id==='firetruck');
-  const a=createVehicleState({speed:5,gear:'N',vehicle:small}),b=createVehicleState({speed:5,gear:'N',vehicle:large});
+  // Isola a geometria: os modelos reais agora têm resistências próprias.
+  const a=createVehicleState({speed:5,gear:'N',vehicle:{...small,id:undefined}}),
+    b=createVehicleState({speed:5,gear:'N',vehicle:{...large,id:undefined}});
   stepVehicle(a,{steer:1},.1);stepVehicle(b,{steer:1},.1);
   assert.ok(a.yawRate>b.yawRate);assert.equal(a.speed,b.speed);
   for(const vehicle of [small,large])assert.ok(Math.abs(sampleVehicleGround({x:0,z:0,yaw:0,vehicle},(x,z)=>-z*.2).grade-.2)<1e-8);
