@@ -1,13 +1,13 @@
-import {PROMENADE} from './orla.js?v=0.0.145';
-import {streetLighting,lampCenter} from './street-lighting.js?v=0.0.145';
-import {walkContacts} from './walk-network.js?v=0.0.145';
-import {pointInConvex} from './road-surface.js?v=0.0.145';
+import {PROMENADE} from './orla.js?v=0.0.146';
+import {streetLighting,lampCenter} from './street-lighting.js?v=0.0.146';
+import {walkContacts} from './walk-network.js?v=0.0.146';
+import {pointInConvex} from './road-surface.js?v=0.0.146';
 import * as THREE from 'https://cdn.jsdelivr.net/npm/three@0.180.0/build/three.module.js';
-import { createChunkStream,chunkAt,chunkKey } from './chunks.js?v=0.0.145';
-import { officialRoadChunk,officialDrivingHeight,officialRoadBase,PAVEMENT_LIFT } from './official-roads.js?v=0.0.145';
-import { createRoadWorker } from './road-worker-client.js?v=0.0.145';
-import { createTrafficSignals } from './traffic-signals.js?v=0.0.145';
-import { officialTerrainHeight } from './official-map.js?v=0.0.145';
+import { createChunkStream,chunkAt,chunkKey } from './chunks.js?v=0.0.146';
+import { officialRoadChunk,officialDrivingHeight,officialRoadBase,PAVEMENT_LIFT } from './official-roads.js?v=0.0.146';
+import { createRoadWorker } from './road-worker-client.js?v=0.0.146';
+import { createTrafficSignals } from './traffic-signals.js?v=0.0.146';
+import { officialTerrainHeight } from './official-map.js?v=0.0.146';
 
 // The same material/geometry resources are reused by every active chunk.
 // A shared world-aligned tile keeps the wave continuous at chunk seams.
@@ -40,6 +40,19 @@ function stopSignTexture(){
   ctx.fillStyle='#fff';ctx.font='bold 33px Arial, sans-serif';ctx.textAlign='center';ctx.textBaseline='middle';ctx.fillText('PARE',64,65);
   const texture=new THREE.CanvasTexture(canvas);texture.colorSpace=THREE.SRGBColorSpace;return texture;
 }
+function humpSignTexture(){
+  const canvas=document.createElement('canvas');canvas.width=canvas.height=128;
+  const ctx=canvas.getContext('2d');
+  const diamond=r=>{ctx.beginPath();ctx.moveTo(64,64-r);ctx.lineTo(64+r,64);
+    ctx.lineTo(64,64+r);ctx.lineTo(64-r,64);ctx.closePath();};
+  diamond(62);ctx.fillStyle='#e5ad21';ctx.fill();
+  diamond(57);ctx.strokeStyle='#181713';ctx.lineWidth=3;ctx.stroke();
+  ctx.beginPath();ctx.moveTo(27,77);ctx.lineTo(43,77);
+  ctx.bezierCurveTo(49,77,46,50,64,50);ctx.bezierCurveTo(82,50,79,77,85,77);
+  ctx.lineTo(101,77);ctx.lineTo(101,83);ctx.lineTo(27,83);ctx.closePath();
+  ctx.fillStyle='#181713';ctx.fill();
+  const texture=new THREE.CanvasTexture(canvas);texture.colorSpace=THREE.SRGBColorSpace;return texture;
+}
 export function createOfficialRoadRender(scene,network){
   const group=new THREE.Group();group.name='official-road-chunks';scene.add(group);
   const palette={asphalt:'#42494a',sidewalk:'#b9b9ab',white:'#f1f0df',yellow:'#e0b953'};
@@ -57,7 +70,10 @@ export function createOfficialRoadRender(scene,network){
   };
   const stopTexture=stopSignTexture(),stopFace=new THREE.MeshLambertMaterial({map:stopTexture,transparent:true,alphaTest:.5});
   const stopPlane=new THREE.PlaneGeometry(.84,.84),stopBack=new THREE.CylinderGeometry(.413,.413,.035,8).rotateX(Math.PI/2).rotateZ(Math.PI/8);
-  const sharedMaterials=new Set([...Object.values(materials),metal,concrete,lampMaterial,stopFace]),sharedGeometries=new Set([box,cylinder,stopPlane,stopBack]);
+  const humpTexture=humpSignTexture(),humpFace=new THREE.MeshLambertMaterial({map:humpTexture,transparent:true,alphaTest:.5});
+  const humpPlane=new THREE.PlaneGeometry(.94,.94);
+  const humpBack=new THREE.BoxGeometry(.64,.64,.035).rotateZ(Math.PI/4);
+  const sharedMaterials=new Set([...Object.values(materials),metal,concrete,lampMaterial,stopFace,humpFace]),sharedGeometries=new Set([box,cylinder,stopPlane,stopBack,humpPlane,humpBack]);
   const helper=new THREE.Object3D();
   const activeSignals=new Set();
   let time=0;
@@ -88,7 +104,7 @@ export function createOfficialRoadRender(scene,network){
     m.instanceMatrix.needsUpdate=true;m.computeBoundingSphere();m.receiveShadow=true;m.matrixAutoUpdate=false;parent.add(m);
   }
   function addProps(parent,data){
-    const poles=[],arms=[],heads=[],rails=[],fascias=[],piers=[];
+    const poles=[],arms=[],heads=[],rails=[],fascias=[],piers=[],humpFaces=[],humpBacks=[];
     for(const p of data.lamps){
       const ground=officialDrivingHeight(p.x,p.z,network),height=6.1;
       poles.push({pos:[p.x,ground+height/2,p.z],scale:[.18,height,.18]});
@@ -123,6 +139,14 @@ export function createOfficialRoadRender(scene,network){
       const face=new THREE.Mesh(stopPlane,stopFace);face.name='stop-sign-pare';
       face.position.set(p.x-p.tx*.022,ground+2.35,p.z-p.tz*.022);face.rotation.y=yaw;parent.add(face);
     }
+    for(const p of data.humpSigns??[]){
+      const ground=officialDrivingHeight(p.x,p.z,network),yaw=Math.atan2(-p.tx,-p.tz);
+      poles.push({pos:[p.x,ground+1.2,p.z],scale:[.075,2.4,.075]});
+      humpBacks.push({pos:[p.x,ground+2.35,p.z],scale:[1,1,1],yaw});
+      humpFaces.push({pos:[p.x-p.tx*.022,ground+2.35,p.z-p.tz*.022],scale:[1,1,1],yaw});
+    }
+    instances(parent,'hump-sign-backs',humpBack,metal,humpBacks);
+    instances(parent,'hump-sign-faces',humpPlane,humpFace,humpFaces);
     instances(parent,'streetlight-poles',cylinder,metal,poles);
     instances(parent,'streetlight-arms',box,metal,arms);
     instances(parent,'streetlight-heads',box,lampMaterial,heads);
@@ -179,7 +203,7 @@ export function createOfficialRoadRender(scene,network){
     setNight(amount){lighting.setNight(amount);lampMaterial.emissive.set('#ffe8b0');lampMaterial.emissiveIntensity=2.2*amount;},
     get signalTime(){return time;},
     tick(dt){if(dt>0){time+=dt;for(const s of activeSignals)s.update(dt);}},
-    dispose(){lighting.dispose();stream.clear();worker.dispose();scene.remove(group);stopTexture.dispose();for(const g of sharedGeometries)g.dispose();for(const m of sharedMaterials)m.dispose();},
+    dispose(){lighting.dispose();stream.clear();worker.dispose();scene.remove(group);stopTexture.dispose();humpTexture.dispose();for(const g of sharedGeometries)g.dispose();for(const m of sharedMaterials)m.dispose();},
   };
 }
 

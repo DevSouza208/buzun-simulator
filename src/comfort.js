@@ -1,4 +1,4 @@
-import {vehicleHandling} from './vehicle-handling.js?v=0.0.145';
+import {vehicleHandling} from './vehicle-handling.js?v=0.0.146';
 // Solução exata de uma mola com amortecimento crítico para um alvo fixo.
 // Conserva a velocidade entre quadros, inclusive em celulares a 30 Hz.
 export function spring(axis, target, frequency, dt, reset=false) {

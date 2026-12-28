@@ -1,16 +1,16 @@
-import {canalDistance} from './canal-avenues.js?v=0.0.145';
-import {EAST,plaza} from './diagonal.js?v=0.0.145';
-import {AXIS,LENGTH,ISLAND,LANE,WALK,breaks,gardens,medianReturns} from './boulevard.js?v=0.0.145';
+import {canalDistance} from './canal-avenues.js?v=0.0.146';
+import {EAST,plaza} from './diagonal.js?v=0.0.146';
+import {AXIS,LENGTH,ISLAND,LANE,WALK,breaks,gardens,medianReturns} from './boulevard.js?v=0.0.146';
 // Boulevard and beachfront promenade.
 // Independent of WebGL. The index contains only vector geometry, never
 // millions of world cells; fine triangulation is generated per active chunk.
-import {curbHeight,curbWalls} from './curbs.js?v=0.0.145';
-import {coastalGraph,PROMENADE,END} from './orla.js?v=0.0.145';
-import { CHUNK_SIZE, chunkAt,chunkKey } from './chunks.js?v=0.0.145';
-import { MAP_SIZE, HALF_MAP, SEA_LEVEL, OFFICIAL_SPAWNS, officialElevation, officialTerrainHeight, constrainCoast, coastDistance, isOfficialLand, canDriveOfficial, stopAtOfficialBoundary } from './official-map.js?v=0.0.145';
+import {curbHeight,curbWalls} from './curbs.js?v=0.0.146';
+import {coastalGraph,PROMENADE,END} from './orla.js?v=0.0.146';
+import { CHUNK_SIZE, chunkAt,chunkKey } from './chunks.js?v=0.0.146';
+import { MAP_SIZE, HALF_MAP, SEA_LEVEL, OFFICIAL_SPAWNS, officialElevation, officialTerrainHeight, constrainCoast, coastDistance, isOfficialLand, canDriveOfficial, stopAtOfficialBoundary } from './official-map.js?v=0.0.146';
 
-import { urbanBaseElevation,officialDistrictAt } from './official-urban.js?v=0.0.145';
-import { ribbonPolygons,isCovered,pointInConvex,indexFootprints,surfaceTiles,meshFromTiles,intersectConvex,polygonArea,subtractConvex } from './road-surface.js?v=0.0.145';
+import { urbanBaseElevation,officialDistrictAt } from './official-urban.js?v=0.0.146';
+import { ribbonPolygons,isCovered,pointInConvex,indexFootprints,surfaceTiles,meshFromTiles,intersectConvex,polygonArea,subtractConvex } from './road-surface.js?v=0.0.146';
 
 export const ROAD_TYPES=Object.freeze({
   diagonal:{width:21,lanes:3,laneWidth:3.5,sidewalk:7},
@@ -305,7 +305,30 @@ function installResidentialHumps(network){
       last=s;
     }
   }
-  Object.assign(network,{humps,humpIndex,humpPaint});
+  // Placas de advertência antes da lombada, no lado direito de cada sentido.
+  // Um único chunk é dono de cada placa, inclusive nas bordas da malha.
+  const humpSignIndex=new Map();
+  for(const hump of humps){
+    const road=roads.find(r=>r.id===hump.roadId);
+    for(const dir of road.oneWay?[1]:[1,-1]){
+      let sign=null;
+      const distances=road.oneWay?[16,12,8,5]:[24,20,16,12,8,5];
+      for(const advance of distances){
+        const s=hump.s-dir*advance;
+        if(s<1||s>road.length-1)continue;
+        const p=pointAtRoad(road,s);
+        for(let margin=1; margin<road.sidewalk; margin+=.4){
+          const q=across(p,dir*(road.width/2+margin));
+          if(covered(asphalt,q.x,q.z)||!covered(network.sidewalk,q.x,q.z))continue;
+          sign={...q,tx:p.tx*dir,tz:p.tz*dir,roadId:road.id,s,humpS:hump.s,dir};
+          break;
+        }
+        if(sign)break;
+      }
+      if(sign)putPoint(humpSignIndex,sign);
+    }
+  }
+  Object.assign(network,{humps,humpIndex,humpPaint,humpSignIndex});
 }
 function humpVertex(x,z,network){
   let height=0;
@@ -723,8 +746,8 @@ function dashPieces(seg,left,right,period,on,tag){
 export function prepareOfficialRoadChunk(cx,cz,network=getOfficialNetwork()){
   const key=chunkKey(cx,cz),all=network.asphalt.get(key)??[],sidewalk=network.sidewalk.get(key)??[];
   const source=network.segments.get(key)??[],paint=network.paint.get(key)??[],humpPaint=network.humpPaint.get(key)??[];
-  const stops=network.stopIndex?.get(key)??[],signals=network.signalIndex.get(key)??[],lamps=network.lampIndex.get(key)??[],sourceBridges=network.bridgeIndex.get(key)??[];
-  if(!all.length&&!sidewalk.length&&!source.length&&!paint.length&&!stops.length&&!signals.length&&!lamps.length&&!sourceBridges.length&&!network.hasWalks?.(key))return null;
+  const stops=network.stopIndex?.get(key)??[],humpSigns=network.humpSignIndex?.get(key)??[],signals=network.signalIndex.get(key)??[],lamps=network.lampIndex.get(key)??[],sourceBridges=network.bridgeIndex.get(key)??[];
+  if(!all.length&&!sidewalk.length&&!source.length&&!paint.length&&!stops.length&&!humpSigns.length&&!signals.length&&!lamps.length&&!sourceBridges.length&&!network.hasWalks?.(key))return null;
   const compact=({road,a,b})=>({a,b,road:{id:road.id,kind:road.kind,width:road.width,sidewalk:road.sidewalk,lanes:road.lanes,oneWay:road.oneWay,markStart:road.markStart,markEnd:road.markEnd}});
   const heights=new Float64Array((CHUNK_SIZE+1)**2),bumps=new Float32Array(heights.length),walks=new Float64Array(heights.length);
   for(let z=0;z<=CHUNK_SIZE;z++)for(let x=0;x<=CHUNK_SIZE;x++){
@@ -733,11 +756,11 @@ export function prepareOfficialRoadChunk(cx,cz,network=getOfficialNetwork()){
   }
   const cuts=cutsAt(network,key);
   const layer=network.walkLayer?.(cx,cz,sidewalk,walks,heights,cuts);
-  return {cx,cz,walks,cuts,all,sidewalk,...layer,segs:source.map(compact),paint,humpPaint,signals,lamps,stops,bridges:sourceBridges.map(compact),heights,bumps};
+  return {cx,cz,walks,cuts,all,sidewalk,...layer,segs:source.map(compact),paint,humpPaint,signals,lamps,stops,humpSigns,bridges:sourceBridges.map(compact),heights,bumps};
 }
 export function buildOfficialRoadChunk(input){
   if(!input)return null;
-  const {cx,cz,all,sidewalk,segs,paint,humpPaint,signals,lamps,stops,bridges,heights,bumps}=input;
+  const {cx,cz,all,sidewalk,segs,paint,humpPaint,signals,lamps,stops,humpSigns,bridges,heights,bumps}=input;
   const heightAt=(x,z,raised=false)=>{
     const lx=clamp(x-cx*CHUNK_SIZE,0,CHUNK_SIZE),lz=clamp(z-cz*CHUNK_SIZE,0,CHUNK_SIZE);
     const ix=Math.min(CHUNK_SIZE-1,Math.floor(lx)),iz=Math.min(CHUNK_SIZE-1,Math.floor(lz)),u=lx-ix,v=lz-iz;
@@ -796,7 +819,7 @@ export function buildOfficialRoadChunk(input){
     sidewalk:curbWalls(meshFromTiles(surfaceTiles(walkIndex,asphaltIndex),walkTop,0),bottom,cx*CHUNK_SIZE,cz*CHUNK_SIZE,CHUNK_SIZE,paved),
     white:tilesFor(white,cx,cz,null,PAVEMENT_LIFT+.014,surfaceAt),
     yellow:tilesFor(yellow,cx,cz,null,PAVEMENT_LIFT+.014,surfaceAt),
-    signals,lamps,stops,bridges,
+    signals,lamps,stops,humpSigns,bridges,
   };
 }
 export function officialRoadChunk(cx,cz,network=getOfficialNetwork()){
