@@ -14,12 +14,12 @@ export function spring(axis, target, frequency, dt, reset=false) {
   return axis.x;
 }
 
-export function followHeading(axis, yaw, dt, reset) {
+export function followHeading(axis, yaw, dt, reset, frequency=9) {
   if(axis.x!=null && !reset){
     const delta=axis.x-yaw;
     axis.x=yaw+Math.atan2(Math.sin(delta),Math.cos(delta));
   }
-  return spring(axis,yaw,9,dt,reset);
+  return spring(axis,yaw,frequency,dt,reset);
 }
 
 export function calmFraming(aspect) {
@@ -66,4 +66,59 @@ export function bodyPivotOffset(motion,pivotHeight){
     y:motion.heave+pivotHeight*(1-c*Math.cos(motion.pitch)),
     z:-pivotHeight*c*Math.sin(motion.pitch),
   };
+}
+
+// Braço de câmera relativo ao carro: nenhuma interpolação da posição
+// absoluta no plano, que faria o carro fugir do enquadramento em velocidade.
+const angleDelta=(from,to)=>Math.atan2(Math.sin(from-to),Math.cos(from-to));
+function boundedSpring(axis,target,frequency,dt,reset,min,max){
+  const value=spring(axis,target,frequency,dt,reset);
+  const limited=clamp(value,min,max);
+  if(limited!==value){axis.x=limited;axis.v=0;}
+  return limited;
+}
+export function chaseMotion(rig,player,framing,dt,calm,reset=false){
+  rig.heading??={};rig.surge??={};rig.sway??={};rig.lift??={};
+  rig.fov??={};rig.distance??={};rig.height??={};rig.ahead??={};
+  const pose=rig.pose??={};
+  const reverse=player.gear==='R';
+  reset=reset||rig.speed==null||rig.reverse!==reverse;
+  if(!reset&&!(dt>0))return pose;
+  const speed=player.speed??0;
+  const acceleration=reset?0:clamp((speed-rig.speed)/dt*(reverse?-1:1),-12,8);
+  const lateral=reset?0:clamp(Math.abs(speed)*(player.yawRate??0),-8,8);
+  rig.speed=speed;rig.reverse=reverse;
+  // Menos atraso ao manobrar, com trajeto angular curto mesmo após cruzar π.
+  const fast=clamp(Math.abs(speed)/20,0,1);
+  const heading=followHeading(rig.heading,player.yaw,dt,reset,(calm?13:17)-fast*3);
+  const error=angleDelta(heading,player.yaw);
+  const limit=calm?.24:.19;
+  const limited=clamp(error,-limit,limit);
+  if(limited!==error){rig.heading.x=player.yaw+limited;rig.heading.v=0;}
+  pose.heading=player.yaw+limited;
+  pose.aimCorrection=-limited*.45;
+  // Deslocamentos curtos: aceleração alonga o braço; frenagem aproxima,
+  // curva gera um pequeno deslocamento lateral. Sem inclinar o horizonte.
+  const strength=calm?.65:1;
+  const lag=Math.min(calm?.65:.4,Math.abs(speed)*.025);
+  pose.surge=boundedSpring(rig.surge,lag+clamp(acceleration*.075*strength,-.48,.48),9,dt,reset,-.48,1.05);
+  pose.sway=boundedSpring(rig.sway,-lateral*.045*strength,11,dt,reset,-.36,.36);
+  pose.lift=boundedSpring(rig.lift,acceleration*.012*strength,12,dt,reset,-.12,.10);
+  // FOV e enquadramento não reagem a cada oscilação do velocímetro.
+  pose.fov=spring(rig.fov,framing.fov,7,dt,reset);
+  pose.distance=spring(rig.distance,framing.distance,7,dt,reset);
+  pose.height=spring(rig.height,framing.height,8,dt,reset);
+  pose.lookAhead=spring(rig.ahead,framing.lookAhead,8,dt,reset);
+  return pose;
+}
+
+// A altitude é filtrada no quadro renderizado (sem consultar terreno
+// a cada passo físico). Em uma subida, o limite do terreno é imediato;
+// depois a câmera desce com suavidade, em vez de atravessar o chão.
+export function chaseVertical(rig,cameraY,aimY,terrainY,dt,reset=false){
+  rig.cameraY??={};rig.aimY??={};
+  const clearance=terrainY+1.1;
+  const height=spring(rig.cameraY,cameraY,12,dt,reset);
+  if(height<clearance){rig.cameraY.x=clearance;rig.cameraY.v=0;}
+  return {height:Math.max(height,clearance),aim:spring(rig.aimY,aimY,13,dt,reset)};
 }
