@@ -185,10 +185,10 @@ test('cruzamento sem semáforo dá passagem ao primeiro e impede movimentos conf
   assert.ok(firstEntry&&secondEntry);
 });
 
-test('três pontas de avenida e dois retornos centrais completam todas as faixas da malha',()=>{
-  assert.equal(network.turnarounds.length,3);
+test('duas pontas de avenida e dois retornos centrais completam todas as faixas da malha',()=>{
+  assert.equal(network.turnarounds.length,2);
   assert.equal(network.medianTurnarounds.length,2);
-  assert.equal(graph.turns.filter(p=>p.uturn&&!p.median).length,6);
+  assert.equal(graph.turns.filter(p=>p.uturn&&!p.median).length,4);
   assert.equal(graph.turns.filter(p=>p.median).length,4);
   assert.ok(graph.lanes.every(l=>l.next.length));
   // Include legal adjacent-lane changes: every direction can eventually

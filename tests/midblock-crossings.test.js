@@ -10,7 +10,7 @@ const signals=network.midblockCrossings.filter(c=>c.control==='signal');
 const humps=network.midblockCrossings.filter(c=>c.control==='hump');
 test('distribuição mista; ambos os sentidos dos faróis compartilham o ciclo e os postes ficam fora do asfalto',()=>{
   assert.equal(signals.length,11);assert.equal(humps.length,9);
-  assert.equal(network.midblockCrossings.filter(c=>c.control==='plain').length,11);
+  assert.equal(network.midblockCrossings.filter(c=>c.control==='plain').length,10);
   for(const c of signals){
     const roads=graph.lanes.filter(l=>l.crosswalkSignals.some(s=>s.id===c.id));
     assert.equal(roads.length,c.road.lanes*2);
@@ -28,7 +28,7 @@ test('distribuição mista; ambos os sentidos dos faróis compartilham o ciclo e
     const p=pointAtRoad(c.road,c.humpS);
     assert.ok(officialRoadSurfaceHeight(p.x,p.z,network)-officialRoadBase(p.x,p.z,network)>.12);
     assert.equal(Math.abs(c.s-c.humpS),6);
-    assert.ok(graph.lanes.some(l=>l.road===c.road&&l.humps.length));
+    assert.ok(graph.lanes.some(l=>l.road.id===c.road.id&&l.humps.length));
   }
 });
 test('NPCs param antes da zebra no vermelho e retomam no verde, nos dois sentidos',()=>{

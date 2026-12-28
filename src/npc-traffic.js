@@ -1,13 +1,13 @@
 // Pure traffic network and bounded simulator. Distances are world metres;
 // limits are authored in dashboard km/h, converted to metric m/s.
-import {pointAtRoad} from './official-roads.js?v=0.0.151';
-import {chunkAt,chunkKey} from './chunks.js?v=0.0.151';
-import {pointInConvex,intersectConvex} from './road-surface.js?v=0.0.151';
-import {rectangle} from './city-layout.js?v=0.0.151';
-import {lightAt} from './traffic.js?v=0.0.151';
-import {gameKphToWorldKph,worldKphToGameKph} from './driving.js?v=0.0.151';
+import {pointAtRoad} from './official-roads.js?v=0.0.152';
+import {chunkAt,chunkKey} from './chunks.js?v=0.0.152';
+import {pointInConvex,intersectConvex} from './road-surface.js?v=0.0.152';
+import {rectangle} from './city-layout.js?v=0.0.152';
+import {lightAt} from './traffic.js?v=0.0.152';
+import {gameKphToWorldKph,worldKphToGameKph} from './driving.js?v=0.0.152';
 
-import {collisionBody,bodyPosition,resolveVehicleContact} from './vehicle-collision.js?v=0.0.151';
+import {collisionBody,bodyPosition,resolveVehicleContact} from './vehicle-collision.js?v=0.0.152';
 
 const clamp=(v,a,b)=>Math.max(a,Math.min(b,v));
 const mix=(a,b,t)=>a+(b-a)*t;
@@ -88,13 +88,21 @@ export function buildTrafficGraph(network){
     splits.get(r.roadId).push(...r.stations.map(a=>a.s));
   }
   function add(map,key,item){if(!map.has(key))map.set(key,[]);map.get(key).push(item);}
-  for(const r of network.roads){
+  const trafficRoads=network.roads.flatMap(r=>{
+    const junctions=(network.trafficJunctions??[]).filter(j=>j.roadId===r.id).sort((a,b)=>a.s-b.s);
+    if(!junctions.length)return [r];
+    const pieces=[];let a=r.a,start=r.markStart;
+    for(const j of junctions){pieces.push({...r,a,b:j.nodeId,markStart:start,markEnd:j.s-j.gap,trafficId:r.id+'@'+pieces.length});a=j.nodeId;start=j.s+j.gap;}
+    pieces.push({...r,a,b:r.b,markStart:start,markEnd:r.markEnd,trafficId:r.id+'@'+pieces.length});
+    return pieces;
+  });
+  for(const r of trafficRoads){
     const low=clamp(r.markStart,0,r.length),high=clamp(r.markEnd,low,r.length);
     if(high-low<3)continue;
     for(const dir of r.oneWay?[1]:[1,-1]){
       // A ramp may join just inside the outbound crosswalk marking. Let
       // the outbound lane begin at that merge, without moving the incoming stop line.
-      const joins=network.roads.filter(q=>q.oneWay&&q.to?.roadId===r.id&&q.to.dir===dir).map(q=>q.to.s);
+      const joins=network.roads.filter(q=>q.oneWay&&q.to?.roadId===r.id&&q.to.dir===dir).map(q=>q.to.s).filter(s=>s>=low-10&&s<=high+10);
       const start=dir===1?Math.min(low,...joins):Math.max(high,...joins),end=dir===1?high:low;
       const positions=[...new Set(splits.get(r.id)??[])].filter(s=>s>Math.min(start,end)+1&&s<Math.max(start,end)-1).sort((a,b)=>dir*(a-b));
       const stations=[start,...positions,end];
@@ -104,7 +112,7 @@ export function buildTrafficGraph(network){
         const offset=r.oneWay?0:dir*(r.width/2-(r.lanes-index-.5)*width);
         for(let j=1;j<stations.length;j++){
           const startS=stations[j-1],endS=stations[j],length=Math.abs(endS-startS);
-          const lane={id:r.id+':'+dir+':'+index+':'+j,kind:'lane',road:r,dir,index,startS,endS,length,offset,
+          const lane={id:(r.trafficId??r.id)+':'+dir+':'+index+':'+j,kind:'lane',road:r,dir,index,startS,endS,length,offset,
             limit:world(TRAFFIC_LIMITS[r.kind]??30),next:[],humps:[],crosswalkSignals:[]};
           for(const h of network.humps??[])if(h.roadId===r.id&&h.s>=Math.min(startS,endS)&&h.s<=Math.max(startS,endS))lane.humps.push((h.s-startS)*dir);
           for(const c of network.midblockCrossings??[]){
@@ -132,7 +140,7 @@ export function buildTrafficGraph(network){
     if(node.merge)continue;
     const ins=incoming.get(node.id)??[],outs=outgoing.get(node.id)??[];
     for(const a of ins){
-      const approach=network.approaches.find(p=>p.nodeId===node.id&&p.road.id===a.road.id);
+      const approach=network.approaches.find(p=>p.nodeId===node.id&&p.road.id===a.road.id&&(p.dir==null||p.dir===a.dir));
       a.signal=approach?.groupId?{plan:plans.get(node.id),group:approach.groupId}:null;
       if(node.turnaround){
         // Prefer the wider turning radius, keeping the opposing exit lane.

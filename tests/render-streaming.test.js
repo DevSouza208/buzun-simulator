@@ -81,12 +81,12 @@ test('Catedral da Luz tem terreno próprio, sem sobrepor a via ou lotes vizinhos
   assert.ok(shapes.has('gable')&&shapes.has('spire')&&shapes.has('round'));
 });
 
-test('Canal e Ipês integram a malha, com três pontes e canal aberto sob o tabuleiro',async()=>{
+test('Canal e Ipês integram a malha, com quatro pontes e canal aberto sob o tabuleiro',async()=>{
   const {canalX,canalDistance}=await import('../src/canal-avenues.js');
   const {officialElevation}=await import('../src/official-map.js');
   const {roadTerrainHeight,officialDrivingHeight,isRoadMapPassable}=await import('../src/official-roads.js');
   assert.ok(canalX(-930)-canalX(0)>250);
-  for(const z of [0,-440,-930]){
+  for(const z of [0,-110,-440,-930]){
     const x=canalX(z);
     assert.ok(officialElevation(x,z)<0);
     assert.ok(roadTerrainHeight(x,z,network)<0);
@@ -104,7 +104,7 @@ test('Canal e Ipês integram a malha, com três pontes e canal aberto sob o tabu
     assert.ok(r.samples.every(p=>canalDistance(p.x,p.z)>15));
   }
   const bridges=new Set([...network.bridgeIndex.values()].flat().map(b=>b.road.id));
-  assert.deepEqual([...bridges].sort(),['road-0','road-11','road-9']);
+  assert.deepEqual([...bridges].sort(),['road-0','road-11','road-13','road-9']);
   for(const id of ['canal','ipes']){
     const pose=getRoadMapSpawn(id,network);
     assert.ok(isRoadMapPassable(pose.x,pose.z,network));

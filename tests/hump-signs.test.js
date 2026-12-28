@@ -6,7 +6,7 @@ import {pointInConvex} from '../src/road-surface.js';
 const n=getOfficialNetwork();
 test('cada lombada tem aviso antes da rampa, à direita dos sentidos permitidos e fora da pista',()=>{
   const signs=[...n.humpSignIndex.values()].flat();
-  assert.equal(signs.length,19);
+  assert.equal(signs.length,n.humps.reduce((sum,h)=>sum+(n.roads.find(r=>r.id===h.roadId).oneWay?1:2),0));
   for(const h of n.humps){
     const road=n.roads.find(r=>r.id===h.roadId);
     const matching=signs.filter(s=>s.roadId===h.roadId&&s.humpS===h.s);

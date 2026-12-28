@@ -1,16 +1,16 @@
-import {canalDistance} from './canal-avenues.js?v=0.0.151';
-import {EAST,plaza} from './diagonal.js?v=0.0.151';
-import {AXIS,LENGTH,ISLAND,LANE,WALK,breaks,gardens,medianReturns} from './boulevard.js?v=0.0.151';
+import {canalDistance} from './canal-avenues.js?v=0.0.152';
+import {EAST,plaza} from './diagonal.js?v=0.0.152';
+import {AXIS,LENGTH,ISLAND,LANE,WALK,breaks,gardens,medianReturns} from './boulevard.js?v=0.0.152';
 // Boulevard and beachfront promenade.
 // Independent of WebGL. The index contains only vector geometry, never
 // millions of world cells; fine triangulation is generated per active chunk.
-import {curbHeight,curbWalls} from './curbs.js?v=0.0.151';
-import {coastalGraph,PROMENADE,END} from './orla.js?v=0.0.151';
-import { CHUNK_SIZE, chunkAt,chunkKey } from './chunks.js?v=0.0.151';
-import { MAP_SIZE, HALF_MAP, SEA_LEVEL, OFFICIAL_SPAWNS, officialElevation, officialTerrainHeight, constrainCoast, coastDistance, isOfficialLand, canDriveOfficial, stopAtOfficialBoundary } from './official-map.js?v=0.0.151';
+import {curbHeight,curbWalls} from './curbs.js?v=0.0.152';
+import {coastalGraph,PROMENADE,END} from './orla.js?v=0.0.152';
+import { CHUNK_SIZE, chunkAt,chunkKey } from './chunks.js?v=0.0.152';
+import { MAP_SIZE, HALF_MAP, SEA_LEVEL, OFFICIAL_SPAWNS, officialElevation, officialTerrainHeight, constrainCoast, coastDistance, isOfficialLand, canDriveOfficial, stopAtOfficialBoundary } from './official-map.js?v=0.0.152';
 
-import { urbanBaseElevation,officialDistrictAt } from './official-urban.js?v=0.0.151';
-import { ribbonPolygons,isCovered,pointInConvex,indexFootprints,surfaceTiles,meshFromTiles,intersectConvex,polygonArea,subtractConvex } from './road-surface.js?v=0.0.151';
+import { urbanBaseElevation,officialDistrictAt } from './official-urban.js?v=0.0.152';
+import { ribbonPolygons,isCovered,pointInConvex,indexFootprints,surfaceTiles,meshFromTiles,intersectConvex,polygonArea,subtractConvex } from './road-surface.js?v=0.0.152';
 
 export const ROAD_TYPES=Object.freeze({
   diagonal:{width:21,lanes:3,laneWidth:3.5,sidewalk:7},
@@ -413,6 +413,39 @@ function slipMarkings(road,asphalt,paint,crossings,stopIndex){
     break;
   }
 }
+// Keep the authored avenue station numbers intact. These real junctions
+// split only the traffic lanes, not addresses or the avenue grade profiles.
+function addResidentialStreet(nodes,roads){
+  const z=-110,name='Rua das Enseadas';
+  const at=(road,s)=>{
+    const p=pointAtRoad(road,s),id=nodes.length;
+    const i=road.samples.findIndex(v=>v.s>=s),a=road.samples[Math.max(0,i-1)],b=road.samples[i];
+    const y=a.y+(b.y-a.y)*(s-a.s)/(b.s-a.s||1);
+    const node={id,x:p.x,z:p.z,y,roads:[],radius:road.width/2+1,residentialJunction:{road,s}};
+    nodes.push(node);return node;
+  };
+  const west=at(roads[6],110),flores=at(roads[2],110),luz=at(roads[3],roads[3].length*(1-110/600)),east=nodes[1];
+  east.y=roads[5].samples.at(-1).y;
+  const link=(a,b,via=[])=>{
+    const samples=smoothSamples([a,...via,b]),length=samples.at(-1).s;
+    // Smooth grade, matching the existing road deck at both junctions.
+    const target=samples.map(p=>gradeTarget(p));
+    target[0]=a.y;target[target.length-1]=b.y;
+    for(let i=1;i<target.length-1;i++){
+      const p=samples[i],start=clamp(p.s/45,0,1),end=clamp((length-p.s)/45,0,1);
+      target[i]=target[i]*start*end+a.y*(1-start)+b.y*(1-end);
+    }
+    // Clamp intermediate elevations from both fixed endpoints.
+    for(let i=1;i<target.length;i++){const d=(samples[i].s-samples[i-1].s)*.10;target[i]=clamp(target[i],target[i-1]-d,target[i-1]+d);}
+    for(let i=target.length-2;i>=0;i--){const d=(samples[i+1].s-samples[i].s)*.10;target[i]=clamp(target[i],target[i+1]-d,target[i+1]+d);}
+    samples.forEach((p,i)=>p.y=target[i]);
+    const road={id:'road-'+roads.length,a:a.id,b:b.id,kind:'local',name,residentialStreet:true,
+      ...ROAD_TYPES.local,samples,length,markStart:0,markEnd:length};
+    roads.push(road);a.roads.push(road);b.roads.push(road);
+    a.radius=Math.max(a.radius,road.width/2+1);b.radius=Math.max(b.radius,road.width/2+1);
+  };
+  link(west,flores);link(flores,luz);link(luz,east,[{x:765,z},{x:815,z:-88},{x:820,z:-38}]);
+}
 export function createOfficialBasePaths(){
   const {nodes,edges}=coastalGraph();
   const roads=edges.map((e,i)=>{
@@ -424,6 +457,7 @@ export function createOfficialBasePaths(){
   });
   gradeProfiles(roads,nodes);
   addPlazaSlips(nodes,roads);
+  addResidentialStreet(nodes,roads);
   return {nodes,roads};
 }
 export function createOfficialNetwork(){
@@ -459,6 +493,12 @@ export function createOfficialNetwork(){
   }
   for(const node of nodes){
     if(node.merge)continue;
+    if(node.residentialJunction){
+      const r=node.residentialJunction.road;
+      put(asphalt,disk(node,r.width/2+5,'node-'+node.id));
+      put(sidewalk,disk(node,r.width/2+r.sidewalk+4,'sidewalk'));
+      continue;
+    }
     if(node.id===3||node.id===4){
       for(const entry of cornerFans(node,false))put(asphalt,entry);
       for(const entry of cornerFans(node,true))put(sidewalk,entry);
@@ -479,7 +519,7 @@ export function createOfficialNetwork(){
   // artificial teleport is needed. The existing rounded asphalt cap stays.
   const turnarounds=[];
   for(const node of nodes){
-    if(node.merge||node.roads.length!==1)continue;
+    if(node.merge||node.residentialJunction||node.roads.length!==1)continue;
     const road=node.roads[0];if(road.oneWay)continue;
     const atStart=road.a===node.id,approach=Math.min(13,road.length*.30);
     const station=atStart?approach:road.length-approach;
@@ -530,6 +570,7 @@ export function createOfficialNetwork(){
     }
   }
   for(const s of breaks){
+    if(nodes.some(n=>n.residentialJunction?.road===inland&&Math.abs(n.residentialJunction.s-s)<20))continue;
     const p=pointAtRoad(inland,s);
     for(const side of [-1,1])
       addCurbCut(crossings,across(p,side*(inland.width/2+1.5)),p,1.8,2.2);
@@ -554,7 +595,7 @@ export function createOfficialNetwork(){
   const avenueCrossings=[
     [3,230,'signal'],[3,470,'hump'],[3,660,'signal'],
     [4,150,'hump'],[4,305,'signal'],
-    [6,120,'hump'],[6,300,'signal'],
+    [6,160,'hump'],[6,300,'signal'],
     [7,155,'signal'],[7,365,'hump'],
     [9,190,'hump'],[9,420,'signal'],[9,650,'plain'],
     [10,190,'signal'],[10,390,'hump'],[10,600,'plain'],
@@ -594,7 +635,7 @@ export function createOfficialNetwork(){
     midblockCrossing(road,s,control);
   }
   for(const node of nodes){
-    if(node.roads.length<3||node.roads.some(r=>r.kind==='neighborhood'))continue;
+    if(node.residentialJunction||node.roads.length<3||node.roads.some(r=>r.kind==='neighborhood'))continue;
     const signalized=!node.infill||node.roads.some(r=>r.kind==='avenue');
     const atNode=[];
     for(const road of node.roads){
@@ -637,6 +678,43 @@ export function createOfficialNetwork(){
     }):[];
     if(node.id===3)groups.push("plaza-pedestrians");
     if(groups.length)plans.push({id:node.id,groups,offset:node.id*6});
+  }
+  // Signalized junctions on the existing avenues, with independent
+  // approach stations for both directions of the uninterrupted parent.
+  const trafficJunctions=[];
+  for(const node of nodes.filter(n=>n.residentialJunction)){
+    const {road:main,s}=node.residentialJunction;
+    const gap=Math.max(13,main.width/2+4);
+    (main.junctionGaps??=[]).push([s-gap,s+gap]);
+    trafficJunctions.push({nodeId:node.id,roadId:main.id,s,gap});
+    const arms=[{road:main,dir:1,stop:s-gap,group:'main'},{road:main,dir:-1,stop:s+gap,group:'main'}];
+    for(const road of node.roads.filter(r=>r.residentialStreet)){
+      const start=road.a===node.id,dir=start?-1:1,d=main.width/2+10;
+      const stop=start?d:road.length-d;
+      if(start)road.markStart=Math.max(road.markStart,stop);else road.markEnd=Math.min(road.markEnd,stop);
+      arms.push({road,dir,stop,group:'local'});
+    }
+    const groups=['main','local'].map(g=>node.id+':'+g);
+    plans.push({id:node.id,groups,offset:node.id*6});
+    for(const {road,dir,stop,group} of arms){
+      const p=pointAtRoad(road,stop),half=road.width/2,groupId=node.id+':'+group;
+      const line=stop+dir*1.2,inner=road.kind==='avenue'?ISLAND+.15:.15;
+      for(const e of band(road,line-.13,line+.13,dir===1?inner:-half+.15,dir===1?half-.15:-inner))put(paint,e);
+      // A zebra on each road, never through the median garden.
+      const cross=stop+dir*3.8;
+      for(let offset=-half+.4;offset<half-.4;offset+=.75){
+        if(road.kind==='avenue'&&offset<ISLAND&&offset+.4>-ISLAND)continue;
+        for(const e of band(road,cross-1.3,cross+1.3,offset,Math.min(offset+.4,half-.15)))put(paint,e);}
+      const cp=pointAtRoad(road,cross);
+      for(const side of [-1,1])addCurbCut(crossings,across(cp,side*(half+road.sidewalk/2)),cp,1.5,road.sidewalk/2+.65);
+      let signal;
+      for(let m=.7;m<road.sidewalk+1;m+=.4){
+        const q=across(p,dir*(half+m));
+        if(!covered(asphalt,q.x,q.z)){signal={...q,ox:p.tx*dir,oz:p.tz*dir};break;}
+      }
+      approaches.push({id:node.id+':'+road.id+':'+dir,nodeId:node.id,road,dir,groupId,signal});
+      if(signal)putPoint(signalIndex,{...signal,nodeId:node.id,groupId});
+    }
   }
   // A U-shaped stripe made of convex quads and one arrowhead. The
   // arrow and exact turning entries are derived from the same stations.
@@ -684,7 +762,7 @@ export function createOfficialNetwork(){
       }
     }
   }
-  const network={beachfront:true,crossings,garages:new Map(),nodes,roads,parents,profileIndex,profileCache,asphalt,sidewalk,segments,paint,approaches,plans,signalIndex,lampIndex,bridgeIndex,stopIndex,turnarounds,medianTurnarounds,midblockCrossings};
+  const network={beachfront:true,trafficJunctions,crossings,garages:new Map(),nodes,roads,parents,profileIndex,profileCache,asphalt,sidewalk,segments,paint,approaches,plans,signalIndex,lampIndex,bridgeIndex,stopIndex,turnarounds,medianTurnarounds,midblockCrossings};
   installResidentialHumps(network);return network;
 }
 
@@ -776,7 +854,8 @@ function dashPieces(seg,left,right,period,on,tag){
     const mid=(from+to)*.5,start=road.id==='road-1'?140-AXIS:END-700;
     const cross=road.kind==='diagonal'||road.kind==='arterial'||road.kind==='slip'?(road.crosswalkStations?.find(d=>Math.abs(mid-d)<6)??Infinity):road.kind==='avenue'?breaks.find(d=>Math.abs(mid-d)<6)??Infinity:
       start+140*Math.round((mid-start)/140);
-    const spans=to<=cross-2||from>=cross+2?[[from,to]]:[[from,cross-2],[cross+2,to]];
+    let spans=to<=cross-2||from>=cross+2?[[from,to]]:[[from,cross-2],[cross+2,to]];
+    for(const [a,b] of road.junctionGaps??[])spans=spans.flatMap(([l,r])=>r<=a||l>=b?[[l,r]]:[[l,Math.min(r,a)],[Math.max(l,b),r]]);
     for(const [l,r] of spans)if(r>l){
       const e=section(subSegment(a,b,l),subSegment(a,b,r),left,right,tag);
       if(e)out.push(e);
@@ -792,7 +871,7 @@ export function prepareOfficialRoadChunk(cx,cz,network=getOfficialNetwork()){
   const source=network.segments.get(key)??[],paint=network.paint.get(key)??[],humpPaint=network.humpPaint.get(key)??[];
   const stops=network.stopIndex?.get(key)??[],humpSigns=network.humpSignIndex?.get(key)??[],signals=network.signalIndex.get(key)??[],lamps=network.lampIndex.get(key)??[],sourceBridges=network.bridgeIndex.get(key)??[];
   if(!all.length&&!sidewalk.length&&!source.length&&!paint.length&&!stops.length&&!humpSigns.length&&!signals.length&&!lamps.length&&!sourceBridges.length&&!network.hasWalks?.(key))return null;
-  const compact=({road,a,b})=>({a,b,road:{id:road.id,kind:road.kind,width:road.width,sidewalk:road.sidewalk,lanes:road.lanes,oneWay:road.oneWay,markStart:road.markStart,markEnd:road.markEnd,crosswalkStations:road.crosswalkStations}});
+  const compact=({road,a,b})=>({a,b,road:{id:road.id,kind:road.kind,width:road.width,sidewalk:road.sidewalk,lanes:road.lanes,oneWay:road.oneWay,markStart:road.markStart,markEnd:road.markEnd,crosswalkStations:road.crosswalkStations,junctionGaps:road.junctionGaps}});
   const heights=new Float64Array((CHUNK_SIZE+1)**2),bumps=new Float32Array(heights.length),walks=new Float64Array(heights.length);
   for(let z=0;z<=CHUNK_SIZE;z++)for(let x=0;x<=CHUNK_SIZE;x++){
     const i=z*(CHUNK_SIZE+1)+x,wx=cx*CHUNK_SIZE+x,wz=cz*CHUNK_SIZE+z;

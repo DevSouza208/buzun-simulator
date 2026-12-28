@@ -1,0 +1,53 @@
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import {getOfficialNetwork,pointAtRoad,officialDrivingHeight,BRIDGE_LEVEL,officialRoadChunk} from '../src/official-roads.js';
+import {officialTerrainHeight} from '../src/official-map.js';
+import {beachfrontLots,intersectsRoad,createOfficialCityIndex} from '../src/official-city-layout.js';
+import {buildTrafficGraph} from '../src/npc-traffic.js';
+import {chunkAt,chunkKey} from '../src/chunks.js';
+import {pointInConvex,intersectConvex} from '../src/road-surface.js';
+import {residentialModels,residentialFacade} from '../src/residential.js';
+const n=getOfficialNetwork(),streets=n.roads.filter(r=>r.residentialStreet);
+test('Rua das Enseadas corre atrás da Orla e liga Canal, Flores, Luz e Orla Leste',()=>{
+  assert.equal(streets.length,3);
+  assert.ok(streets.every(r=>r.kind==='local'&&r.width===7.2&&r.lanes===1));
+  assert.ok(streets.reduce((sum,r)=>sum+r.length,0)>1650);
+  assert.deepEqual(n.trafficJunctions.map(j=>j.roadId),['road-6','road-2','road-3']);
+  assert.equal(streets.at(-1).b,1);
+  let wet=0;
+  for(const r of streets)for(const p of r.samples){
+    const c=chunkAt(p.x,p.z),key=chunkKey(c.x,c.z);
+    assert.ok(n.asphalt.get(key).some(e=>pointInConvex(e.polygon,p.x,p.z)));
+    if(officialTerrainHeight(p.x,p.z)<0){wet++;assert.ok(officialDrivingHeight(p.x,p.z,n)>=BRIDGE_LEVEL);}
+  }
+  assert.ok(wet>0);
+  assert.ok(n.humps.some(h=>streets.some(r=>r.id===h.roadId)));
+  const p=pointAtRoad(streets[0],200),c=chunkAt(p.x,p.z),mesh=officialRoadChunk(c.x,c.z,n);
+  assert.ok(mesh.asphalt.indices.length&&mesh.sidewalk.indices.length);
+});
+test('NPCs podem entrar, sair, atravessar e obedecer aos sinais dos novos cruzamentos',()=>{
+  const g=buildTrafficGraph(n);
+  for(const j of n.trafficJunctions){
+    const turns=g.turns.filter(t=>t.node===j.nodeId);
+    assert.ok(turns.length>=8);
+    assert.ok(g.lanes.some(l=>l.road.id===j.roadId&&l.signal?.group===j.nodeId+':main'));
+    assert.ok(g.lanes.some(l=>l.road.residentialStreet&&l.signal?.group===j.nodeId+':local'));
+  }
+  assert.ok(g.lanes.every(l=>l.next.length));
+});
+test('bairro combina casas, sobrados e apartamentos sem atravessar calçadas ou outros lotes',()=>{
+  const lots=beachfrontLots(n),res=lots.filter(l=>l.model.residentialKind),idx=createOfficialCityIndex(lots,n);
+  assert.ok(res.length>160);
+  for(const kind of ['house','townhouse','apartment'])assert.ok(res.some(l=>l.model.residentialKind===kind));
+  for(const l of res){
+    assert.equal(intersectsRoad(l.lotPolygon,n),false);
+    assert.ok(lots.every(q=>q===l||intersectConvex(l.lotPolygon,q.lotPolygon).length===0));
+    assert.equal(idx.accessFor(l).length,1);
+  }
+  assert.ok(lots.some(l=>l.model.id==='shopping-enseada')&&lots.some(l=>l.model.id==='bar-da-esquina'));
+  for(const m of residentialModels){
+    const pieces=[];residentialFacade(m,(...args)=>pieces.push(args));
+    assert.ok(pieces.length>10&&pieces.length<150);
+    for(const [x,y,z,w,h,d] of pieces)assert.ok([x,y,z,w,h,d].every(Number.isFinite)&&w>0&&h>0&&d>0&&y+h/2<=m.height+.02);
+  }
+});

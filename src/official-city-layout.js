@@ -1,17 +1,18 @@
-import {shopTerraces} from './shop-design.js?v=0.0.151';
-import {canalDistance} from './canal-avenues.js?v=0.0.151';
-import {siteParts,frontages} from './orla.js?v=0.0.151';
-import {doorLink} from './door-links.js?v=0.0.151';
-import {alleyHeight,projection} from './paving.js?v=0.0.151';
-import {coastDistance,constrainCoast} from './official-map.js?v=0.0.151';
+import {residentialModels} from './residential.js?v=0.0.152';
+import {shopTerraces} from './shop-design.js?v=0.0.152';
+import {canalDistance} from './canal-avenues.js?v=0.0.152';
+import {siteParts,frontages} from './orla.js?v=0.0.152';
+import {doorLink} from './door-links.js?v=0.0.152';
+import {alleyHeight,projection} from './paving.js?v=0.0.152';
+import {coastDistance,constrainCoast} from './official-map.js?v=0.0.152';
 // Fixed metric lots for the authored road network. Low-cost CPU descriptors;
 // buildings, pads and entrances are rendered only in the active chunks.
-import {ORLA_CATALOG as CITY_MODELS} from './orla-catalog.js?v=0.0.151';
-import {rectangle,indexCity} from './city-layout.js?v=0.0.151';
-import {facadeSize,localToWorld} from './city-access.js?v=0.0.151';
-import {addCurbCut,pointAtRoad,roadTerrainElevation,isOfficialPaved} from './official-roads.js?v=0.0.151';
-import {chunkAt,chunkKey,CHUNK_SIZE} from './chunks.js?v=0.0.151';
-import {intersectConvex,pointInConvex} from './road-surface.js?v=0.0.151';
+import {ORLA_CATALOG as CITY_MODELS} from './orla-catalog.js?v=0.0.152';
+import {rectangle,indexCity} from './city-layout.js?v=0.0.152';
+import {facadeSize,localToWorld} from './city-access.js?v=0.0.152';
+import {addCurbCut,pointAtRoad,roadTerrainElevation,isOfficialPaved} from './official-roads.js?v=0.0.152';
+import {chunkAt,chunkKey,CHUNK_SIZE} from './chunks.js?v=0.0.152';
+import {intersectConvex,pointInConvex} from './road-surface.js?v=0.0.152';
 
 export const LOT_RECORD_BYTES=9;
 const PAD_MARGIN=.75,PAD_BLEND=4.5;
@@ -46,10 +47,38 @@ function intersectsNewAvenue(poly,network,onlySlip=false){
 // Module URLs can coexist temporarily during a Pages deployment. Match
 // authored models by their stable IDs, not JS object identity.
 const modelIndices=new Map(CITY_MODELS.map((model,i)=>[model.id,i]));
-export function beachfrontLots(network,records=frontages()){
-  return records.map((record,id)=>makeOfficialLot(network,{...record,modelIndex:modelIndices.get(record.model.id)??-1},record.id??id))
+export function beachfrontLots(network,records){
+  const base=records??frontages();
+  const lots=base.map((record,id)=>makeOfficialLot(network,{...record,modelIndex:modelIndices.get(record.model.id)??-1},record.id??id))
     .filter(l=>l.lotPolygon.every(p=>canalDistance(p.x,p.z)>2)&&!intersectsNewAvenue(l.lotPolygon,network)
       &&!intersectsNewAvenue(rectangle(l.x,l.z,l.yaw,l.width+6,l.depth+6),network,true));
+  const streetOverlap=l=>chunksForBounds(polyBounds(l.lotPolygon)).some(key=>
+    (network.segments.get(key)??[]).some(e=>e.road.residentialStreet&&intersectConvex(l.lotPolygon,e.polygon).length));
+  // Only the buildings physically in the way of the new street are removed.
+  const existing=lots.filter(l=>!streetOverlap(l));
+  const occupied=new Map();
+  for(const lot of existing)indexBounds(occupied,polyBounds(lot.lotPolygon),lot);
+  const out=[...existing];
+  for(const road of network.roads.filter(r=>r.residentialStreet)){
+    const roadIndex=network.roads.indexOf(road);
+    for(const side of [-1,1]){
+      let s=road.markStart+15,i=0;
+      while(s<road.markEnd-15){
+        const model=residentialModels[(i*5+(side===1?3:0)+roadIndex)%residentialModels.length];
+        const station=s+model.width/2;
+        if(station+model.width/2>road.markEnd-12)break;
+        const p=pointAtRoad(road,station),setback=road.width/2+road.sidewalk+3.2+model.depth/2;
+        const pad=roadTerrainElevation(p.x-p.tz*side*setback,p.z+p.tx*side*setback,network);
+        const l=makeOfficialLot(network,{roadIndex,s:station,side,modelIndex:modelIndices.get(model.id),model,setback,pad},'res-'+road.id+'-'+side+'-'+i);
+        const near=chunksForBounds(polyBounds(l.lotPolygon)).flatMap(key=>occupied.get(key)??[]);
+        if(l.lotPolygon.every(q=>coastDistance(q.x,q.z)>6&&canalDistance(q.x,q.z)>5)&&!intersectsRoad(l.lotPolygon,network)&&!near.some(q=>intersectConvex(l.lotPolygon,q.lotPolygon).length)){
+          out.push(l);indexBounds(occupied,polyBounds(l.lotPolygon),l);
+        }
+        s+=model.width+3.8;i++;
+      }
+    }
+  }
+  return out;
 }
 export function makeOfficialLot(network,record,id){
   const {roadIndex,s,side,modelIndex,setback,pad}=record,road=network.roads[roadIndex],model=CITY_MODELS[modelIndex]??record.model,p=pointAtRoad(road,s);

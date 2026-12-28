@@ -1,15 +1,17 @@
-import {cornerBar,BAR_STATION,BAR_SETBACK,cornerBarFacade} from './corner-bar.js?v=0.0.151';
-import {mall,MALL_STATION,MALL_SETBACK,mallFacade} from './mall.js?v=0.0.151';
-import {bankPoint,bankPath,IPES_WEST,IPES_EAST,LUZ_EXTENSION} from './canal-avenues.js?v=0.0.151';
-import {PLAZA_RISE,floresRise,luzRise} from './avenue-grades.js?v=0.0.151';
-import {EAST,NW,along,diagonalLots,skyline,highrise,tx,tz} from './diagonal.js?v=0.0.151';
-import {cathedral,CATHEDRAL_STATION,cathedralFacade} from './cathedral.js?v=0.0.151';
-import {AXIS,LENGTH,addGardens,shops,distributeShops} from './boulevard.js?v=0.0.151';
+import {residentialFacade} from './residential.js?v=0.0.152';
+import {cornerBar,BAR_STATION,BAR_SETBACK,cornerBarFacade} from './corner-bar.js?v=0.0.152';
+import {mall,MALL_STATION,MALL_SETBACK,mallFacade} from './mall.js?v=0.0.152';
+import {bankPoint,bankPath,IPES_WEST,IPES_EAST,LUZ_EXTENSION} from './canal-avenues.js?v=0.0.152';
+import {PLAZA_RISE,floresRise,luzRise} from './avenue-grades.js?v=0.0.152';
+import {EAST,NW,along,diagonalLots,skyline,highrise,tx,tz} from './diagonal.js?v=0.0.152';
+import {cathedral,CATHEDRAL_STATION,cathedralFacade} from './cathedral.js?v=0.0.152';
+import {AXIS,LENGTH,addGardens,shops,distributeShops} from './boulevard.js?v=0.0.152';
 // Metres. Positive Z faces the sea, negative Z is the building frontage.
 export const END=800,LEVEL=3.55,PROMENADE=9;
 export const places=[
   ['south','Orla Oeste',-710],['center','Praia Central',0],['east','Orla Leste',750]
 ].map(([id,name,x])=>({id,name,x,z:5,yaw:Math.PI/2}));
+places.push({id:'enseadas',name:'Rua das Enseadas',x:-350,z:-110,yaw:Math.PI/2});
 places.push({id:'flores',name:'Avenida das Flores',x:AXIS+7.5,z:-34,yaw:0});
 places.push({id:'luz',name:'Praça da Luz',x:AXIS+7.5,z:-LENGTH+94,yaw:0});
 const cathedralSpawn=along(CATHEDRAL_STATION,-7.1);
@@ -87,6 +89,7 @@ export function facade(m,box,shop){
   if(m.id===cathedral.id)return cathedralFacade(box);
   if(m.id===mall.id)return mallFacade(box);
   if(m.id===cornerBar.id)return cornerBarFacade(box);
+  if(m.residentialKind)return residentialFacade(m,box);
   if(skyline.some(model=>model.id===m.id))return highrise(m,box,shop);
   const {width:w,depth:d,height:h,wall,trim,style,floors}=m;
   const glass=0x345866,white=0xfff4df,front=d/2;

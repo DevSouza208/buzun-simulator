@@ -1,9 +1,10 @@
-import {skyline} from './diagonal.js?v=0.0.151';
-import {CITY_MODELS} from './city-models.js?v=0.0.151';
-import {towers} from './orla.js?v=0.0.151';
-import {cathedral} from './cathedral.js?v=0.0.151';
-import {mall} from './mall.js?v=0.0.151';
-import {cornerBar} from './corner-bar.js?v=0.0.151';
-export const ORLA_CATALOG=[...CITY_MODELS,...towers,...skyline,cathedral,mall,cornerBar];
+import {skyline} from './diagonal.js?v=0.0.152';
+import {CITY_MODELS} from './city-models.js?v=0.0.152';
+import {towers} from './orla.js?v=0.0.152';
+import {cathedral} from './cathedral.js?v=0.0.152';
+import {mall} from './mall.js?v=0.0.152';
+import {cornerBar} from './corner-bar.js?v=0.0.152';
+import {residentialModels} from './residential.js?v=0.0.152';
+export const ORLA_CATALOG=[...CITY_MODELS,...towers,...skyline,cathedral,mall,cornerBar,...residentialModels];
 
 
