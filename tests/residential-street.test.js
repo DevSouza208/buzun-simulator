@@ -8,12 +8,14 @@ import {chunkAt,chunkKey} from '../src/chunks.js';
 import {pointInConvex,intersectConvex} from '../src/road-surface.js';
 import {residentialModels,residentialFacade} from '../src/residential.js';
 const n=getOfficialNetwork(),streets=n.roads.filter(r=>r.residentialStreet);
-test('Rua das Enseadas corre atrás da Orla e liga Canal, Flores, Luz e Orla Leste',()=>{
-  assert.equal(streets.length,3);
+test('Rua das Enseadas corre atrás da Orla e liga Canal e Flores e termina na Luz',()=>{
+  assert.equal(streets.length,2);
   assert.ok(streets.every(r=>r.kind==='local'&&r.width===7.2&&r.lanes===1));
-  assert.ok(streets.reduce((sum,r)=>sum+r.length,0)>1650);
+  assert.ok(streets.reduce((sum,r)=>sum+r.length,0)>1350);
   assert.deepEqual(n.trafficJunctions.map(j=>j.roadId),['road-6','road-2','road-3']);
-  assert.equal(streets.at(-1).b,1);
+  assert.equal(streets.at(-1).b,n.trafficJunctions.at(-1).nodeId);
+  assert.equal(n.nodes[streets.at(-1).b].roads.length,1);
+  assert.equal(n.nodes[1].roads.length,1);
   let wet=0;
   for(const r of streets)for(const p of r.samples){
     const c=chunkAt(p.x,p.z),key=chunkKey(c.x,c.z);
@@ -37,7 +39,7 @@ test('NPCs podem entrar, sair, atravessar e obedecer aos sinais dos novos cruzam
 });
 test('bairro combina casas, sobrados e apartamentos sem atravessar calçadas ou outros lotes',()=>{
   const lots=beachfrontLots(n),res=lots.filter(l=>l.model.residentialKind),idx=createOfficialCityIndex(lots,n);
-  assert.ok(res.length>=90);
+  assert.ok(res.length>=80);
   for(const kind of ['house','townhouse','apartment'])assert.ok(res.some(l=>l.model.residentialKind===kind));
   for(const l of res){
     assert.equal(intersectsRoad(l.lotPolygon,n),false);
@@ -90,4 +92,31 @@ test('cada semáforo mostra as lentes ao motorista que se aproxima pela faixa co
       assert.ok((ox*p.tx+oz*p.tz)*a.dir<-.95,c.id);
     }
   }
+});
+
+test('encontros em T mantêm a borda da avenida reta e a ponta da Orla não tem bolota',()=>{
+  const paved=(x,z)=>{
+    const c=chunkAt(x,z);
+    return (n.asphalt.get(chunkKey(c.x,c.z))??[]).some(e=>pointInConvex(e.polygon,x,z));
+  };
+  for(const j of n.trafficJunctions){
+    const node=n.nodes[j.nodeId],road=node.residentialJunction.road;
+    if(node.roads.length!==1)continue;
+    const local=node.roads[0],p=pointAtRoad(road,j.s);
+    const q=pointAtRoad(local,local.a===node.id?8:local.length-8);
+    const side=Math.sign(-(q.x-p.x)*p.tz+(q.z-p.z)*p.tx);
+    for(const d of [-4,0,4]){
+      const r=pointAtRoad(road,j.s+d),offset=-side*(road.width/2+.7);
+      assert.equal(paved(r.x-r.tz*offset,r.z+r.tx*offset),false,'node '+node.id);
+    }
+  }
+  const end=n.nodes[1],road=end.roads[0],p=pointAtRoad(road,road.length);
+  for(const f of [-5,0,2]){
+    assert.ok(paved(p.x+p.tx*f,p.z+p.tz*f));
+    for(const side of [-1,1]){
+      const offset=side*(road.width/2+.7);
+      assert.equal(paved(p.x+p.tx*f-p.tz*offset,p.z+p.tz*f+p.tx*offset),false);
+    }
+  }
+  assert.equal(paved(p.x+p.tx*4,p.z+p.tz*4),false);
 });

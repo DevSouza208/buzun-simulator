@@ -1,11 +1,11 @@
-import {residentialFacade} from './residential.js?v=0.0.155';
-import {cornerBar,BAR_STATION,BAR_SETBACK,cornerBarFacade} from './corner-bar.js?v=0.0.155';
-import {mall,MALL_STATION,MALL_SETBACK,mallFacade} from './mall.js?v=0.0.155';
-import {canalX,CANAL_HALF_WIDTH,bankPoint,bankPath,IPES_WEST,IPES_EAST,LUZ_EXTENSION} from './canal-avenues.js?v=0.0.155';
-import {PLAZA_RISE,floresRise,luzRise} from './avenue-grades.js?v=0.0.155';
-import {EAST,NW,along,diagonalLots,skyline,highrise,tx,tz} from './diagonal.js?v=0.0.155';
-import {cathedral,CATHEDRAL_STATION,cathedralFacade} from './cathedral.js?v=0.0.155';
-import {AXIS,LENGTH,addGardens,shops,distributeShops} from './boulevard.js?v=0.0.155';
+import {residentialFacade} from './residential.js?v=0.0.156';
+import {cornerBar,BAR_STATION,BAR_SETBACK,cornerBarFacade} from './corner-bar.js?v=0.0.156';
+import {mall,MALL_STATION,MALL_SETBACK,mallFacade} from './mall.js?v=0.0.156';
+import {canalX,CANAL_HALF_WIDTH,bankPoint,bankPath,IPES_WEST,IPES_EAST,LUZ_EXTENSION} from './canal-avenues.js?v=0.0.156';
+import {PLAZA_RISE,floresRise,luzRise} from './avenue-grades.js?v=0.0.156';
+import {EAST,NW,along,diagonalLots,skyline,highrise,tx,tz} from './diagonal.js?v=0.0.156';
+import {cathedral,CATHEDRAL_STATION,cathedralFacade} from './cathedral.js?v=0.0.156';
+import {AXIS,LENGTH,addGardens,shops,distributeShops} from './boulevard.js?v=0.0.156';
 // Metres. Positive Z faces the sea, negative Z is the building frontage.
 export const END=800,LEVEL=3.55,PROMENADE=9;
 export const places=[

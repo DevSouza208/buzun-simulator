@@ -1,16 +1,16 @@
-import {canalDistance} from './canal-avenues.js?v=0.0.155';
-import {EAST,plaza} from './diagonal.js?v=0.0.155';
-import {AXIS,LENGTH,ISLAND,LANE,WALK,breaks,gardens,medianReturns} from './boulevard.js?v=0.0.155';
+import {canalDistance} from './canal-avenues.js?v=0.0.156';
+import {EAST,plaza} from './diagonal.js?v=0.0.156';
+import {AXIS,LENGTH,ISLAND,LANE,WALK,breaks,gardens,medianReturns} from './boulevard.js?v=0.0.156';
 // Boulevard and beachfront promenade.
 // Independent of WebGL. The index contains only vector geometry, never
 // millions of world cells; fine triangulation is generated per active chunk.
-import {curbHeight,curbWalls} from './curbs.js?v=0.0.155';
-import {coastalGraph,PROMENADE,END} from './orla.js?v=0.0.155';
-import { CHUNK_SIZE, chunkAt,chunkKey } from './chunks.js?v=0.0.155';
-import { MAP_SIZE, HALF_MAP, SEA_LEVEL, OFFICIAL_SPAWNS, officialElevation, officialTerrainHeight, constrainCoast, coastDistance, isOfficialLand, canDriveOfficial, stopAtOfficialBoundary } from './official-map.js?v=0.0.155';
+import {curbHeight,curbWalls} from './curbs.js?v=0.0.156';
+import {coastalGraph,PROMENADE,END} from './orla.js?v=0.0.156';
+import { CHUNK_SIZE, chunkAt,chunkKey } from './chunks.js?v=0.0.156';
+import { MAP_SIZE, HALF_MAP, SEA_LEVEL, OFFICIAL_SPAWNS, officialElevation, officialTerrainHeight, constrainCoast, coastDistance, isOfficialLand, canDriveOfficial, stopAtOfficialBoundary } from './official-map.js?v=0.0.156';
 
-import { urbanBaseElevation,officialDistrictAt } from './official-urban.js?v=0.0.155';
-import { ribbonPolygons,isCovered,pointInConvex,indexFootprints,surfaceTiles,meshFromTiles,intersectConvex,polygonArea,subtractConvex } from './road-surface.js?v=0.0.155';
+import { urbanBaseElevation,officialDistrictAt } from './official-urban.js?v=0.0.156';
+import { ribbonPolygons,isCovered,pointInConvex,indexFootprints,surfaceTiles,meshFromTiles,intersectConvex,polygonArea,subtractConvex } from './road-surface.js?v=0.0.156';
 
 export const ROAD_TYPES=Object.freeze({
   diagonal:{width:21,lanes:3,laneWidth:3.5,sidewalk:7},
@@ -58,11 +58,6 @@ function smoothSamples(points){
     return {...p,...norm(b.x-a.x,b.z-a.z),s};
   });
 }
-function disk(node,r,roadId){
-  return {roadId,polygon:Array.from({length:24},(_,i)=>{
-    const a=i*Math.PI*2/24;return {x:node.x+Math.cos(a)*r,z:node.z+Math.sin(a)*r};
-  })};
-}
 // Join the inside edges of two approaches with a tangent, rounded curb.
 // The fan is indexed as convex triangles, so rendering, physics and road
 // marking clearance all see exactly the same intersection footprint.
@@ -74,14 +69,31 @@ function cornerFans(node,sidewalk){
     const left=half+(sidewalk&&road.kind==='collector'&&sign>0?PROMENADE:outer);
     const right=half+(sidewalk&&road.kind==='collector'&&sign<0?PROMENADE:outer);
     return {x,z,left,right,angle:Math.atan2(z,x)};
-  }).sort((a,b)=>a.angle-b.angle);
+  });
+  // An uninterrupted parent contributes two independent arms at a T or X.
+  if(node.residentialJunction){
+    const {road,s}=node.residentialJunction,p=pointAtRoad(road,s);
+    const half=road.width/2+(sidewalk?road.sidewalk:0);
+    for(const sign of [-1,1]){
+      const x=p.tx*sign,z=p.tz*sign;
+      directions.push({x,z,left:half,right:half,angle:Math.atan2(z,x)});
+    }
+  }
+  directions.sort((a,b)=>a.angle-b.angle);
   const fans=[];
   for(let i=0;i<directions.length;i++){
     const a=directions[i],b=directions[(i+1)%directions.length];
     const det=a.x*b.z-a.z*b.x;
-    if(det<.05)continue; // Opposing through lanes have no inside corner.
+    if(Math.abs(det)<.05)continue; // Opposing through lanes have no inside corner.
     const u={x:node.x-a.z*a.left,z:node.z+a.x*a.left};
     const v={x:node.x+b.z*b.right,z:node.z-b.x*b.right};
+    if(det<0){
+      // Outside of a bend: a compact bevel joins the two road edges.
+      const polygon=[{x:node.x,z:node.z},u,v];
+      if(polygonArea(polygon)<0)polygon.reverse();
+      fans.push({roadId:sidewalk?'sidewalk':'node-'+node.id,polygon});
+      continue;
+    }
     const dx=v.x-u.x,dz=v.z-u.z;
     const t=(dx*b.z-dz*b.x)/det,q=(dx*a.z-dz*a.x)/det;
     const c={x:u.x+a.x*t,z:u.z+a.z*t};
@@ -92,7 +104,7 @@ function cornerFans(node,sidewalk){
       if(polygonArea(polygon)<0)polygon.reverse();
       fans.push({roadId:sidewalk?'sidewalk':'node-'+node.id,polygon});
     }
-    const run=Math.max(sidewalk?7:9,-t+3,-q+3);
+    const run=Math.max(node.residentialJunction?(sidewalk?4:6):(sidewalk?7:9),-t+3,-q+3);
     const start={x:c.x+a.x*run,z:c.z+a.z*run},end={x:c.x+b.x*run,z:c.z+b.z*run};
     let prev=start;
     for(let j=1;j<=12;j++){
@@ -424,8 +436,7 @@ function addResidentialStreet(nodes,roads){
     const node={id,x:p.x,z:p.z,y,roads:[],radius:road.width/2+1,residentialJunction:{road,s}};
     nodes.push(node);return node;
   };
-  const west=at(roads[6],-z),flores=at(roads[2],-z),luz=at(roads[3],roads[3].length*(1-88/600)),east=nodes[1];
-  east.y=roads[5].samples.at(-1).y;
+  const west=at(roads[6],-z),flores=at(roads[2],-z),luz=at(roads[3],roads[3].length*(1-88/600));
   const link=(a,b,via=[])=>{
     const samples=smoothSamples([a,...via,b]),length=samples.at(-1).s;
     // Smooth grade, matching the existing road deck at both junctions.
@@ -444,7 +455,7 @@ function addResidentialStreet(nodes,roads){
     roads.push(road);a.roads.push(road);b.roads.push(road);
     a.radius=Math.max(a.radius,road.width/2+1);b.radius=Math.max(b.radius,road.width/2+1);
   };
-  link(west,flores);link(flores,luz,[{x:490,z},{x:567,z:-88}]);link(luz,east,[{x:725,z:-88},{x:772,z},{x:799,z:-34}]);
+  link(west,flores);link(flores,luz,[{x:490,z},{x:550,z:-88}]);
 }
 export function createOfficialBasePaths(){
   const {nodes,edges}=coastalGraph();
@@ -493,23 +504,22 @@ export function createOfficialNetwork(){
   }
   for(const node of nodes){
     if(node.merge)continue;
-    if(node.residentialJunction){
-      const r=node.residentialJunction.road;
-      put(asphalt,disk(node,r.width/2+5,'node-'+node.id));
-      put(sidewalk,disk(node,r.width/2+r.sidewalk+4,'sidewalk'));
-      continue;
-    }
-    if(node.id===3||node.id===4){
+    if(node.residentialJunction||node.roads.length>1){
       for(const entry of cornerFans(node,false))put(asphalt,entry);
       for(const entry of cornerFans(node,true))put(sidewalk,entry);
       continue;
     }
-    if(!node.roads.length||node.roads.length===3)continue;
-    // A folga para sinalização não deve alargar a pista nem o passeio.
-    const halfWidth=Math.max(...node.roads.map(r=>r.width/2));
-    const outerWidth=Math.max(...node.roads.map(r=>r.width/2+r.sidewalk));
-    put(asphalt,disk(node,halfWidth+5,"node-"+node.id));
-    put(sidewalk,disk(node,outerWidth+5,"sidewalk"));
+    if(!node.roads.length)continue;
+    // Terminal return: straight compact cap instead of a circular bulb.
+    const road=node.roads[0],start=road.a===node.id,p=start?road.samples[0]:road.samples.at(-1);
+    const sign=start?-1:1,tx=p.tx*sign,tz=p.tz*sign;
+    const cap=(left,right,extension,id)=>{
+      const a={x:node.x,z:node.z,tx,tz},b={x:a.x+tx*extension,z:a.z+tz*extension,tx,tz};
+      return section(a,b,-left,right,id);
+    };
+    const half=road.width/2,outer=half+road.sidewalk,beach=road.kind==='collector'?half+PROMENADE:outer;
+    put(asphalt,cap(half,half,3,'node-'+node.id));
+    put(sidewalk,cap(start?beach:outer,start?outer:beach,3+road.sidewalk,'sidewalk'));
   }
   const approaches=[],plans=[],crossings=new Map(),midblockCrossings=[];
   const [west,east,inland,,northwest,tip]=roads;
@@ -684,13 +694,20 @@ export function createOfficialNetwork(){
   const trafficJunctions=[];
   for(const node of nodes.filter(n=>n.residentialJunction)){
     const {road:main,s}=node.residentialJunction;
-    const gap=Math.max(13,main.width/2+4);
+    let gap=Math.max(13,main.width/2+4);
+    // Keep the entire zebra beyond the actual corner geometry, including
+    // the long inside corner where the local road meets the diagonal.
+    while(gap<40&&![1,-1].every(dir=>[0,2.5,5.1].every(d=>
+      checkClear(asphalt,main,s-dir*(gap-d)))))gap+=1;
     (main.junctionGaps??=[]).push([s-gap,s+gap]);
     trafficJunctions.push({nodeId:node.id,roadId:main.id,s,gap});
     const arms=[{road:main,dir:1,stop:s-gap,group:'main'},{road:main,dir:-1,stop:s+gap,group:'main'}];
     for(const road of node.roads.filter(r=>r.residentialStreet)){
-      const start=road.a===node.id,dir=start?-1:1,d=main.width/2+10;
-      const stop=start?d:road.length-d;
+      const start=road.a===node.id,dir=start?-1:1;
+      let d=main.width/2+10;
+      const station=distance=>start?distance:road.length-distance;
+      while(d<40&&![0,2.5,5.1].every(off=>checkClear(asphalt,road,station(d-off))))d+=1;
+      const stop=station(d);
       if(start)road.markStart=Math.max(road.markStart,stop);else road.markEnd=Math.min(road.markEnd,stop);
       arms.push({road,dir,stop,group:'local'});
     }
