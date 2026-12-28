@@ -1,13 +1,13 @@
 // Pure traffic network and bounded simulator. Distances are world metres;
-// limits are authored in dashboard km/h, converted with the same driving curve.
-import {pointAtRoad} from './official-roads.js?v=0.0.135';
-import {chunkAt,chunkKey} from './chunks.js?v=0.0.135';
-import {pointInConvex,intersectConvex} from './road-surface.js?v=0.0.135';
-import {rectangle} from './city-layout.js?v=0.0.135';
-import {lightAt} from './traffic.js?v=0.0.135';
-import {gameKphToWorldKph,worldKphToGameKph} from './driving.js?v=0.0.135';
+// limits are authored in dashboard km/h, converted to metric m/s.
+import {pointAtRoad} from './official-roads.js?v=0.0.136';
+import {chunkAt,chunkKey} from './chunks.js?v=0.0.136';
+import {pointInConvex,intersectConvex} from './road-surface.js?v=0.0.136';
+import {rectangle} from './city-layout.js?v=0.0.136';
+import {lightAt} from './traffic.js?v=0.0.136';
+import {gameKphToWorldKph,worldKphToGameKph} from './driving.js?v=0.0.136';
 
-import {collisionBody,bodyPosition,resolveVehicleContact} from './vehicle-collision.js?v=0.0.135';
+import {collisionBody,bodyPosition,resolveVehicleContact} from './vehicle-collision.js?v=0.0.136';
 
 const clamp=(v,a,b)=>Math.max(a,Math.min(b,v));
 const mix=(a,b,t)=>a+(b-a)*t;
@@ -366,7 +366,7 @@ export function createTrafficSimulation(graph,{maxCars=24,random=Math.random}={}
     let to=null,edge=null;
     // Pick only the immediate manoeuvre, never a destination or full route.
     // Plan one junction ahead and keep the chosen manoeuvre while changing.
-    if(!car.prepared&&remain<Math.max(125,l.limit*8.5)){
+    if(!car.prepared&&remain<Math.max(160,l.limit*8.5)){
       car.prepared=true;
       const alternatives=adj.flatMap(q=>q.next.filter(e=>e.to.kind==='turn'||e.to.road.oneWay).map(e=>({q,e})));
       const distinct=alternatives.filter(({e})=>movement(e)!==movement(car.planned));
@@ -418,7 +418,7 @@ export function createTrafficSimulation(graph,{maxCars=24,random=Math.random}={}
     }
     if(lane.kind==='lane'){
       // Anticipate curvature and future speed restrictions, including humps.
-      for(const h of lane.humps){const delta=h-car.t;if(delta>-2&&delta<90)desired=Math.min(desired,Math.sqrt(world(12)**2+2*profile.brake*Math.max(0,delta-3)));}
+      for(const h of lane.humps){const delta=h-car.t;if(delta>=-3&&delta<90)desired=Math.min(desired,Math.sqrt(world(12)**2+2*profile.brake*Math.max(0,delta-4)));}
       const here=lanePose(lane,car.t),ahead=lanePose(lane,Math.min(lane.length,car.t+18)),d=Math.max(1,dist(here,ahead));
       const angle=Math.acos(clamp(here.tx*ahead.tx+here.tz*ahead.tz,-1,1));
       if(angle>.08)desired=Math.min(desired,Math.sqrt(3*d/angle));
@@ -469,7 +469,7 @@ export function createTrafficSimulation(graph,{maxCars=24,random=Math.random}={}
       // Do not wait for the random lane-change timer when a junction
       // enters the planning horizon. Complete the manoeuvre before signalling the turn.
       const remain=car.lane.length-car.t;
-      const planningRange=Math.max(125,car.lane.limit*8.5);
+      const planningRange=Math.max(160,car.lane.limit*8.5);
       const planNow=!car.prepared&&!car.change&&!car.intent&&car.cooldown<=0&&car.t>=8&&
         car.lane.adjacent?.length&&remain<=planningRange&&
         remain>=Math.max(28,car.speed*(CHANGE_DURATION+SIGNAL_LEAD+1));
@@ -612,8 +612,13 @@ export function createTrafficSimulation(graph,{maxCars=24,random=Math.random}={}
     return Math.abs(worldKphToGameKph(contact.closing*3.6));
   }
   const angleDelta=(a,b)=>Math.atan2(Math.sin(a-b),Math.cos(a-b));
-  function clearPose(car,p,player){
-    return validPosition({...car,...p})&&!cars.some(o=>o!==car&&occupied(p,o,.35))&&(!player||!occupied(p,player,.35));
+  function clearPose(car,p,player,padding=.35){
+    return validPosition({...car,...p})&&!cars.some(o=>o!==car&&occupied(p,o,padding))&&(!player||!occupied(p,player,padding));
+  }
+  // Depois de uma batida leve os carros podem estar dentro da margem
+  // extra, sem se sobrepor. Permite sair dela, mas nunca atravessar outro carro.
+  function recoveryClear(car,from,p,player){
+    return clearPose(car,p,player)||(!clearPose(car,from,player)&&clearPose(car,p,player,0));
   }
   function startRecovery(c,player){
     const candidates=(graph.recoveryPoints??[]).filter(p=>dist(c,p)<22&&p.lane.next.length)
@@ -636,7 +641,7 @@ export function createTrafficSimulation(graph,{maxCars=24,random=Math.random}={}
           const u=i/n,v=1-u,x=v*v*v*c.x+3*v*v*u*a.x+3*v*u*u*b.x+u*u*u*p.x,z=v*v*v*c.z+3*v*v*u*a.z+3*v*u*u*b.z+u*u*u*p.z;
           const dx=3*v*v*(a.x-c.x)+6*v*u*(b.x-a.x)+3*u*u*(p.x-b.x),dz=3*v*v*(a.z-c.z)+6*v*u*(b.z-a.z)+3*u*u*(p.z-b.z),yaw=Math.atan2(dx*direction,-dz*direction);
           const step=dist(points.at(-1),{x,z});
-          if(Math.abs(angleDelta(yaw,points.at(-1).yaw))>Math.max(.10,step*.55)||!clearPose(c,{x,z,yaw},player)){valid=false;break;}
+          if(Math.abs(angleDelta(yaw,points.at(-1).yaw))>Math.max(.10,step*.55)||!recoveryClear(c,points.at(-1),{x,z,yaw},player)){valid=false;break;}
           length+=step;points.push({x,z,yaw,s:length});
         }
         if(valid){c.crash.recovery={points,length,p,at:0,index:0};return true;}
@@ -651,7 +656,7 @@ export function createTrafficSimulation(graph,{maxCars=24,random=Math.random}={}
       while(r.index+1<r.points.length-1&&r.points[r.index+1].s<at)r.index++;
       const a=r.points[r.index],b=r.points[r.index+1],f=clamp((at-a.s)/(b.s-a.s||1),0,1);
       const p={x:mix(a.x,b.x,f),z:mix(a.z,b.z,f),yaw:a.yaw+angleDelta(b.yaw,a.yaw)*f};
-      if(!clearPose(c,p,player)){
+      if(!recoveryClear(c,c,p,player)){
         c.speed=v.vx=v.vz=0;v.recovery=null;v.wait=.75;return;
       }
       v.vx=(p.x-c.x)/h;v.vz=(p.z-c.z)/h;c.speed=speed;Object.assign(c,p);r.at=at;

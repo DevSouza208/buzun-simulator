@@ -1,27 +1,17 @@
-import { spring } from './comfort.js?v=0.0.135';
+import { spring } from './comfort.js?v=0.0.136';
 // Unidades do mundo: metros, segundos e radianos. A velocidade interna
-// é em m/s indicados no jogo; o deslocamento usa a curva arcade e um multiplicador global.
+// é em m/s reais do mapa; o painel exibe a mesma velocidade em km/h.
 // Cabeçalho 0 aponta para -Z; +PI/2 aponta para +X.
 export const MAX_FORWARD_SPEED = 26;
 export const MAX_REVERSE_SPEED = 10;
 export const FIXED_STEP = 1 / 120;
 export const GEARS = Object.freeze(['D','N','R','P']);
-export const SHIFT_STOP_SPEED = .15; // m/s indicados; tolerância de quase parado.
-// Dobra a distância da curva anterior em todas as velocidades, inclusive em ré.
-// O ganho adicional de baixa velocidade desaparece gradualmente entre 20 e 40.
-const DISTANCE_MULTIPLIER = 2;
-export const TRAVEL_SCALE = 1.5;
-const BOOST_END_KPH = 20;
-const NORMAL_KPH = 40;
-const BOOSTED_KPH = BOOST_END_KPH * TRAVEL_SCALE;
-const TRANSITION_SLOPE = (NORMAL_KPH - BOOSTED_KPH) / (NORMAL_KPH - BOOST_END_KPH);
-
+export const SHIFT_STOP_SPEED = .15; // m/s; tolerância de quase parado.
+// Escala métrica 1:1. Mantemos as funções de conversão como interface
+// comum para tráfego, colisões, streaming e consumidores externos.
+export const TRAVEL_SCALE = 1;
 export function gameKphToWorldKph(gameKph) {
-  const v = Math.abs(gameKph);
-  if (v >= NORMAL_KPH) return gameKph * DISTANCE_MULTIPLIER;
-  const worldKph = v <= BOOST_END_KPH ? v * TRAVEL_SCALE :
-    BOOSTED_KPH + (v - BOOST_END_KPH) * TRANSITION_SLOPE;
-  return Math.sign(gameKph) * worldKph * DISTANCE_MULTIPLIER;
+  return gameKph;
 }
 export const FORWARD_ACCELERATION = 2.8;
 export const REVERSE_ACCELERATION = 2.2;
@@ -38,14 +28,9 @@ export function forwardSpeedLimit(vehicle){
 export function reverseSpeedLimit(vehicle){
   return vehicle?.performance?vehicle.performance.reverseKph/3.6:MAX_REVERSE_SPEED;
 }
-// Conversão inversa da mesma curva para o velocímetro medido.
+// Um km/h medido no mundo corresponde a um km/h no painel.
 export function worldKphToGameKph(worldKph) {
-  const scaled = worldKph / DISTANCE_MULTIPLIER;
-  const v = Math.abs(scaled);
-  if (v >= NORMAL_KPH) return scaled;
-  const gameKph = v <= BOOSTED_KPH ? v / TRAVEL_SCALE :
-    BOOST_END_KPH + (v - BOOSTED_KPH) / TRANSITION_SLOPE;
-  return Math.sign(worldKph) * gameKph;
+  return worldKph;
 }
 export const WHEELBASE = 2 * 1.44 * .78;
 export const TRACK_WIDTH = 2 * 1.02 * .78;
@@ -208,9 +193,8 @@ export function stepVehicle(state, input, dt, grade = 0, smooth = false) {
 
   // Cinemática dos dois eixos: o centro do carro segue o arco definido
   // pelo ângulo dianteiro e o entre-eixos. A traseira não pivota no lugar.
-  // O mesmo fator alimenta deslocamento e velocidade angular, preservando
-  // o raio de curva ao aumentar a distância por segundo.
-  const horizontalSpeed = gameKphToWorldKph(state.speed * 3.6) / (3.6 * Math.hypot(1, grade));
+  // O deslocamento e a velocidade angular usam a mesma velocidade métrica.
+  const horizontalSpeed = state.speed / Math.hypot(1, grade);
   const tangent = Math.tan(state.steerAngle);
   const beta = Math.atan(tangent/2);
   state.yawRate = horizontalSpeed * Math.cos(beta) * tangent / (state.vehicle?.wheelbase??WHEELBASE);

@@ -17,7 +17,7 @@ test('faixas possuem sentidos, velocidades, conexões pavimentadas e alça conec
       const p=lanePose(l,t);assert.ok(asphalt(p.x,p.z),l.id);
       assert.ok(Number.isFinite(p.yaw));
     }
-    assert.ok(Math.abs(worldKphToGameKph(l.limit*3.6)-TRAFFIC_LIMITS[l.road.kind])<.001);
+    assert.ok(Math.abs(l.limit*3.6-TRAFFIC_LIMITS[l.road.kind])<.001);
   }
   for(const p of graph.turns){
     assert.ok(p.points.every(q=>[-.76,0,.76].every(d=>asphalt(q.x-q.tz*d,q.z+q.tx*d))));
@@ -111,7 +111,7 @@ test('streaming de tráfego antecipa geração fora da neblina, inclusive aceler
     for(const car of sim.cars){
       const d=Math.hypot(car.x-player.x,car.z-player.z);
       assert.ok(d>visible+24);
-      if(kph>40){assert.ok(car.x>player.x);assert.ok(d>visible+100);}
+      if(kph>40){assert.ok(car.x>player.x);assert.ok(d>visible+24+Math.min(160,kph/3.6*2));}
     }
   }
   sim.clear();const player={x:0,z:0,yaw:Math.PI/2,speed:0};
@@ -271,7 +271,7 @@ test('verde decidido antes da faixa permite avançar no amarelo sem parar; amare
   assert.equal(lightAt(plan,group,yellow),'yellow');
   const run=(initial)=>{
     const sim=createTrafficSimulation(graph,{random:()=>.2});
-    const car=sim.addCar(lane,lane.length-25,17);car.planned=edge;car.prepared=true;car.decision=1e6;
+    const car=sim.addCar(lane,lane.length-18,lane.limit*.83);car.planned=edge;car.prepared=true;car.decision=1e6;
     sim.step(.1,null,initial);
     let minSpeed=car.speed;
     for(let i=0;i<27;i++){sim.step(.1,null,yellow);minSpeed=Math.min(minSpeed,car.speed);}
@@ -279,7 +279,7 @@ test('verde decidido antes da faixa permite avançar no amarelo sem parar; amare
   };
   const committed=run(green);
   assert.notEqual(committed.car.lane,lane);
-  assert.ok(committed.minSpeed>10);
+  assert.ok(committed.minSpeed>8);
   const waiting=run(yellow);
   assert.equal(waiting.car.lane,lane);
   for(let i=0;i<30;i++)waiting.sim.step(.1,null,red);
@@ -314,12 +314,12 @@ test('via livre no verde não exige parada nem quebra compromisso entrando no ve
   const edge=lane.next.find(e=>e.to.kind==='turn'&&!e.turn),{plan,group}=lane.signal;
   const start=plan.groups.indexOf(group)*19-plan.offset;
   const sim=createTrafficSimulation(graph,{random:()=>.2});
-  const car=sim.addCar(lane,lane.length-65,22);car.planned=edge;car.prepared=true;car.decision=1e6;
+  const car=sim.addCar(lane,lane.length-65,lane.limit*.83);car.planned=edge;car.prepared=true;car.decision=1e6;
   let min=Infinity;
   for(let i=0;i<80&&car.lane===lane;i++){sim.step(.1,null,start+3);min=Math.min(min,car.speed);}
-  assert.equal(car.lane,edge.to);assert.ok(min>15);
+  assert.equal(car.lane,edge.to);assert.ok(min>8);
   sim.clear();
-  const late=sim.addCar(lane,lane.length-25,17);late.planned=edge;late.prepared=true;late.decision=1e6;
+  const late=sim.addCar(lane,lane.length-18,lane.limit*.83);late.planned=edge;late.prepared=true;late.decision=1e6;
   sim.step(.1,null,start+14.9);assert.ok(late.signalCheck?.go);
   for(let i=0;i<70;i++)sim.step(.1,null,start+18.5);
   assert.equal(late.lane,lane);assert.ok(late.speed<.2);

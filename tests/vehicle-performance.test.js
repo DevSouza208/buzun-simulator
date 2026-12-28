@@ -56,7 +56,7 @@ test('esportivo acelera mais que sedã; caminhão é mais lento e precisa de mai
   const stopping=[sport,sedan,truck].map(vehicle=>simulate(createVehicleState({vehicle,speed:50/3.6}),10,{brake:1}).distance);
   assert.ok(stopping[0]<stopping[1]&&stopping[1]<stopping[2]);
 });
-test('calibração de deslocamento permanece a mesma e direção reduz ângulo acima da faixa antiga',()=>{
-  close(gameKphToWorldKph(20),30);close(gameKphToWorldKph(30),35);close(gameKphToWorldKph(40),40);
+test('calibração de deslocamento é métrica e direção reduz ângulo acima da faixa antiga',()=>{
+  close(gameKphToWorldKph(20),20);close(gameKphToWorldKph(30),30);close(gameKphToWorldKph(40),40);
   assert.ok(steeringLimit(185/3.6)<steeringLimit(26));
 });

@@ -8,10 +8,11 @@ test('cinco FPS e sessenta FPS percorrem a mesma distância em cinco segundos re
   const results=[];
   for(const fps of [5,10,30,60,144]){
     const clock=createFixedClock(FIXED_STEP);
-    const car=createVehicleState();
+    const car=createVehicleState({gear:'D'});
     for(let i=0;i<fps*5;i++)clock.advance(1/fps,dt=>stepVehicle(car,{throttle:1},dt));
     results.push(car);
   }
+  assert.ok(results[0].distance>10);
   for(const car of results){
     approx(car.z,results[0].z);
     approx(car.speed,results[0].speed);
@@ -70,54 +71,43 @@ test('câmera em tela retrato fica mais afastada e inclinada para o solo',()=>{
 });
 
 
-test('calibração progressiva: odômetro real e velocímetro de jogo coincidem em 5 e 60 FPS',()=>{
-  for(const fps of [5,60]){
-    const clock=createFixedClock(FIXED_STEP);
-    const car=createVehicleState({speed:25/3.6});
-    const meter=createTravelMeter(.99);
-    let kph=null;
-    // Uma força infinitesimal mantém a marcha constante sem acionar
-    // a resistência específica dos pedais soltos.
+test('velocidade constante em escala 1:1: odômetro e velocímetro em avanço e ré',()=>{
+  // Limite artificial apenas na fixture: mantém a velocidade exatamente
+  // constante sob aceleração, sem desativar a resistência do carro.
+  for(const fps of [5,30,60,144])for(const indicated of [-30,-10,0,5,20,25,40,50,94,145]){
+    const kph=Math.abs(indicated);
+    const gear=indicated===0?'P':indicated<0?'R':'D';
+    const vehicle={performance:{maxKph:kph,reverseKph:kph,acceleration:4,reverseAcceleration:4,braking:12}};
+    const car=createVehicleState({speed:indicated/3.6,gear,vehicle});
+    const clock=createFixedClock(FIXED_STEP),meter=createTravelMeter(1-1e-9);
+    car.driveAcceleration=indicated<0?-4:4;
+    let measured;
     for(let i=0;i<fps;i++){
       const before=car.distance;
-      clock.advance(1/fps,dt=>stepVehicle(car,{throttle:1e-10},dt));
-      kph=meter.sample(1/fps,car.distance-before);
+      clock.advance(1/fps,dt=>stepVehicle(car,{throttle:1},dt));
+      measured=meter.sample(1/fps,car.distance-before)??measured;
     }
-    approx(car.distance,32.5/3.6,1e-6);
-    approx(-car.z,32.5/3.6,1e-6);
-    approx(kph,32.5,1e-6);
-    approx(worldKphToGameKph(kph),25,1e-6);
+    approx(car.distance,kph/3.6,1e-6);
+    approx(-car.z,indicated/3.6,1e-6);
+    approx(measured,kph,1e-6);
   }
 });
 
-
-test('deslocamento 1,5× até 20, transição até 40 e 1× a partir de 40, inclusive em ré',()=>{
-  for(const [gameKph,expectedKph] of [[-30,-35],[-20,-30],[0,0],[10,15],[20,30],[25,32.5],[30,35],[35,37.5],[40,40],[50,50],[93.6,93.6]]){
-    const clock=createFixedClock(FIXED_STEP);
-    const car=createVehicleState({speed:gameKph/3.6,gear:gameKph<0?'R':'D'});
-    const meter=createTravelMeter(.99);
-    let kph;
-    for(let i=0;i<60;i++){
-      const before=car.distance;
-      clock.advance(1/60,dt=>stepVehicle(car,{throttle:1e-12},dt));
-      kph=meter.sample(1/60,car.distance-before);
-    }
-    approx(car.distance,Math.abs(expectedKph)/3.6,1e-6);
-    approx(-car.z,expectedKph/3.6,1e-6);
-    approx(worldKphToGameKph(kph),Math.abs(gameKph),1e-6);
+test('conversão métrica contínua e reversível, inclusive marcha à ré',()=>{
+  for(let i=-20000;i<=20000;i++){
+    const kph=i/100;
+    assert.equal(gameKphToWorldKph(kph),kph);
+    assert.equal(worldKphToGameKph(kph),kph);
   }
 });
 
-test('transição não apresenta salto nem desaceleração do deslocamento ao ganhar velocidade',()=>{
-  let previous=gameKphToWorldKph(0);
-  for(let i=1;i<=9400;i++){
-    const indicated=i/100;
-    const actual=gameKphToWorldKph(indicated);
-    assert.ok(actual>previous && actual-previous<=.01500001);
-    approx(worldKphToGameKph(actual),indicated);
-    approx(worldKphToGameKph(-actual),-indicated);
-    previous=actual;
-  }
+test('1 km no odômetro corresponde a 1 km de deslocamento a 50 km/h',()=>{
+  const vehicle={performance:{maxKph:50,reverseKph:30,acceleration:2.8,reverseAcceleration:2.2,braking:12}};
+  const car=createVehicleState({gear:'D',speed:50/3.6,vehicle});
+  car.driveAcceleration=2.8;
+  for(let i=0;i<72/FIXED_STEP;i++)stepVehicle(car,{throttle:1},FIXED_STEP);
+  approx(car.distance,1000,1e-6);
+  approx(car.z,-1000,1e-6);
 });
 
 test('câmera externa começa próxima e recupera gradualmente o enquadramento antigo em velocidade',()=>{

@@ -1,5 +1,5 @@
 // Veículos completos do Kenney Car Kit 3.1 (CC0); dimensões em metros.
-// Desempenho fictício e ajustável em km/h e m/s² indicados no jogo.
+// Desempenho fictício e ajustável em km/h e m/s² no mundo do jogo.
 export const VEHICLE_CATALOG = [
   {
     "id": "sedan",

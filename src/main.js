@@ -1,46 +1,46 @@
-import {createNpcTraffic} from './npc-traffic-render.js?v=0.0.135';
-import {contactShade} from './shading.js?v=0.0.135';
-import { spring, followHeading, calmFraming, bodyMotion } from './comfort.js?v=0.0.135';
-import {seafrontMaterials} from './seafront-materials.js?v=0.0.135';
-import {bindGraphics,createGraphics} from './graphics.js?v=0.0.135';
-import {bindMainMenu} from './menu.js?v=0.0.135';
-import {createEngineSmoke} from './engine-smoke.js?v=0.0.135';
-import {createCondition,humpAtAxle,immobilize} from './vehicle-condition.js?v=0.0.135';
-import {createImpactAudio} from './impact-audio.js?v=0.0.135';
-import { attachVehicleLights } from './vehicle-lights.js?v=0.0.135';
-import {attachWalks} from './walk-network.js?v=0.0.135';
+import {createNpcTraffic} from './npc-traffic-render.js?v=0.0.136';
+import {contactShade} from './shading.js?v=0.0.136';
+import { spring, followHeading, calmFraming, bodyMotion } from './comfort.js?v=0.0.136';
+import {seafrontMaterials} from './seafront-materials.js?v=0.0.136';
+import {bindGraphics,createGraphics} from './graphics.js?v=0.0.136';
+import {bindMainMenu} from './menu.js?v=0.0.136';
+import {createEngineSmoke} from './engine-smoke.js?v=0.0.136';
+import {createCondition,humpAtAxle,immobilize} from './vehicle-condition.js?v=0.0.136';
+import {createImpactAudio} from './impact-audio.js?v=0.0.136';
+import { attachVehicleLights } from './vehicle-lights.js?v=0.0.136';
+import {attachWalks} from './walk-network.js?v=0.0.136';
 import * as THREE from 'https://cdn.jsdelivr.net/npm/three@0.180.0/build/three.module.js';
-import { createKitCar, disposeCar } from './kit-car.js?v=0.0.135';
-import { DEFAULT_VEHICLE, PROTOTYPE_VEHICLE } from './vehicle-catalog.js?v=0.0.135';
-import { bindGarage } from './garage.js?v=0.0.135';
-import { createCar } from './car.js?v=0.0.135';
-import { createInput } from './input.js?v=0.0.135';
-import { createTerrain } from './terrain.js?v=0.0.135';
-import { createTrafficLayout } from './traffic.js?v=0.0.135';
-import { createCityLayout, indexCity, stopAtBuilding, cityGroundHeight, collidesWithCity } from './city-layout.js?v=0.0.135';
-import { createCity } from './city.js?v=0.0.135';
-import { createRoads } from './roads.js?v=0.0.135';
-import { SPAWN as TEST_SPAWN, elevation as testElevation, terrainHeight as testTerrainHeight, drivingHeight as testDrivingHeight } from './world.js?v=0.0.135';
-import { sampleVehicleGround } from './vehicle-ground.js?v=0.0.135';
-import { CHUNK_SIZE,chunkAt,pumpChunkStreams } from './chunks.js?v=0.0.135';
-import { bindSettings, getRenderDistance, getControls, getAudioSettings, getInvertCameraX } from './settings.js?v=0.0.135';
-import { createVehicleState, steeringLimit, stepVehicle, MAX_FORWARD_SPEED, forwardSpeedLimit, reverseSpeedLimit, FIXED_STEP, worldKphToGameKph, gameKphToWorldKph, selectGear, GEARS } from './driving.js?v=0.0.135';
-import { getBindings,bindingLabel,findBinding,activeGamepad,actionValue,gamepadValue } from './bindings.js?v=0.0.135';
-import { bindGearSelector } from './gear-controls.js?v=0.0.135';
-import { createEngineAudio } from './engine-audio.js?v=0.0.135';
-import { createFixedClock, createFrameMeter, chaseFraming, createTravelMeter } from './frame-timing.js?v=0.0.135';
+import { createKitCar, disposeCar } from './kit-car.js?v=0.0.136';
+import { DEFAULT_VEHICLE, PROTOTYPE_VEHICLE } from './vehicle-catalog.js?v=0.0.136';
+import { bindGarage } from './garage.js?v=0.0.136';
+import { createCar } from './car.js?v=0.0.136';
+import { createInput } from './input.js?v=0.0.136';
+import { createTerrain } from './terrain.js?v=0.0.136';
+import { createTrafficLayout } from './traffic.js?v=0.0.136';
+import { createCityLayout, indexCity, stopAtBuilding, cityGroundHeight, collidesWithCity } from './city-layout.js?v=0.0.136';
+import { createCity } from './city.js?v=0.0.136';
+import { createRoads } from './roads.js?v=0.0.136';
+import { SPAWN as TEST_SPAWN, elevation as testElevation, terrainHeight as testTerrainHeight, drivingHeight as testDrivingHeight } from './world.js?v=0.0.136';
+import { sampleVehicleGround } from './vehicle-ground.js?v=0.0.136';
+import { CHUNK_SIZE,chunkAt,pumpChunkStreams } from './chunks.js?v=0.0.136';
+import { bindSettings, getRenderDistance, getControls, getAudioSettings, getInvertCameraX } from './settings.js?v=0.0.136';
+import { createVehicleState, steeringLimit, stepVehicle, MAX_FORWARD_SPEED, forwardSpeedLimit, reverseSpeedLimit, FIXED_STEP, gameKphToWorldKph, selectGear, GEARS } from './driving.js?v=0.0.136';
+import { getBindings,bindingLabel,findBinding,activeGamepad,actionValue,gamepadValue } from './bindings.js?v=0.0.136';
+import { bindGearSelector } from './gear-controls.js?v=0.0.136';
+import { createEngineAudio } from './engine-audio.js?v=0.0.136';
+import { createFixedClock, createFrameMeter, chaseFraming, createTravelMeter } from './frame-timing.js?v=0.0.136';
 
-import { SEA_LEVEL, officialColorAt, readMapSelection } from './official-map.js?v=0.0.135';
-import { getOfficialNetwork, getRoadMapSpawn, canDriveRoadMap, stopAtRoadMapBoundary } from './official-roads.js?v=0.0.135';
-import {createEdits,readEdits,emptyEdits,storageKey} from './map-edits.js?v=0.0.135';
-import {bindEditor} from './editor.js?v=0.0.135';
-import {beachfrontLots,officialCityElevation,officialCityTerrainHeight} from './official-city-layout.js?v=0.0.135';
-import { createOfficialRoadRender } from './official-road-render.js?v=0.0.135';
-import { bindNavigationMap } from './navigation-map.js?v=0.0.135';
-import { bindMapPicker } from './map-picker.js?v=0.0.135';
-import { createDayClock } from './day-night.js?v=0.0.135';
-import { createSkyRenderer } from './sky-render.js?v=0.0.135';
-import { bindDebugTerminal } from './debug-terminal.js?v=0.0.135';
+import { SEA_LEVEL, officialColorAt, readMapSelection } from './official-map.js?v=0.0.136';
+import { getOfficialNetwork, getRoadMapSpawn, canDriveRoadMap, stopAtRoadMapBoundary } from './official-roads.js?v=0.0.136';
+import {createEdits,readEdits,emptyEdits,storageKey} from './map-edits.js?v=0.0.136';
+import {bindEditor} from './editor.js?v=0.0.136';
+import {beachfrontLots,officialCityElevation,officialCityTerrainHeight} from './official-city-layout.js?v=0.0.136';
+import { createOfficialRoadRender } from './official-road-render.js?v=0.0.136';
+import { bindNavigationMap } from './navigation-map.js?v=0.0.136';
+import { bindMapPicker } from './map-picker.js?v=0.0.136';
+import { createDayClock } from './day-night.js?v=0.0.136';
+import { createSkyRenderer } from './sky-render.js?v=0.0.136';
+import { bindDebugTerminal } from './debug-terminal.js?v=0.0.136';
 
 const selection=readMapSelection(location.search);
 const official=selection.id==='official';
@@ -346,7 +346,7 @@ function teleport(pose){
 }
 
 const suspension={roll:{},pitch:{}};
-function updateScene(dt) {
+function updateScene(dt, rollDistance=0) {
   groundPose = sampleVehicleGround(player, cityDrivingHeight);
   const fx = Math.sin(player.yaw), fz = -Math.cos(player.yaw);
   forward.set(fx, groundPose.grade, fz).normalize();
@@ -359,8 +359,8 @@ function updateScene(dt) {
   // As rodas dianteiras acompanham o volante. A carroceria responde à
   // aceleração lateral, em vez de inclinar-se na hora em que a tecla é tocada.
   for (const wheel of car.userData.frontWheels) wheel.rotation.y = -player.steerAngle;
-  // Rodas GLB independentes: giram conforme o deslocamento calibrado.
-  const rollDistance=gameKphToWorldKph(player.speed*3.6)/3.6*dt;
+  // Rodas GLB independentes: recebem o deslocamento longitudinal
+  // acumulado nos passos físicos, não a velocidade final do quadro.
   for(const {object,radius} of car.userData.rollingWheels??[])
     object.rotation.x=(object.rotation.x+rollDistance/radius)%(Math.PI*2);
   if(graphics.suspension){
@@ -768,6 +768,7 @@ function frame(now) {
   // Mesmo a 5 FPS, cada quadro processa os 0,2 segundos de física.
   // Antes o teto de 0,1 s descartava parte do tempo real do jogador.
   const distanceBefore=player.distance;
+  let rollDistance=0;
   const limit=forwardSpeedLimit(vehicle);
   const drive=condition.power<1?{...ctrl,throttle:ctrl.throttle*condition.power}:ctrl;
   clock.advance(elapsed,step=>{
@@ -784,10 +785,12 @@ function frame(now) {
     const grade=sampleVehicleGround(player,cityTerrainHeight).grade;
     const previous={x:player.x,z:player.z,yaw:player.yaw,distance:player.distance};
     stepVehicle(player,drive,step,grade,graphics.smoothDrive);
-    const kph=Math.abs(player.speed)*3.6;
+    const rollingSpeed=player.speed;
+    const kph=Math.abs(rollingSpeed)*3.6;
     const staticHit=(official&&stopAtRoadMapBoundary(player,previous,officialNetwork))||
       stopAtBuilding(player,previous,cityIndex);
     if(staticHit)player.impactVx=player.impactVz=player.impactSpin=0;
+    else rollDistance+=rollingSpeed*step;
     const npcImpact=graphics.traffic?(npcTraffic?.physicsStep(player,step,npcPositionValid)??0):0;
     const impact=Math.max(staticHit?kph:0,npcImpact);
     const hit=staticHit||npcImpact>0;
@@ -812,7 +815,7 @@ function frame(now) {
     }
   });
   const actualSpeed=travelMeter.sample(elapsed,player.distance-distanceBefore);
-  if (actualSpeed!=null) measuredKph=worldKphToGameKph(actualSpeed);
+  if (actualSpeed!=null) measuredKph=actualSpeed;
   if (Math.abs(player.speed)<.025&&Math.hypot(player.impactVx??0,player.impactVz??0)<.04) {
     measuredKph=0;
     travelMeter.reset();
@@ -824,7 +827,7 @@ function frame(now) {
   engineAudio.update({vehicle,gear:player.gear,speedKph:Math.abs(player.speed*3.6),grade:groundPose.grade,maxKph:vehicle.performance?.maxKph,throttle:graphics.smoothDrive && (player.gear==="D"||player.gear==="R") ? (player.pedal??0) : ctrl.throttle,brake:ctrl.brake,health:condition.health,paused:condition.broken});
   dayClock.advance(elapsed);
   monitorRendering(elapsed);
-  updateScene(dt);
+  updateScene(dt,rollDistance);
   updateCamera(dt);
   pumpWorld();
   navigationMap.drawMini(now);
