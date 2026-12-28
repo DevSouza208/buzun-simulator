@@ -1,75 +1,80 @@
-// Bar da Esquina: original single-storey coastal corner café/bar.
-// +Z faces the Orla, +X faces the Avenida da Luz intersection.
-export const BAR_STATION=550;
-export const BAR_SETBACK=21;
-const TABLE_X=[-7.6,-4,4,7.6];
+// Bar da Esquina: a low-rise corner restaurant with a wedge-shaped
+// lot and a continuous terrace along the Orla and Avenida da Luz.
+export const BAR_STATION=549;
+export const BAR_SETBACK=30.5;
+const footprint=[[-25,-17.5],[-7,-17.5],[26,14.5],[27,17.5],[-27,17.5]];
+export const barBuilding=[[-23,-14.5],[-9,-14.5],[18,11.5],[-23,11.5]];
+const tables=[[-19,14.2],[-13,14.2],[1,14.2],[7,14.2],[13,14.2],[19,14.2]];
 export const cornerBar={
   id:'bar-da-esquina',name:'Bar da Esquina',category:'commercial',modular:true,
-  width:22,depth:20,height:5.2,frontYaw:0,
-  entrances:[{x:0,z:2.55,width:3,sill:.10,kind:'pedestrian'}],
-  // Patio itself is walkable, only the actual building and furnishings collide.
-  collisionRects:[[0,-3.65,21.2,12.3],...TABLE_X.map(x=>[x,6.65,2.8,2.8]),
-    [-10.40,6.0,.24,.24],[10.40,6.0,.24,.24]]
+  width:54,depth:35,height:5.2,frontYaw:0,footprint,collisionFootprint:barBuilding,
+  entrances:[{x:-6,z:11.5,width:4,sill:.11,kind:'pedestrian'}],
+  // Only the building and furniture are solid; the terrace remains walkable.
+  collisionRects:tables.map(([x,z])=>[x,z,2.65,2.65])
 };
-export const barSignBoards=[
-  {x:0,y:3.86,z:2.82,width:13.9,height:1.25,yaw:0},
-  {x:10.79,y:3.57,z:-3.5,width:9.2,height:.93,yaw:Math.PI/2}
-];
+const edges=barBuilding.map(([x,z],i)=>{
+  const [u,v]=barBuilding[(i+1)%barBuilding.length],length=Math.hypot(u-x,v-z);
+  const tx=(u-x)/length,tz=(v-z)/length,nx=tz,nz=-tx;
+  return {i,x:(x+u)/2,z:(z+v)/2,length,tx,tz,nx,nz,yaw:Math.atan2(nx,nz)};
+});
+export const barSignBoards=[{x:-6,y:3.64,z:11.78,width:16,height:1.0,yaw:0},
+  {...(()=>{const e=edges[1];return {x:e.x+e.nx*.29,z:e.z+e.nz*.29,yaw:e.yaw};})(),y:3.64,width:15,height:1.0}];
 export function cornerBarFacade(box){
   const cream=0xe6d6b3,green=0x31584b,wood=0x744b36,red=0x9f4234,
     glass=0x345b60,metal=0x353d37,tile=0xbcb19c,light=0xffdf9b;
-  // Terracotta roof, simple low-rise neighborhood architecture and paved patio.
-  box(0,1.98,-3.65,21.2,3.96,12.3,cream);
-  box(0,4.18,-3.65,21.85,.44,12.8,red);
-  box(0,4.65,-3.65,20.8,.50,11.7,red);
-  box(0,4.95,-3.65,20.35,.10,11.3,wood);
-  box(0,.055,6.20,21.85,.11,7.5,tile);
-  // Street-facing windows and dark timber frames around the wide entrance.
-  for(const side of [-1,1]){
-    const x=side*6.15;
-    box(x,1.64,2.54,8.1,2.72,.11,wood);
-    box(x,1.71,2.64,7.70,2.26,.15,glass,1);
-    for(const d of [-2.5,0,2.5])box(x+d,1.7,2.75,.13,2.42,.12,wood,2);
-    box(x,.50,2.74,7.8,.14,.16,wood);
-    // Small exterior service counter and display silhouettes behind glass.
-    box(x,.87,2.77,7.4,.12,.18,cream,2);
-    for(let i=0;i<5;i++)box(x+(i-2)*1.37,1.14,2.80,.29,.38,.035,[0xbf9d62,0xdbc6a3,0x70917a][i%3],2);
+  const shell=(y,h,scale,color,shape='bar-building')=>box(0,y,0,cornerBar.width*scale,h,cornerBar.depth*scale,color,0,0,shape);
+  shell(.05,.10,1,tile,'bar-lot');
+  shell(2,4,1,cream);
+  shell(4.13,.26,1.008,red);
+  shell(4.58,.64,.97,red);
+  shell(4.96,.12,.91,wood);
+  for(const e of edges){
+    const {length,tx,tz,nx,nz,yaw}=e;
+    const panel=(along,y,w,h,d,color,finish=0,offset=.06,pitch=0)=>
+      box(e.x+tx*along+nx*offset,y,e.z+tz*along+nz*offset,w,h,d,color,finish,pitch,'box',0,yaw);
+    if(e.i===0||e.i===3){
+      // Service sides have fewer windows.
+      for(let t=-length/2+3;t<length/2-2;t+=6)panel(t,1.85,2.8,2.2,.13,glass,1);
+      continue;
+    }
+    panel(0,3.64,length-.1,1.12,.32,green,0,.12);
+    const bays=Math.ceil(length/4.6),step=length/bays;
+    for(let i=0;i<bays;i++){
+      const t=-length/2+(i+.5)*step,worldX=e.x+tx*t;
+      if(e.i===2&&Math.abs(worldX+6)<3.7)continue;
+      panel(t,1.65,step-.24,2.65,.13,wood);
+      panel(t,1.75,step-.46,2.24,.15,glass,1,.14);
+      panel(t,.62,step-.48,.13,.16,wood,2,.21);
+      panel(t,1.75,.12,2.24,.12,wood,2,.22);
+    }
+    // The striped canopy continues around the angled corner. The short
+    // ends leave space for the adjacent roof edge instead of overlapping.
+    const count=Math.floor((length-1.6)/1.05),strip=(length-1.6)/count;
+    for(let i=0;i<count;i++){
+      const t=-length/2+.8+(i+.5)*strip;
+      panel(t,3.00,strip,.11,2.15,i%2?cream:red,0,1.1,.10);
+      panel(t,2.85,strip,.22,.08,i%2?cream:red,0,2.16);
+    }
+    for(let t=-length/2+2;t<length/2-1;t+=8){
+      panel(t,2.95,.17,.28,.13,metal,0,.23);
+      panel(t,2.93,.13,.14,.07,light,2,.32);
+    }
   }
-  box(0,1.55,2.62,3.2,2.95,.18,wood);
-  box(0,1.54,2.74,2.82,2.72,.10,glass,1);
-  box(0,1.54,2.80,.09,2.74,.07,wood,2);
-  for(const x of [-.25,.25])box(x,1.45,2.81,.07,.40,.06,cream,2);
-  // Two facade signs and striped retractable awning over outdoor tables.
-  box(0,3.86,2.62,21.4,1.37,.30,green);
-  box(10.60,3.57,-3.50,.30,1.05,10.2,green);
-  for(let i=0;i<24;i++){
-    const x=(i-11.5)*.875;
-    box(x,3.14,4.24,.875,.14,3.52,i%2?cream:red,0,.12);
-    box(x,2.83,5.99,.875,.30,.08,i%2?cream:red);
-  }
-  for(const x of [-10.4,10.4])box(x,1.50,6.0,.12,3,.12,metal);
-  // Side glazing opens the facade visually toward the diagonal avenue.
-  for(const z of [-7.5,-3.5,.2]){
-    box(10.62,1.68,z,.12,2.62,3.35,wood);
-    box(10.70,1.74,z,.11,2.25,3.0,glass,1);
-    box(10.78,1.74,z,.10,2.35,.10,wood,2);
-  }
-  // Warm wall sconces under the awning, no extra point lights.
-  for(const x of [-9.6,-2.1,2.1,9.6]){
-    box(x,2.98,2.78,.24,.35,.18,metal);
-    box(x,2.90,2.90,.19,.19,.08,light,2);
-  }
-  // Four small outdoor tables; central passage stays unobstructed.
-  for(const [i,x] of TABLE_X.entries()){
-    const z=6.65,chair=i%2?green:red;
-    box(x,.45,z,.16,.68,.16,metal,0,0,'round');
-    box(x,.79,z,1.18,.13,1.18,wood,0,0,'round');
+  // Entrance and accessible central route from the waterfront.
+  box(-6,1.58,11.60,4.25,3,.20,wood);
+  box(-6,1.58,11.73,3.85,2.78,.09,glass,1);
+  box(-6,1.58,11.80,.10,2.78,.08,wood,2);
+  for(const x of [-6.30,-5.70])box(x,1.42,11.85,.07,.46,.06,cream,2);
+  for(const [i,[x,z]] of tables.entries()){
+    const chair=i%2?green:red;
+    box(x,.52,z,.16,.70,.16,metal,0,0,'round');
+    box(x,.86,z,1.18,.13,1.18,wood,0,0,'round');
     box(x,.17,z,.58,.12,.58,metal,0,0,'round');
     for(const [dx,dz,yaw] of [[-.96,0,-Math.PI/2],[.96,0,Math.PI/2],[0,-.96,Math.PI],[0,.96,0]]){
       const cx=x+dx,cz=z+dz;
-      box(cx,.47,cz,.47,.12,.47,chair,0,0,'box',0,yaw);
-      box(cx,.24,cz,.31,.43,.31,metal);
-      box(cx+Math.sin(yaw)*.20,.75,cz+Math.cos(yaw)*.20,.47,.46,.08,chair,0,0,'box',0,yaw);
+      box(cx,.51,cz,.47,.12,.47,chair,0,0,'box',0,yaw);
+      box(cx,.29,cz,.31,.43,.31,metal);
+      box(cx+Math.sin(yaw)*.20,.79,cz+Math.cos(yaw)*.20,.47,.46,.08,chair,0,0,'box',0,yaw);
     }
   }
 }

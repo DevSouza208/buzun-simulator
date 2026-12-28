@@ -1,17 +1,17 @@
-import {shopTerraces} from './shop-design.js?v=0.0.150';
-import {canalDistance} from './canal-avenues.js?v=0.0.150';
-import {siteParts,frontages} from './orla.js?v=0.0.150';
-import {doorLink} from './door-links.js?v=0.0.150';
-import {alleyHeight,projection} from './paving.js?v=0.0.150';
-import {coastDistance,constrainCoast} from './official-map.js?v=0.0.150';
+import {shopTerraces} from './shop-design.js?v=0.0.151';
+import {canalDistance} from './canal-avenues.js?v=0.0.151';
+import {siteParts,frontages} from './orla.js?v=0.0.151';
+import {doorLink} from './door-links.js?v=0.0.151';
+import {alleyHeight,projection} from './paving.js?v=0.0.151';
+import {coastDistance,constrainCoast} from './official-map.js?v=0.0.151';
 // Fixed metric lots for the authored road network. Low-cost CPU descriptors;
 // buildings, pads and entrances are rendered only in the active chunks.
-import {ORLA_CATALOG as CITY_MODELS} from './orla-catalog.js?v=0.0.150';
-import {rectangle,indexCity} from './city-layout.js?v=0.0.150';
-import {facadeSize,localToWorld} from './city-access.js?v=0.0.150';
-import {addCurbCut,pointAtRoad,roadTerrainElevation,isOfficialPaved} from './official-roads.js?v=0.0.150';
-import {chunkAt,chunkKey,CHUNK_SIZE} from './chunks.js?v=0.0.150';
-import {intersectConvex,pointInConvex} from './road-surface.js?v=0.0.150';
+import {ORLA_CATALOG as CITY_MODELS} from './orla-catalog.js?v=0.0.151';
+import {rectangle,indexCity} from './city-layout.js?v=0.0.151';
+import {facadeSize,localToWorld} from './city-access.js?v=0.0.151';
+import {addCurbCut,pointAtRoad,roadTerrainElevation,isOfficialPaved} from './official-roads.js?v=0.0.151';
+import {chunkAt,chunkKey,CHUNK_SIZE} from './chunks.js?v=0.0.151';
+import {intersectConvex,pointInConvex} from './road-surface.js?v=0.0.151';
 
 export const LOT_RECORD_BYTES=9;
 const PAD_MARGIN=.75,PAD_BLEND=4.5;
@@ -62,10 +62,14 @@ export function makeOfficialLot(network,record,id){
   const accessBounds=polyBounds(rectangle(x,z,yaw,width+3,depth+2*Math.max(9,setback-road.width/2-road.sidewalk)));
   const lot={id:'official-lot-'+id,screen:record.screen,shop:record.shop,shopSignOnly:record.shopSignOnly,roadId:road.id,roadIndex,s,side,modelIndex,model,x,z,yaw,width,depth,polygon,lotPolygon,
     pad,base:pad+.12,bottom:pad-(road.kind==='collector'?.12:.58),bounds:polyBounds(polygon),padBounds,accessBounds,accesses:[]};
-  if(model.collisionRects)lot.collisionParts=model.collisionRects.map(([u,v,w,d])=>{
+  if(model.collisionRects||model.collisionFootprint)lot.collisionParts=(model.collisionRects??[]).map(([u,v,w,d])=>{
     const center=localToWorld(lot,u,v),polygon=rectangle(center.x,center.z,yaw,w,d);
     return {...center,id:lot.id,yaw,width:w,depth:d,polygon,bounds:polyBounds(polygon)};
   });
+  if(model.collisionFootprint){
+    const polygon=model.collisionFootprint.map(([u,v])=>localToWorld(lot,u,v));
+    lot.collisionParts.push({id:lot.id,x,z,yaw,width,depth,polygon,bounds:polyBounds(polygon)});
+  }
   return lot;
 }
 export function decodeOfficialLots(encoded,network){

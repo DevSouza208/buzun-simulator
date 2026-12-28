@@ -9,13 +9,13 @@
   <link rel="icon" type="image/png" href="./icons/buzun-192.png">
   <meta name="apple-mobile-web-app-title" content="Buzun">
   <meta name="apple-mobile-web-app-capable" content="yes">
-  <title>Buzun Simulator — v0.0.150</title>
-  <link rel="stylesheet" href="./src/styles.css?v=0.0.150">
+  <title>Buzun Simulator — v0.0.151</title>
+  <link rel="stylesheet" href="./src/styles.css?v=0.0.151">
 </head>
 <body>
   <canvas id="game" aria-label="Área 3D de direção livre"></canvas>
   <header class="topbar">
-    <div class="brand"><strong>BUZUN<span>.</span></strong><small>SIMULATOR / 0.0.150</small><small id="map-current">Zona de teste</small></div>
+    <div class="brand"><strong>BUZUN<span>.</span></strong><small>SIMULATOR / 0.0.151</small><small id="map-current">Zona de teste</small></div>
     <button type="button" id="mobile-menu" aria-controls="game-actions" aria-expanded="false" aria-label="Abrir menu">
       <svg viewBox="0 0 24 24" width="23" height="23" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
         <path d="M3 10.5 12 3l9 7.5"/><path d="M5 9.5V21h14V9.5"/><path d="M9.5 21v-6h5v6"/>
@@ -35,7 +35,7 @@
     <div class="menu-shell">
       <header class="menu-head">
         <div class="menu-brand"><strong>BUZUN<span>.</span></strong><small>SIMULATOR</small></div>
-        <div class="menu-meta"><strong id="menu-map-name">Orla da Enseada</strong><small><span id="menu-clock">00:38</span> · v0.0.150</small></div>
+        <div class="menu-meta"><strong id="menu-map-name">Orla da Enseada</strong><small><span id="menu-clock">00:38</span> · v0.0.151</small></div>
       </header>
       <nav class="menu-grid" aria-label="Opções do menu">
         <button type="button" class="menu-tile hero" data-menu-action="continue">
@@ -362,10 +362,10 @@
   <script type="importmap">
     {"imports":{"three":"https://cdn.jsdelivr.net/npm/three@0.180.0/build/three.module.js"}}
   </script>
-  <script type="module" src="./src/update.js?v=0.0.150"></script>
-  <script type="module" src="./src/mobile-hud.js?v=0.0.150"></script>
+  <script type="module" src="./src/update.js?v=0.0.151"></script>
+  <script type="module" src="./src/mobile-hud.js?v=0.0.151"></script>
   <script type="module">
-    import('./src/main.js?v=0.0.150').catch(error => {
+    import('./src/main.js?v=0.0.151').catch(error => {
       const status = document.getElementById('status');
       status.hidden = false;
       status.dataset.error = 'true';
@@ -429,7 +429,7 @@
 <div class="setting-note" id="radio-folder-name">Trilha original do Buzun</div>
 <p class="setting-note" style="margin:0">A rádio usa internet. Os arquivos da pasta local ficam no seu dispositivo.</p>
 </div></dialog>
-<script type="module" src="./src/radio.js?v=0.0.150"></script>
+<script type="module" src="./src/radio.js?v=0.0.151"></script>
 </body>
 </html>
 
