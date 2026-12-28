@@ -1,4 +1,4 @@
-import {vehicleHandling} from './vehicle-handling.js?v=0.0.143';
+import {vehicleHandling} from './vehicle-handling.js?v=0.0.144';
 // Solução exata de uma mola com amortecimento crítico para um alvo fixo.
 // Conserva a velocidade entre quadros, inclusive em celulares a 30 Hz.
 export function spring(axis, target, frequency, dt, reset=false) {
@@ -27,6 +27,24 @@ export function calmFraming(aspect) {
   const portrait=Math.max(0,Math.min(1,(1-aspect)*2));
   return {fov:48+portrait*9,distance:8.6+portrait*3.2,
     height:3.95+portrait*1.25,lookAhead:3.1-portrait*.8};
+}
+
+// Escalas relativas à câmera anterior (100%); preservam FOV, órbita e inércia.
+export const DEFAULT_CAMERA_FRAMING=Object.freeze({height:65,distance:85});
+export const CAMERA_FRAMING_LIMITS=Object.freeze({height:[45,125],distance:[65,130]});
+export function normalizeCameraFraming(value){
+  const result={...DEFAULT_CAMERA_FRAMING};
+  for(const key of Object.keys(result)){
+    const raw=value?.[key];
+    if(typeof raw!=='number'&&!(typeof raw==='string'&&raw.trim()))continue;
+    const n=Number(raw),[min,max]=CAMERA_FRAMING_LIMITS[key];
+    if(Number.isFinite(n))result[key]=Math.min(max,Math.max(min,Math.round(n)));
+  }
+  return result;
+}
+export function adjustCameraFraming(framing,settings=DEFAULT_CAMERA_FRAMING){
+  return {...framing,height:framing.height*settings.height/100,
+    distance:framing.distance*settings.distance/100};
 }
 
 // Movimento da massa suspensa, somente visual. O limite de curso evita

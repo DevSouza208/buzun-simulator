@@ -1,7 +1,9 @@
-import { normalizeRenderDistance, DEFAULT_RENDER_DISTANCE, CHUNK_SIZE, chunkCount } from './chunks.js?v=0.0.143';
-import { bindBindingSettings } from './binding-settings.js?v=0.0.143';
-import { getBindings,saveBindings } from './bindings.js?v=0.0.143';
-import { normalizeControls, DEFAULT_CONTROLS } from './wheel.js?v=0.0.143';
+import { normalizeRenderDistance, DEFAULT_RENDER_DISTANCE, CHUNK_SIZE, chunkCount } from './chunks.js?v=0.0.144';
+import { bindBindingSettings } from './binding-settings.js?v=0.0.144';
+import { getBindings,saveBindings } from './bindings.js?v=0.0.144';
+import { normalizeControls, DEFAULT_CONTROLS } from './wheel.js?v=0.0.144';
+
+import { normalizeCameraFraming, DEFAULT_CAMERA_FRAMING } from './comfort.js?v=0.0.144';
 
 export const CONTROLS_STORAGE_KEY = 'buzun.controls';
 export function loadControls(storage) {
@@ -64,7 +66,21 @@ export const CAMERA_STORAGE_KEY = 'buzun.invertCameraX';
 export function getInvertCameraX() {
   try { return window.localStorage.getItem(CAMERA_STORAGE_KEY) === '1'; } catch { return false; }
 }
-export function bindSettings({ initial, initialControls, initialBindings, onSticksChange, initialAudio, initialInvertCameraX, onChange, onControlsChange, onBindingsChange, onAudioChange, onInvertCameraXChange, onOpen, onClose }) {
+export const CAMERA_FRAMING_STORAGE_KEY='buzun.cameraFraming';
+export function loadCameraFraming(storage){
+  try{return normalizeCameraFraming(JSON.parse(storage.getItem(CAMERA_FRAMING_STORAGE_KEY)||'{}'));}
+  catch{return {...DEFAULT_CAMERA_FRAMING};}
+}
+export function saveCameraFraming(storage,value){
+  const framing=normalizeCameraFraming(value);
+  try{storage.setItem(CAMERA_FRAMING_STORAGE_KEY,JSON.stringify(framing));}catch{}
+  return framing;
+}
+export function getCameraFraming(){
+  try{return loadCameraFraming(window.localStorage);}
+  catch{return {...DEFAULT_CAMERA_FRAMING};}
+}
+export function bindSettings({ initial, initialControls, initialBindings, onSticksChange, initialAudio, initialInvertCameraX, initialCameraFraming, onCameraFramingChange, onChange, onControlsChange, onBindingsChange, onAudioChange, onInvertCameraXChange, onOpen, onClose }) {
   const dialog = document.getElementById('settings-dialog');
   const openButton = document.getElementById('settings-button');
   const slider = document.getElementById('render-distance');
@@ -74,6 +90,7 @@ export function bindSettings({ initial, initialControls, initialBindings, onStic
   let distance = normalizeRenderDistance(initial);
   let controls=normalizeControls(initialControls);
   let audio=normalizeAudio(initialAudio);
+  let cameraFraming=normalizeCameraFraming(initialCameraFraming);
   const modes=[...dialog.querySelectorAll('input[name="steering-mode"]')];
   const rotations=[...dialog.querySelectorAll('input[name="steering-rotation"]')];
   const rotationGroup=document.getElementById('rotation-group');
@@ -138,6 +155,25 @@ export function bindSettings({ initial, initialControls, initialBindings, onStic
   }
   for(const el of audioSliders) el.addEventListener('input',()=>changeAudio({...audio,[el.dataset.audioVolume]:Number(el.value)}));
   syncAudio();
+  const cameraSliders=[...dialog.querySelectorAll('[data-camera-framing]')];
+  function syncCameraFraming(){
+    for(const el of cameraSliders){
+      const amount=cameraFraming[el.dataset.cameraFraming];
+      el.value=String(amount);
+      const out=document.getElementById(el.id+'-value');
+      if(out)out.textContent=amount+'%';
+    }
+  }
+  function changeCameraFraming(next){
+    cameraFraming=normalizeCameraFraming(next);
+    try{saveCameraFraming(window.localStorage,cameraFraming);}catch{}
+    syncCameraFraming();
+    onCameraFramingChange?.(cameraFraming);
+  }
+  for(const el of cameraSliders)el.addEventListener('input',()=>changeCameraFraming({
+    ...cameraFraming,[el.dataset.cameraFraming]:Number(el.value)
+  }));
+  syncCameraFraming();
   const invertCameraX=document.getElementById('invert-camera-x');
   if(invertCameraX){
     invertCameraX.checked=!!initialInvertCameraX;
@@ -163,7 +199,7 @@ export function bindSettings({ initial, initialControls, initialBindings, onStic
   reset.addEventListener('click', () => {
     if (selectedTab==='controls-tab') { if(!bindingSettings.resetDevice())changeControls(DEFAULT_CONTROLS); }
     else if (selectedTab==='audio-tab') changeAudio(DEFAULT_AUDIO);
-    else change(DEFAULT_RENDER_DISTANCE);
+    else {change(DEFAULT_RENDER_DISTANCE);changeCameraFraming(DEFAULT_CAMERA_FRAMING);}
   });
   function open() {
     if (dialog.open) return;

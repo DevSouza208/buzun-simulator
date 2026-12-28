@@ -1,8 +1,8 @@
-import {vehicleHandling} from './vehicle-handling.js?v=0.0.143';
+import {vehicleHandling} from './vehicle-handling.js?v=0.0.144';
 // Small planar rigid-body solver. Only invoked for nearby car contacts;
 // ordinary NPC navigation stays kinematic.
-import {rectangle} from './city-layout.js?v=0.0.143';
-import {intersectConvex} from './road-surface.js?v=0.0.143';
+import {rectangle} from './city-layout.js?v=0.0.144';
+import {intersectConvex} from './road-surface.js?v=0.0.144';
 const dot=(a,b)=>a.x*b.x+a.z*b.z;
 const cross=(a,b)=>a.x*b.z-a.z*b.x;
 const clamp=(v,a,b)=>Math.max(a,Math.min(b,v));
