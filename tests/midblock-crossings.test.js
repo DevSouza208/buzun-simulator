@@ -9,8 +9,8 @@ const network=getOfficialNetwork(),graph=buildTrafficGraph(network);
 const signals=network.midblockCrossings.filter(c=>c.control==='signal');
 const humps=network.midblockCrossings.filter(c=>c.control==='hump');
 test('distribuição mista; ambos os sentidos dos faróis compartilham o ciclo e os postes ficam fora do asfalto',()=>{
-  assert.equal(signals.length,3);assert.equal(humps.length,3);
-  assert.equal(network.midblockCrossings.filter(c=>c.control==='plain').length,9);
+  assert.equal(signals.length,11);assert.equal(humps.length,9);
+  assert.equal(network.midblockCrossings.filter(c=>c.control==='plain').length,11);
   for(const c of signals){
     const roads=graph.lanes.filter(l=>l.crosswalkSignals.some(s=>s.id===c.id));
     assert.equal(roads.length,c.road.lanes*2);
@@ -53,5 +53,30 @@ test('amarelo: passagem decidida no verde é mantida; amarelo visto primeiro cau
     for(let i=0;i<40;i++)sim.step(.1,null,33-cross.plan.offset);
     if(greenFirst)assert.ok(car.t>cross.t+5||car.lane!==lane);
     else assert.ok(car.t<=cross.t+.001&&car.speed<.2);
+  }
+});
+
+test('avenidas longas recebem controle espaçado e apenas em trechos secos',async()=>{
+  const {isOfficialLand,coastDistance}=await import('../src/official-map.js');
+  const roads=network.roads.filter(r=>['diagonal','arterial'].includes(r.kind)&&r.length>=400);
+  for(const road of roads){
+    const sites=network.midblockCrossings.filter(c=>c.road===road);
+    assert.ok(sites.some(c=>c.control==='signal'),road.id);
+    assert.ok(sites.some(c=>c.control==='hump'),road.id);
+    const stations=sites.map(c=>c.s).sort((a,b)=>a-b);
+    for(let i=1;i<stations.length;i++)assert.ok(stations[i]-stations[i-1]>=130);
+    for(const c of sites){
+      assert.ok(c.s>=70&&c.s<=road.length-70);
+      for(const off of [-30,0,30]){
+        const p=pointAtRoad(road,c.s+off);
+        for(const side of [-1,0,1]){
+          const d=side*(road.width/2+1.2),x=p.x-p.tz*d,z=p.z+p.tx*d;
+          assert.ok(isOfficialLand(x,z)&&coastDistance(x,z)>6);
+        }
+      }
+      const p=pointAtRoad(road,c.s),chunk=chunkAt(p.x,p.z);
+      const prepared=prepareOfficialRoadChunk(chunk.x,chunk.z,network);
+      assert.ok(prepared.segs.some(seg=>seg.road.id===road.id&&seg.road.crosswalkStations.includes(c.s)));
+    }
   }
 });

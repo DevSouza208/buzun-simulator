@@ -1,14 +1,14 @@
-import {fillFaces,snapEdge} from './walk-tools.js?v=0.0.146';
-import {partsOf,projection} from './paving.js?v=0.0.146';
-import {ORLA_CATALOG as CITY_MODELS} from './orla-catalog.js?v=0.0.146';
-import {LANDSCAPE_MODELS} from './official-landscape.js?v=0.0.146';
-import {facadeSize} from './city-access.js?v=0.0.146';
-import {rectangle} from './city-layout.js?v=0.0.146';
-import {polyBounds,indexBounds,chunksForBounds,intersectsRoad,createOfficialCityIndex} from './official-city-layout.js?v=0.0.146';
-import {chunkAt,chunkKey} from './chunks.js?v=0.0.146';
-import {isOfficialPaved} from './official-roads.js?v=0.0.146';
-import {isOfficialLand,coastDistance} from './official-map.js?v=0.0.146';
-import {intersectConvex,pointInConvex,subtractConvex} from './road-surface.js?v=0.0.146';
+import {fillFaces,snapEdge} from './walk-tools.js?v=0.0.147';
+import {partsOf,projection} from './paving.js?v=0.0.147';
+import {ORLA_CATALOG as CITY_MODELS} from './orla-catalog.js?v=0.0.147';
+import {LANDSCAPE_MODELS} from './official-landscape.js?v=0.0.147';
+import {facadeSize} from './city-access.js?v=0.0.147';
+import {rectangle} from './city-layout.js?v=0.0.147';
+import {polyBounds,indexBounds,chunksForBounds,intersectsRoad,createOfficialCityIndex} from './official-city-layout.js?v=0.0.147';
+import {chunkAt,chunkKey} from './chunks.js?v=0.0.147';
+import {isOfficialPaved} from './official-roads.js?v=0.0.147';
+import {isOfficialLand,coastDistance} from './official-map.js?v=0.0.147';
+import {intersectConvex,pointInConvex,subtractConvex} from './road-surface.js?v=0.0.147';
 
 export const storageKey='buzun:orla:edits:1';
 export const props=Object.values(LANDSCAPE_MODELS);
