@@ -1,8 +1,8 @@
-import {canalDistance,newAvenueDistance} from './canal-avenues.js?v=0.0.152';
-import {districtRise} from './avenue-grades.js?v=0.0.152';
-import {diagonalDistance} from './diagonal.js?v=0.0.152';
-import {AXIS,LENGTH} from './boulevard.js?v=0.0.152';
-import {places,LEVEL} from './orla.js?v=0.0.152';
+import {canalDistance,canalX,newAvenueDistance} from './canal-avenues.js?v=0.0.153';
+import {districtRise} from './avenue-grades.js?v=0.0.153';
+import {diagonalDistance} from './diagonal.js?v=0.0.153';
+import {AXIS,LENGTH} from './boulevard.js?v=0.0.153';
+import {places,LEVEL} from './orla.js?v=0.0.153';
 export const MAP_SIZE=2000,HALF_MAP=1000,SEA_LEVEL=0,HEIGHT_SAMPLE_SPACING=1;
 export const BIOMES=Object.freeze({sea:0,land:1,beach:2,rock:3,mountain:4});
 const smooth=t=>{t=Math.max(0,Math.min(1,t));return t*t*(3-2*t)};
@@ -12,7 +12,15 @@ export function coastDistance(x,z){
 export function isOfficialSand(x,z){return coastDistance(x,z)>0&&(z>15.7||Math.abs(x)>835)}
 export function constrainCoast(x,z,h){
   const d=coastDistance(x,z);
-  return d<=0?Math.max(-6,d*.35-.04):Math.min(h,LEVEL*d/29);
+  if(d<=0)return Math.max(-6,d*.35-.04);
+  // The built-up east bank beside the Orla is a quay, not a natural beach
+  // slope. Keep the canal itself open and taper the raised bank into the
+  // natural terrain before the next bridge. Existing pads sit on solid soil.
+  const quay=x>canalX(z)&&canalDistance(x,z)<29&&z>-100&&z<0?smooth((z+100)/16)*smooth(-z/10):0;
+  const naturalCap=LEVEL*d/29;
+  const quayCap=LEVEL*smooth(d/2.5);
+  const cap=naturalCap+Math.max(0,quayCap-naturalCap)*quay;
+  return Math.min(h,cap);
 }
 const corridor=(x,z)=>Math.min(Math.max(Math.abs(x-AXIS)-45,-z-LENGTH-25),diagonalDistance(x,z)-57,newAvenueDistance(x,z)-50);
 export function officialElevation(x,z){

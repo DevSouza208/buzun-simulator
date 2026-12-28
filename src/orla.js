@@ -1,11 +1,11 @@
-import {residentialFacade} from './residential.js?v=0.0.152';
-import {cornerBar,BAR_STATION,BAR_SETBACK,cornerBarFacade} from './corner-bar.js?v=0.0.152';
-import {mall,MALL_STATION,MALL_SETBACK,mallFacade} from './mall.js?v=0.0.152';
-import {bankPoint,bankPath,IPES_WEST,IPES_EAST,LUZ_EXTENSION} from './canal-avenues.js?v=0.0.152';
-import {PLAZA_RISE,floresRise,luzRise} from './avenue-grades.js?v=0.0.152';
-import {EAST,NW,along,diagonalLots,skyline,highrise,tx,tz} from './diagonal.js?v=0.0.152';
-import {cathedral,CATHEDRAL_STATION,cathedralFacade} from './cathedral.js?v=0.0.152';
-import {AXIS,LENGTH,addGardens,shops,distributeShops} from './boulevard.js?v=0.0.152';
+import {residentialFacade} from './residential.js?v=0.0.153';
+import {cornerBar,BAR_STATION,BAR_SETBACK,cornerBarFacade} from './corner-bar.js?v=0.0.153';
+import {mall,MALL_STATION,MALL_SETBACK,mallFacade} from './mall.js?v=0.0.153';
+import {canalX,CANAL_HALF_WIDTH,bankPoint,bankPath,IPES_WEST,IPES_EAST,LUZ_EXTENSION} from './canal-avenues.js?v=0.0.153';
+import {PLAZA_RISE,floresRise,luzRise} from './avenue-grades.js?v=0.0.153';
+import {EAST,NW,along,diagonalLots,skyline,highrise,tx,tz} from './diagonal.js?v=0.0.153';
+import {cathedral,CATHEDRAL_STATION,cathedralFacade} from './cathedral.js?v=0.0.153';
+import {AXIS,LENGTH,addGardens,shops,distributeShops} from './boulevard.js?v=0.0.153';
 // Metres. Positive Z faces the sea, negative Z is the building frontage.
 export const END=800,LEVEL=3.55,PROMENADE=9;
 export const places=[
@@ -164,6 +164,14 @@ export function siteParts(){
     const z=25+3*Math.sin(x*.09),color=[0xe36248,0x269baf,0xeeb945][Math.abs(x)%3];
     part('round',x,z,.095,2.3,.095,0xf5e6c6,-.12);
     part('cone',x,z,3.9,.85,3.9,color,2.12);
+  }
+  // Low masonry quay wall along the east bank, clear of both bridge
+  // sidewalks. It follows the raised dry land, not the water surface.
+  for(let z=-82;z<-12;z+=10){
+    const end=Math.min(z+10,-12),center=(z+end)/2;
+    const x=canalX(center)+CANAL_HALF_WIDTH+3;
+    part('box',x,center,.65,LEVEL+.48,end-z,0xa8aaa2,-.06,0,0,true,0);
+    part('box',x,center,.84,.16,end-z,0xc6c5b6,LEVEL+.42,0,0,false,0);
   }
   addGardens(part,s=>LEVEL+floresRise(s));
   // Small planted islands frame the plaza without blocking either crossing.
