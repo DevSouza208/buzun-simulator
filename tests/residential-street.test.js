@@ -54,13 +54,13 @@ test('bairro combina casas, sobrados e apartamentos sem atravessar calçadas ou 
   }
 });
 
-test('muros acompanham os fundos da Orla e deixam três metros até a calçada',()=>{
+test('muros acompanham os fundos da Orla e deixam espaço para a fileira de casas',()=>{
   const lots=beachfrontLots(n),idx=createOfficialCityIndex(lots,n);
   const walls=[...idx.siteChunks.values()].flat().filter(o=>o.solid&&o.z===-33.25);
   assert.ok(walls.length>100);
   for(const r of streets.slice(0,2)){
-    assert.equal(r.samples[0].z,-42);
-    assert.ok(Math.abs(r.samples[0].z)-r.width/2-r.sidewalk-33.25-.15>=2.99999);
+    assert.equal(r.samples[0].z,-59);
+    assert.ok(Math.abs(r.samples[0].z)-r.width/2-r.sidewalk-33.25-.15>=19.9);
   }
   for(const lot of lots.filter(l=>[0,1,5].includes(l.roadIndex)&&l.model.id.startsWith('orla-'))){
     assert.ok(lot.bounds.minZ+33.1>=3);
@@ -119,4 +119,28 @@ test('encontros em T mantêm a borda da avenida reta e a ponta da Orla não tem 
     }
   }
   assert.equal(paved(p.x+p.tx*4,p.z+p.tz*4),false);
+});
+
+test('casas dos dois lados da paralela, com quintal entre as residências e o muro',()=>{
+  const lots=beachfrontLots(n),idx=createOfficialCityIndex(lots,n);
+  for(const road of streets){
+    const homes=lots.filter(l=>l.roadId===road.id&&l.model.residentialKind);
+    for(const side of [-1,1]){
+      const row=homes.filter(l=>l.side===side);
+      assert.ok(row.length>=Math.floor(road.length/24),road.id+' lado '+side);
+      for(const l of row)assert.equal(idx.accessFor(l).length,1,l.id);
+    }
+    for(const l of homes.filter(l=>l.side===1)){
+      assert.notEqual(l.model.residentialKind,'apartment');
+      // Back wall stays at least three metres behind the house.
+      assert.ok(l.bounds.maxZ<=-36.4,l.id);
+      // On the straight portion, the entrance faces the local road and
+      // the rear of the house is between the road and the wall.
+      if(l.x<450){
+        assert.ok(l.bounds.minZ>-59+road.width/2+road.sidewalk);
+        assert.ok(l.bounds.maxZ>-42);
+        assert.ok(Math.cos(l.yaw)<-.95,l.id);
+      }
+    }
+  }
 });

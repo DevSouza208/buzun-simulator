@@ -86,7 +86,7 @@ test('Canal e Ipês integram a malha, com quatro pontes e canal aberto sob o tab
   const {officialElevation}=await import('../src/official-map.js');
   const {roadTerrainHeight,officialDrivingHeight,isRoadMapPassable}=await import('../src/official-roads.js');
   assert.ok(canalX(-930)-canalX(0)>250);
-  for(const z of [0,-42,-440,-930]){
+  for(const z of [0,-59,-440,-930]){
     const x=canalX(z);
     assert.ok(officialElevation(x,z)<0);
     assert.ok(roadTerrainHeight(x,z,network)<0);

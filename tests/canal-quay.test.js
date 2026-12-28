@@ -28,12 +28,12 @@ test('contenção preserva o canal aberto e não invade o tabuleiro das pontes',
     for(let d=-CANAL_HALF_WIDTH;d<=CANAL_HALF_WIDTH;d++)assert.ok(height(x+d,z)<0);
     assert.ok(height(x+CANAL_HALF_WIDTH+3,z)>0);
   }
-  for(const z of [0,-42]){
+  for(const z of [0,-59]){
     assert.ok(officialDrivingHeight(canalX(z),z,network)>=BRIDGE_LEVEL);
     assert.ok(height(canalX(z),z)<0);
   }
   const wall=[...index.siteChunks.values()].flat().filter(p=>p.solid&&p.x===-744&&p.z<-12);
-  assert.equal(wall.length,5);
+  assert.equal(wall.length,7);
   for(const p of wall){
     const c=chunkAt(p.x,p.z),key=chunkKey(c.x,c.z);
     assert.ok(index.collisionChunks.get(key).some(o=>o.shape==='box'&&pointInConvex(o.polygon,p.x,p.z)));

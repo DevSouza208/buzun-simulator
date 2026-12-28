@@ -1,6 +1,7 @@
 // Avenida das Flores. Distances along the boulevard increase inland (-Z).
 export const AXIS=70, LENGTH=600, ISLAND=2.4, LANE=3.4, WALK=6;
-export const breaks=[42,205,300,395,490];
+export const ENSEADAS_STATION=59;
+export const breaks=[ENSEADAS_STATION,205,300,395,490];
 // Separate median openings for U-turns, away from pedestrian crossings.
 export const medianReturns=[155,345].map(s=>({s,half:12}));
 export const gardens=[20,...breaks.map(s=>s+9)].map((a,i)=>[a,i<breaks.length?breaks[i]-9:LENGTH-41])
