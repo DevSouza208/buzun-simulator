@@ -34,3 +34,34 @@ test('o mapa distribui todas as marcas nas fachadas existentes e preserva a cate
   assert.ok(signed.some(l=>l.shopSignOnly));
   assert.equal(frontages().find(l=>l.id==='catedral-da-luz').shop,undefined);
 });
+
+test('oito estilos de loja têm vitrines, entradas e letreiros sem obstrução',async()=>{
+  const {shopFront,shopKind,shopTerraces}=await import('../src/shop-design.js');
+  const {facade}=await import('../src/orla.js');
+  const lots=beachfrontLots(getOfficialNetwork()).filter(l=>l.shop!=null);
+  const kinds=new Set();
+  for(const lot of lots){
+    const design=shopFront(lot),{sign,parts}=design;
+    kinds.add(shopKind(lot.shop));
+    assert.ok(parts.length>15&&parts.length<=58);
+    assert.ok(sign.w<=lot.width&&sign.y+sign.h/2<3.98);
+    for(const p of parts){
+      assert.ok([p.x,p.y,p.z,p.w,p.h,p.d,p.color,p.pitch].every(Number.isFinite));
+      assert.ok(p.w>0&&p.h>0&&p.d>0);
+      // No part overlaps the sign plane in front of the text.
+      assert.ok(!(p.z+p.d/2>sign.z&&Math.abs(p.x-sign.x)<(p.w+sign.w)/2&&Math.abs(p.y-sign.y)<(p.h+sign.h)/2),lot.id);
+      if(p.ground){
+        assert.ok(shopTerraces(lot).some(t=>Math.abs(p.x-t.x)+p.w/2<=t.w/2+.001&&Math.abs(p.z-t.z)+p.d/2<=t.d/2+.001),lot.id);
+        assert.ok(Math.abs(p.x)-p.w/2>1.4);
+      }
+    }
+    const oldParts=[];
+    facade(lot.model,(x,y,z,w,h,d)=>oldParts.push({x,y,z,w,h,d}),lot.shop);
+    for(const p of oldParts){
+      assert.ok(!(p.z+p.d/2>lot.depth/2+sign.z&&Math.abs(p.x-sign.x)<(p.w+sign.w)/2&&Math.abs(p.y-sign.y)<(p.h+sign.h)/2),lot.id);
+    }
+    if(lot.shopSignOnly)assert.ok(!parts.some(p=>p.ground));
+    if(!isTerraceShop(lot.shop))assert.equal(shopTerraces(lot).length,0);
+  }
+  assert.equal(kinds.size,8);
+});

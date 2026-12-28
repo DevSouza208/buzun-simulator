@@ -1,8 +1,8 @@
-import {bankPoint,bankPath,IPES_WEST,IPES_EAST,LUZ_EXTENSION} from './canal-avenues.js?v=0.0.133';
-import {PLAZA_RISE,floresRise,luzRise} from './avenue-grades.js?v=0.0.133';
-import {EAST,NW,along,diagonalLots,skyline,highrise,tx,tz} from './diagonal.js?v=0.0.133';
-import {cathedral,CATHEDRAL_STATION,cathedralFacade} from './cathedral.js?v=0.0.133';
-import {AXIS,LENGTH,addGardens,shops,distributeShops} from './boulevard.js?v=0.0.133';
+import {bankPoint,bankPath,IPES_WEST,IPES_EAST,LUZ_EXTENSION} from './canal-avenues.js?v=0.0.134';
+import {PLAZA_RISE,floresRise,luzRise} from './avenue-grades.js?v=0.0.134';
+import {EAST,NW,along,diagonalLots,skyline,highrise,tx,tz} from './diagonal.js?v=0.0.134';
+import {cathedral,CATHEDRAL_STATION,cathedralFacade} from './cathedral.js?v=0.0.134';
+import {AXIS,LENGTH,addGardens,shops,distributeShops} from './boulevard.js?v=0.0.134';
 // Metres. Positive Z faces the sea, negative Z is the building frontage.
 export const END=800,LEVEL=3.55,PROMENADE=9;
 export const places=[
@@ -80,20 +80,26 @@ export function frontages(){
 // All dimensions relative to the lot base. One colored box batch per chunk.
 export function facade(m,box,shop){
   if(m.id===cathedral.id)return cathedralFacade(box);
-  if(skyline.some(model=>model.id===m.id))return highrise(m,box);
+  if(skyline.some(model=>model.id===m.id))return highrise(m,box,shop);
   const {width:w,depth:d,height:h,wall,trim,style,floors}=m;
   const glass=0x345866,white=0xfff4df,front=d/2;
   box(0,h/2,0,w,h,d,wall);
-  box(0,1.9,front+.06,w-.6,3.5,.16,glass,1);
-  box(0,1.52,front+.21,2.3,3,.17,0x182f40);
+  if(shop==null){
+    box(0,1.9,front+.06,w-.6,3.5,.16,glass,1);
+    box(0,1.52,front+.21,2.3,3,.17,0x182f40);
+  }
   for(const side of [-1,1]){
-    box(side*1.25,1.62,front+.25,.21,3.25,.35,white);
-    box(side*w*.42,1.9,front+.2,.55,3.8,.5,white);
+    if(shop==null){
+      box(side*1.25,1.62,front+.25,.21,3.25,.35,white);
+      box(side*w*.42,1.9,front+.2,.55,3.8,.5,white);
+    }
     box(side*(w/2+.03),h/2,0,.13,h,d*.17,trim);
     box(side*w*.26,h/2,-front-.04,w*.28,h-3,.12,glass,1);
   }
-  box(0,3.63,front+.65,w+.12,.38,1.7,trim);
-  box(0,3.39,front+1.4,w,.14,.16,white);
+  if(shop==null){
+    box(0,3.63,front+.65,w+.12,.38,1.7,trim);
+    box(0,3.39,front+1.4,w,.14,.16,white);
+  }
   // Ground-floor shopfronts and striped fabric shades.
   if(shop==null && style%2===0)for(const side of [-1,1]){
     const width=w*.34;

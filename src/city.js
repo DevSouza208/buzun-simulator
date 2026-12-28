@@ -1,13 +1,13 @@
-import {screenMaterial,screensForChunk} from './light-square.js?v=0.0.133';
-import {signMaterial,shopsForChunk} from './storefronts.js?v=0.0.133';
+import {screenMaterial,screensForChunk} from './light-square.js?v=0.0.134';
+import {signMaterial,shopsForChunk} from './storefronts.js?v=0.0.134';
 import * as THREE from 'https://cdn.jsdelivr.net/npm/three@0.180.0/build/three.module.js';
-import {frondGeometry,parasolGeometry} from './seafront-materials.js?v=0.0.133';
-import {facade} from './orla.js?v=0.0.133';
-import {props,keyOf} from './map-edits.js?v=0.0.133';
-import { accessGeometry } from './city-access.js?v=0.0.133';
-import { terrainHeight } from './world.js?v=0.0.133';
-import { landscapeChunk } from './official-landscape.js?v=0.0.133';
-import { createChunkStream, chunkKey, finiteInstanceTransform } from './chunks.js?v=0.0.133';
+import {frondGeometry,parasolGeometry} from './seafront-materials.js?v=0.0.134';
+import {facade} from './orla.js?v=0.0.134';
+import {props,keyOf} from './map-edits.js?v=0.0.134';
+import { accessGeometry } from './city-access.js?v=0.0.134';
+import { terrainHeight } from './world.js?v=0.0.134';
+import { landscapeChunk } from './official-landscape.js?v=0.0.134';
+import { createChunkStream, chunkKey, finiteInstanceTransform } from './chunks.js?v=0.0.134';
 
 // Modelos GLB são carregados uma vez por tipo; cada chunk usa instâncias
 // que compartilham geometria e materiais. A direção não depende da rede.
@@ -125,7 +125,7 @@ export function createCity(scene,index,{shadows=true,heightAt=terrainHeight,netw
         facade(lot.model,(x,y,z,w,h,d,color,finish=0,pitch=0,shape='box',angle=0,localYaw=0)=>modules.push({
           shape,x:lot.x+c*x+s*z,z:lot.z-s*x+c*z,w,h,d,color,
           y:y-h/2,base:lot.base,angle,yaw:lot.yaw+localYaw,lot,finish,pitch
-        }),lot.shopSignOnly?undefined:lot.shop);
+        }),lot.shop);
       }
       if(shopSigns)shopsForChunk(chunk,lots,shopSigns,modules,network);
       if(screens)screensForChunk(chunk,lots,screens,modules);

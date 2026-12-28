@@ -1,4 +1,4 @@
-import {AXIS,LENGTH} from './boulevard.js?v=0.0.133';
+import {AXIS,LENGTH} from './boulevard.js?v=0.0.134';
 
 // Local coordinates along the avenue. s=0 at the junction, positive toward the sea.
 export const EAST=690, NW=475, SE=Math.hypot(EAST-AXIS,LENGTH);
@@ -33,19 +33,20 @@ export function diagonalLots(lots,towers,padAt){
     }
   }
 }
-export function highrise(m,box){
+export function highrise(m,box,shop){
   const {width:w,height:h,depth:d,wall,trim,style}=m;
   box(0,h/2,0,w,h,d,wall);
   for(const sign of [-1,1]){
-    box(0,2.1,sign*(d/2+.08),w-.6,4.1,.18,0x25415c,1);
+    if(sign<0||shop==null)box(0,2.1,sign*(d/2+.08),w-.6,4.1,.18,0x25415c,1);
     for(let j=0;j<m.floors;j++){
       const y=6.5+j*3;
       box(0,y,sign*(d/2+.05),w-.9,2,.14,0x386279,1);
       box(sign*(w/2+.05),y,0,.14,2,d-1,0x284960,1);
     }
-    for(let j=-2;j<=2;j++)box(j*4.8,h/2,sign*(d/2+.19),.28,h,.36,trim,2);
+    const lower=sign>0&&shop!=null?4:0;
+    for(let j=-2;j<=2;j++)box(j*4.8,(h+lower)/2,sign*(d/2+.19),.28,h-lower,.36,trim,2);
   }
-  box(0,4.4,d/2+.55,w,.5,2,trim);
+  if(shop==null)box(0,4.4,d/2+.55,w,.5,2,trim);
   for(let j=0;j<3;j++)box(0,h+.65+j*1.3,0,w-4*j,1.3,d-3*j,j===0?trim:wall);
   if(style%2)box(-3,h+7,0,.32,8,.32,trim);
 }
