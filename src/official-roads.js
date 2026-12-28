@@ -1,16 +1,16 @@
-import {canalDistance} from './canal-avenues.js?v=0.0.154';
-import {EAST,plaza} from './diagonal.js?v=0.0.154';
-import {AXIS,LENGTH,ISLAND,LANE,WALK,breaks,gardens,medianReturns} from './boulevard.js?v=0.0.154';
+import {canalDistance} from './canal-avenues.js?v=0.0.155';
+import {EAST,plaza} from './diagonal.js?v=0.0.155';
+import {AXIS,LENGTH,ISLAND,LANE,WALK,breaks,gardens,medianReturns} from './boulevard.js?v=0.0.155';
 // Boulevard and beachfront promenade.
 // Independent of WebGL. The index contains only vector geometry, never
 // millions of world cells; fine triangulation is generated per active chunk.
-import {curbHeight,curbWalls} from './curbs.js?v=0.0.154';
-import {coastalGraph,PROMENADE,END} from './orla.js?v=0.0.154';
-import { CHUNK_SIZE, chunkAt,chunkKey } from './chunks.js?v=0.0.154';
-import { MAP_SIZE, HALF_MAP, SEA_LEVEL, OFFICIAL_SPAWNS, officialElevation, officialTerrainHeight, constrainCoast, coastDistance, isOfficialLand, canDriveOfficial, stopAtOfficialBoundary } from './official-map.js?v=0.0.154';
+import {curbHeight,curbWalls} from './curbs.js?v=0.0.155';
+import {coastalGraph,PROMENADE,END} from './orla.js?v=0.0.155';
+import { CHUNK_SIZE, chunkAt,chunkKey } from './chunks.js?v=0.0.155';
+import { MAP_SIZE, HALF_MAP, SEA_LEVEL, OFFICIAL_SPAWNS, officialElevation, officialTerrainHeight, constrainCoast, coastDistance, isOfficialLand, canDriveOfficial, stopAtOfficialBoundary } from './official-map.js?v=0.0.155';
 
-import { urbanBaseElevation,officialDistrictAt } from './official-urban.js?v=0.0.154';
-import { ribbonPolygons,isCovered,pointInConvex,indexFootprints,surfaceTiles,meshFromTiles,intersectConvex,polygonArea,subtractConvex } from './road-surface.js?v=0.0.154';
+import { urbanBaseElevation,officialDistrictAt } from './official-urban.js?v=0.0.155';
+import { ribbonPolygons,isCovered,pointInConvex,indexFootprints,surfaceTiles,meshFromTiles,intersectConvex,polygonArea,subtractConvex } from './road-surface.js?v=0.0.155';
 
 export const ROAD_TYPES=Object.freeze({
   diagonal:{width:21,lanes:3,laneWidth:3.5,sidewalk:7},
@@ -710,7 +710,8 @@ export function createOfficialNetwork(){
       let signal;
       for(let m=.7;m<road.sidewalk+1;m+=.4){
         const q=across(p,dir*(half+m));
-        if(!covered(asphalt,q.x,q.z)){signal={...q,ox:p.tx*dir,oz:p.tz*dir};break;}
+        // As lentes apontam contra o sentido de circulação, para o motorista.
+        if(!covered(asphalt,q.x,q.z)){signal={...q,ox:-p.tx*dir,oz:-p.tz*dir};break;}
       }
       approaches.push({id:node.id+':'+road.id+':'+dir,nodeId:node.id,road,dir,groupId,signal});
       if(signal)putPoint(signalIndex,{...signal,nodeId:node.id,groupId});

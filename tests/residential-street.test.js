@@ -70,3 +70,24 @@ test('muros acompanham os fundos da Orla e deixam três metros até a calçada',
     assert.ok(lots.every(l=>!intersectConvex(w.polygon,l.polygon).length));
   }
 });
+
+test('cada semáforo mostra as lentes ao motorista que se aproxima pela faixa correta',()=>{
+  const graph=buildTrafficGraph(n);
+  const indexed=[...n.signalIndex.values()].flat();
+  for(const a of n.approaches.filter(a=>a.signal)){
+    const lanes=graph.lanes.filter(l=>l.road.id===a.road.id&&(a.dir==null||l.dir===a.dir)&&
+      (l.dir===1?l.road.b:l.road.a)===a.nodeId&&l.signal?.group===a.groupId);
+    assert.ok(lanes.length,a.id);
+    const lane=lanes[0],p=pointAtRoad(a.road,lane.endS);
+    const {x,z,ox,oz}=a.signal;
+    assert.ok((ox*p.tx+oz*p.tz)*lane.dir<-.95,a.id+' está de costas');
+    assert.ok((-(x-p.x)*p.tz+(z-p.z)*p.tx)*lane.dir>0,a.id+' lado incorreto');
+    assert.ok(indexed.some(s=>s.x===x&&s.z===z&&s.ox===ox&&s.oz===oz&&s.groupId===a.groupId),a.id);
+  }
+  for(const c of n.midblockCrossings.filter(c=>c.control==='signal')){
+    for(const a of c.approaches){
+      const p=pointAtRoad(c.road,a.stopS),{ox,oz}=a.signal;
+      assert.ok((ox*p.tx+oz*p.tz)*a.dir<-.95,c.id);
+    }
+  }
+});

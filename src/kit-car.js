@@ -1,4 +1,4 @@
-import {createSedan} from './sedan.js?v=0.0.154';
+import {createSedan} from './sedan.js?v=0.0.155';
 import * as THREE from 'https://cdn.jsdelivr.net/npm/three@0.180.0/build/three.module.js';
 
 let loaderPromise;

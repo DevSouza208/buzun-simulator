@@ -1,18 +1,18 @@
-import {residentialModels} from './residential.js?v=0.0.154';
-import {shopTerraces} from './shop-design.js?v=0.0.154';
-import {canalDistance} from './canal-avenues.js?v=0.0.154';
-import {siteParts,frontages} from './orla.js?v=0.0.154';
-import {doorLink} from './door-links.js?v=0.0.154';
-import {alleyHeight,projection} from './paving.js?v=0.0.154';
-import {coastDistance,constrainCoast} from './official-map.js?v=0.0.154';
+import {residentialModels} from './residential.js?v=0.0.155';
+import {shopTerraces} from './shop-design.js?v=0.0.155';
+import {canalDistance} from './canal-avenues.js?v=0.0.155';
+import {siteParts,frontages} from './orla.js?v=0.0.155';
+import {doorLink} from './door-links.js?v=0.0.155';
+import {alleyHeight,projection} from './paving.js?v=0.0.155';
+import {coastDistance,constrainCoast} from './official-map.js?v=0.0.155';
 // Fixed metric lots for the authored road network. Low-cost CPU descriptors;
 // buildings, pads and entrances are rendered only in the active chunks.
-import {ORLA_CATALOG as CITY_MODELS} from './orla-catalog.js?v=0.0.154';
-import {rectangle,indexCity} from './city-layout.js?v=0.0.154';
-import {facadeSize,localToWorld} from './city-access.js?v=0.0.154';
-import {addCurbCut,pointAtRoad,roadTerrainElevation,isOfficialPaved} from './official-roads.js?v=0.0.154';
-import {chunkAt,chunkKey,CHUNK_SIZE} from './chunks.js?v=0.0.154';
-import {intersectConvex,pointInConvex} from './road-surface.js?v=0.0.154';
+import {ORLA_CATALOG as CITY_MODELS} from './orla-catalog.js?v=0.0.155';
+import {rectangle,indexCity} from './city-layout.js?v=0.0.155';
+import {facadeSize,localToWorld} from './city-access.js?v=0.0.155';
+import {addCurbCut,pointAtRoad,roadTerrainElevation,isOfficialPaved} from './official-roads.js?v=0.0.155';
+import {chunkAt,chunkKey,CHUNK_SIZE} from './chunks.js?v=0.0.155';
+import {intersectConvex,pointInConvex} from './road-surface.js?v=0.0.155';
 
 export const LOT_RECORD_BYTES=9;
 const PAD_MARGIN=.75,PAD_BLEND=4.5;
