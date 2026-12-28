@@ -1,13 +1,13 @@
 // Pure traffic network and bounded simulator. Distances are world metres;
 // limits are authored in dashboard km/h, converted to metric m/s.
-import {pointAtRoad} from './official-roads.js?v=0.0.141';
-import {chunkAt,chunkKey} from './chunks.js?v=0.0.141';
-import {pointInConvex,intersectConvex} from './road-surface.js?v=0.0.141';
-import {rectangle} from './city-layout.js?v=0.0.141';
-import {lightAt} from './traffic.js?v=0.0.141';
-import {gameKphToWorldKph,worldKphToGameKph} from './driving.js?v=0.0.141';
+import {pointAtRoad} from './official-roads.js?v=0.0.142';
+import {chunkAt,chunkKey} from './chunks.js?v=0.0.142';
+import {pointInConvex,intersectConvex} from './road-surface.js?v=0.0.142';
+import {rectangle} from './city-layout.js?v=0.0.142';
+import {lightAt} from './traffic.js?v=0.0.142';
+import {gameKphToWorldKph,worldKphToGameKph} from './driving.js?v=0.0.142';
 
-import {collisionBody,bodyPosition,resolveVehicleContact} from './vehicle-collision.js?v=0.0.141';
+import {collisionBody,bodyPosition,resolveVehicleContact} from './vehicle-collision.js?v=0.0.142';
 
 const clamp=(v,a,b)=>Math.max(a,Math.min(b,v));
 const mix=(a,b,t)=>a+(b-a)*t;
@@ -552,8 +552,7 @@ export function createTrafficSimulation(graph,{maxCars=24,random=Math.random}={}
     // Only called behind the opaque loading overlay, never while driving.
     if(!cars.length)populate(player,radius,travelWindow(player,radius,visibleDistance),true);
   }
-  function update(dt,player,radius,signalTime,visibleDistance=radius*.6){
-    if(!player)return;
+  function maintain(dt,player,radius,visibleDistance){
     const window=travelWindow(player,radius,visibleDistance);
     for(let i=cars.length-1;i>=0;i--){
       const c=cars[i],dx=c.x-player.x,dz=c.z-player.z,d=Math.hypot(dx,dz),behind=dx*window.fx+dz*window.fz< -d*.25;
@@ -561,9 +560,19 @@ export function createTrafficSimulation(graph,{maxCars=24,random=Math.random}={}
     }
     spawnClock+=dt;
     const interval=window.speed>12?.45:1;
-    if(spawnClock>=interval){populate(player,radius,window);spawnClock=0;}
+    if(spawnClock+1e-9>=interval){populate(player,radius,window);spawnClock=0;}
+  }
+  function update(dt,player,radius,signalTime,visibleDistance=radius*.6){
+    if(!player)return;
+    // Called inside the player's 120 Hz loop, not after the frame.
+    // Expensive AI and spawn scans still run only at 10 Hz.
+    if(dt===0){maintain(0,player,radius,visibleDistance);return;}
     acc+=Math.min(.5,Math.max(0,dt));
-    while(acc>=FIXED){acc-=FIXED;step(FIXED,player,signalTime-acc);}
+    while(acc+1e-10>=FIXED){
+      acc=Math.max(0,acc-FIXED);
+      maintain(FIXED,player,radius,visibleDistance);
+      step(FIXED,player,signalTime-acc);
+    }
   }
   function npcBody(c){
     const v=c.crash;

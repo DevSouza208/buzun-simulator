@@ -8,7 +8,9 @@ export function createFixedClock(step, maxFrameGap = 1) {
       const dt = Number.isFinite(elapsed) ? Math.max(0, Math.min(elapsed, maxFrameGap)) : 0;
       remainder += dt;
       const steps = Math.floor((remainder + 1e-10) / step);
-      for (let i=0; i<steps; i++) simulate(step);
+      // O segundo argumento é o instante final do passo em relação ao
+      // fim do quadro, em segundos (negativo nos passos de recuperação).
+      for (let i=0; i<steps; i++) simulate(step,Math.min(0,(i+1)*step-remainder));
       remainder = Math.max(0, remainder - steps*step);
       return steps;
     },
@@ -67,4 +69,49 @@ export function createTravelMeter(windowSeconds = .15) {
     },
     reset() { time=0; meters=0; },
   };
+}
+
+// Eventos de direção são registrados no instante em que chegam, não no
+// próximo RAF. Cada passo consome somente as entradas anteriores a ele.
+// Mantém um pulso que começou e terminou dentro de um único passo.
+export function createDriveTimeline(initial={}){
+  let current={...initial},latest=current,queue=[],lastSample=-Infinity;
+  function reset(value=initial){current={...value};latest=current;queue=[];lastSample=-Infinity;}
+  function record(at,value){
+    if(!Number.isFinite(at))return;
+    if(Object.keys(value).every(k=>value[k]===latest[k]))return;
+    latest={...value};
+    const time=Math.max(at,lastSample,queue.at(-1)?.at??-Infinity);
+    queue.push({at:time,value:latest});
+  }
+  function sample(at,intervalMs=0){
+    lastSample=Math.max(lastSample,at);
+    const before=current;
+    let pulseThrottle=0,pulseBrake=0,pulseTurn=0,pulseWheel=0,pulsePad=0,pulseAssist=0,count=0;
+    while(count<queue.length&&queue[count].at<=at+1e-6){
+      const event=queue[count++];
+      current=event.value;
+      if(event.at<at-intervalMs-1e-6)continue;
+      pulseThrottle=Math.max(pulseThrottle,current.throttle||0);
+      pulseBrake=Math.max(pulseBrake,current.brake||0);
+      if(current.digitalConflict)pulseTurn=0;
+      else if(current.digitalSteer)pulseTurn=current.digitalSteer;
+      if(current.wheelSteer)pulseWheel=current.wheelSteer;
+      if(current.gamepadSteer){pulsePad=current.gamepadSteer;pulseAssist=current.gamepadAssist||0;}
+    }
+    if(count)queue.splice(0,count);
+    // Não prolonga uma pressão que já foi observada no passo anterior.
+    let pulse=null;
+    const keep=(key,value)=>{(pulse??={...current})[key]=value;};
+    if(!before.throttle&&!current.throttle&&pulseThrottle)keep('throttle',pulseThrottle);
+    if(!before.brake&&!current.brake&&pulseBrake)keep('brake',pulseBrake);
+    if(!before.digitalSteer&&!current.digitalSteer&&!current.digitalConflict&&pulseTurn)keep('digitalSteer',pulseTurn);
+    if(!before.wheelSteer&&!current.wheelSteer&&pulseWheel)keep('wheelSteer',pulseWheel);
+    if(!before.gamepadSteer&&!current.gamepadSteer&&pulsePad){
+      keep('gamepadSteer',pulsePad);keep('gamepadAssist',pulseAssist);
+    }
+    if(pulse)return pulse;
+    return current;
+  }
+  return {record,sample,reset};
 }

@@ -1,8 +1,8 @@
 // All AI cars share a handful of instanced meshes (no vehicle-by-vehicle
 // geometries, materials, shadows, lights or downloads).
 import * as THREE from 'https://cdn.jsdelivr.net/npm/three@0.180.0/build/three.module.js';
-import {buildTrafficGraph,createTrafficSimulation} from './npc-traffic.js?v=0.0.141';
-import {officialDrivingHeight} from './official-roads.js?v=0.0.141';
+import {buildTrafficGraph,createTrafficSimulation} from './npc-traffic.js?v=0.0.142';
+import {officialDrivingHeight} from './official-roads.js?v=0.0.142';
 const PAINT=[0x748b9d,0xf0eee7,0x9f342f,0x59645d,0x2f516c,0xbaa16d,0x373c43,0x86a6a7];
 export function createNpcTraffic(scene,network,{mobile=false}={}){
   const limit=mobile?12:26,sim=createTrafficSimulation(buildTrafficGraph(network),{maxCars:limit});
@@ -30,7 +30,7 @@ export function createNpcTraffic(scene,network,{mobile=false}={}){
     if(!enabled){if(sim.cars.length)sim.clear();for(const m of meshes)m.count=0;return;}
     const radius=radiusFor(renderDistance);
     if(loading)sim.prime(player,radius,visibleDistance);
-    else sim.update(dt,player,radius,signalTime,visibleDistance);
+    // AI was already advanced alongside the player physics.
     const blink=Math.floor(sim.time*2.8)%2===0,alpha=sim.blend;
     let i=0;
     for(const car of sim.cars){
@@ -59,5 +59,7 @@ export function createNpcTraffic(scene,network,{mobile=false}={}){
     for(const m of [wheels,lamps,signals])m.count=i*4;
     for(const m of meshes){m.instanceMatrix.needsUpdate=true;if(m.instanceColor)m.instanceColor.needsUpdate=true;}
   }
-  return {update,clear:()=>{sim.clear();for(const m of meshes)m.count=0;},physicsStep:sim.physicsStep,sim};
+  return {update,advance(dt,player,renderDistance,signalTime,visibleDistance){
+    sim.update(dt,player,radiusFor(renderDistance),signalTime,visibleDistance);
+  },clear:()=>{sim.clear();for(const m of meshes)m.count=0;},physicsStep:sim.physicsStep,sim};
 }

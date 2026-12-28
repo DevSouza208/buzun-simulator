@@ -1,46 +1,46 @@
-import {createNpcTraffic} from './npc-traffic-render.js?v=0.0.141';
-import {contactShade} from './shading.js?v=0.0.141';
-import { calmFraming, bodyMotion, bodyPivotOffset, chaseMotion, chaseVertical } from './comfort.js?v=0.0.141';
-import {seafrontMaterials} from './seafront-materials.js?v=0.0.141';
-import {bindGraphics,createGraphics} from './graphics.js?v=0.0.141';
-import {bindMainMenu} from './menu.js?v=0.0.141';
-import {createEngineSmoke} from './engine-smoke.js?v=0.0.141';
-import {createCondition,humpAtAxle,immobilize} from './vehicle-condition.js?v=0.0.141';
-import {createImpactAudio} from './impact-audio.js?v=0.0.141';
-import { attachVehicleLights } from './vehicle-lights.js?v=0.0.141';
-import {attachWalks} from './walk-network.js?v=0.0.141';
+import {createNpcTraffic} from './npc-traffic-render.js?v=0.0.142';
+import {contactShade} from './shading.js?v=0.0.142';
+import { calmFraming, bodyMotion, bodyPivotOffset, chaseMotion, chaseVertical } from './comfort.js?v=0.0.142';
+import {seafrontMaterials} from './seafront-materials.js?v=0.0.142';
+import {bindGraphics,createGraphics} from './graphics.js?v=0.0.142';
+import {bindMainMenu} from './menu.js?v=0.0.142';
+import {createEngineSmoke} from './engine-smoke.js?v=0.0.142';
+import {createCondition,humpAtAxle,immobilize} from './vehicle-condition.js?v=0.0.142';
+import {createImpactAudio} from './impact-audio.js?v=0.0.142';
+import { attachVehicleLights } from './vehicle-lights.js?v=0.0.142';
+import {attachWalks} from './walk-network.js?v=0.0.142';
 import * as THREE from 'https://cdn.jsdelivr.net/npm/three@0.180.0/build/three.module.js';
-import { createKitCar, disposeCar } from './kit-car.js?v=0.0.141';
-import { DEFAULT_VEHICLE, PROTOTYPE_VEHICLE } from './vehicle-catalog.js?v=0.0.141';
-import { bindGarage } from './garage.js?v=0.0.141';
-import { createCar } from './car.js?v=0.0.141';
-import { createInput } from './input.js?v=0.0.141';
-import { createTerrain } from './terrain.js?v=0.0.141';
-import { createTrafficLayout } from './traffic.js?v=0.0.141';
-import { createCityLayout, indexCity, stopAtBuilding, cityGroundHeight, collidesWithCity } from './city-layout.js?v=0.0.141';
-import { createCity } from './city.js?v=0.0.141';
-import { createRoads } from './roads.js?v=0.0.141';
-import { SPAWN as TEST_SPAWN, elevation as testElevation, terrainHeight as testTerrainHeight, drivingHeight as testDrivingHeight } from './world.js?v=0.0.141';
-import { sampleVehicleGround } from './vehicle-ground.js?v=0.0.141';
-import { CHUNK_SIZE,chunkAt,pumpChunkStreams } from './chunks.js?v=0.0.141';
-import { bindSettings, getRenderDistance, getControls, getAudioSettings, getInvertCameraX } from './settings.js?v=0.0.141';
-import { createVehicleState, steeringLimit, stepVehicle, MAX_FORWARD_SPEED, forwardSpeedLimit, reverseSpeedLimit, FIXED_STEP, gameKphToWorldKph, selectGear, GEARS } from './driving.js?v=0.0.141';
-import { getBindings,bindingLabel,findBinding,activeGamepad,actionValue,gamepadValue } from './bindings.js?v=0.0.141';
-import { bindGearSelector } from './gear-controls.js?v=0.0.141';
-import { createEngineAudio } from './engine-audio.js?v=0.0.141';
-import { createFixedClock, createFrameMeter, chaseFraming, createTravelMeter } from './frame-timing.js?v=0.0.141';
+import { createKitCar, disposeCar } from './kit-car.js?v=0.0.142';
+import { DEFAULT_VEHICLE, PROTOTYPE_VEHICLE } from './vehicle-catalog.js?v=0.0.142';
+import { bindGarage } from './garage.js?v=0.0.142';
+import { createCar } from './car.js?v=0.0.142';
+import { createInput } from './input.js?v=0.0.142';
+import { createTerrain } from './terrain.js?v=0.0.142';
+import { createTrafficLayout } from './traffic.js?v=0.0.142';
+import { createCityLayout, indexCity, stopAtBuilding, cityGroundHeight, collidesWithCity } from './city-layout.js?v=0.0.142';
+import { createCity } from './city.js?v=0.0.142';
+import { createRoads } from './roads.js?v=0.0.142';
+import { SPAWN as TEST_SPAWN, elevation as testElevation, terrainHeight as testTerrainHeight, drivingHeight as testDrivingHeight } from './world.js?v=0.0.142';
+import { sampleVehicleGround } from './vehicle-ground.js?v=0.0.142';
+import { CHUNK_SIZE,chunkAt,pumpChunkStreams } from './chunks.js?v=0.0.142';
+import { bindSettings, getRenderDistance, getControls, getAudioSettings, getInvertCameraX } from './settings.js?v=0.0.142';
+import { createVehicleState, steeringLimit, stepVehicle, MAX_FORWARD_SPEED, forwardSpeedLimit, reverseSpeedLimit, FIXED_STEP, gameKphToWorldKph, selectGear, GEARS } from './driving.js?v=0.0.142';
+import { getBindings,bindingLabel,findBinding,activeGamepad,actionValue,gamepadValue } from './bindings.js?v=0.0.142';
+import { bindGearSelector } from './gear-controls.js?v=0.0.142';
+import { createEngineAudio } from './engine-audio.js?v=0.0.142';
+import { createFixedClock, createFrameMeter, chaseFraming, createTravelMeter } from './frame-timing.js?v=0.0.142';
 
-import { SEA_LEVEL, officialColorAt, readMapSelection } from './official-map.js?v=0.0.141';
-import { getOfficialNetwork, getRoadMapSpawn, canDriveRoadMap, stopAtRoadMapBoundary } from './official-roads.js?v=0.0.141';
-import {createEdits,readEdits,emptyEdits,storageKey} from './map-edits.js?v=0.0.141';
-import {bindEditor} from './editor.js?v=0.0.141';
-import {beachfrontLots,officialCityElevation,officialCityTerrainHeight} from './official-city-layout.js?v=0.0.141';
-import { createOfficialRoadRender } from './official-road-render.js?v=0.0.141';
-import { bindNavigationMap } from './navigation-map.js?v=0.0.141';
-import { bindMapPicker } from './map-picker.js?v=0.0.141';
-import { createDayClock } from './day-night.js?v=0.0.141';
-import { createSkyRenderer } from './sky-render.js?v=0.0.141';
-import { bindDebugTerminal } from './debug-terminal.js?v=0.0.141';
+import { SEA_LEVEL, officialColorAt, readMapSelection } from './official-map.js?v=0.0.142';
+import { getOfficialNetwork, getRoadMapSpawn, canDriveRoadMap, stopAtRoadMapBoundary } from './official-roads.js?v=0.0.142';
+import {createEdits,readEdits,emptyEdits,storageKey} from './map-edits.js?v=0.0.142';
+import {bindEditor} from './editor.js?v=0.0.142';
+import {beachfrontLots,officialCityElevation,officialCityTerrainHeight} from './official-city-layout.js?v=0.0.142';
+import { createOfficialRoadRender } from './official-road-render.js?v=0.0.142';
+import { bindNavigationMap } from './navigation-map.js?v=0.0.142';
+import { bindMapPicker } from './map-picker.js?v=0.0.142';
+import { createDayClock } from './day-night.js?v=0.0.142';
+import { createSkyRenderer } from './sky-render.js?v=0.0.142';
+import { bindDebugTerminal } from './debug-terminal.js?v=0.0.142';
 
 const selection=readMapSelection(location.search);
 const official=selection.id==='official';
@@ -175,6 +175,7 @@ function applyAudioSettings(next) {
 }
 applyAudioSettings(audioSettings);
 let paused=false,loadingWorld=true,mapPadDown=false;
+const gearQueue=[];
 let gearFeedbackTimer;
 const gearControls=bindGearSelector($('gear-selector'),requestGear);
 const controls = getControls();
@@ -237,7 +238,7 @@ const settings = bindSettings({
 });
 
 function pauseGame(){
-  braking=false;paused=true;input.releaseAll();pointer=null;
+  braking=false;paused=true;input.releaseAll();pointer=null;gearQueue.length=0;
   clock.reset();frameMeter.reset();travelMeter.reset();
 }
 function resumeGame(){
@@ -301,7 +302,7 @@ const loadingTips=[
 ];
 let loadingStarted=performance.now(),loadingTipIndex=0;
 function beginLoading(){
-  loadingWorld=true;input.releaseAll();clock.reset();travelMeter.reset();frameMeter.reset();
+  loadingWorld=true;input.releaseAll();gearQueue.length=0;clock.reset();travelMeter.reset();frameMeter.reset();
   loadingStarted=performance.now();
   loadingTipIndex=(loadingTipIndex+1)%loadingTips.length;
   $('loading-tip').textContent=loadingTips[loadingTipIndex];
@@ -461,11 +462,22 @@ function hud() {
   $('speed-bar').parentElement.title='Máxima: '+Math.round(speedLimit)+' km/h';
 }
 let pendingTouchGear=null;
-function requestGear(gear,requireBrake=true) {
+function enqueueGear(command){
+  gearQueue.push(command);
+  // A amostra do gamepad pode ter o timestamp do RAF, ligeiramente
+  // anterior ao de um clique já recebido; mantém a ordem cronológica.
+  gearQueue.sort((a,b)=>a.at-b.at);
+}
+function requestGear(gear,requireBrake=true,at=performance.now()) {
+  if(paused||loadingWorld||condition.broken)return false;
+  enqueueGear({gear,requireBrake,brakePressed:input.brakeHeld(),at,player});
+  return true;
+}
+function applyGear(gear,requireBrake=true,brakePressed=input.brakeHeld()) {
   if(paused||loadingWorld||condition.broken)return false;
   const feedback=$('gear-feedback');
   clearTimeout(gearFeedbackTimer);
-  if(requireBrake&&gear!==player.gear&&!input.brakeHeld()){
+  if(requireBrake&&gear!==player.gear&&!brakePressed){
     feedback.textContent='Pressione o freio para trocar de marcha.';
     feedback.hidden=false;
     gearFeedbackTimer=setTimeout(()=>{feedback.hidden=true;},2500);
@@ -489,8 +501,17 @@ function requestGear(gear,requireBrake=true) {
   }
   return true;
 }
-function shiftGear(step){
-  requestGear(GEARS[Math.max(0,Math.min(GEARS.length-1,GEARS.indexOf(player.gear)+step))]);
+function shiftGear(step,at=performance.now()){
+  if(paused||loadingWorld||condition.broken)return;
+  enqueueGear({step,requireBrake:true,brakePressed:input.brakeHeld(),at,player});
+}
+function applyQueuedGears(at){
+  while(gearQueue.length&&gearQueue[0].at<=at+1e-6){
+    const command=gearQueue.shift();
+    if(command.player!==player)continue;
+    const gear=command.gear??GEARS[Math.max(0,Math.min(GEARS.length-1,GEARS.indexOf(player.gear)+command.step))];
+    applyGear(gear,command.requireBrake,command.brakePressed);
+  }
 }
 let signalMode=null,signalAudio=null,signalNext=0,signalPhase=false;
 const signals=document.querySelectorAll('.vehicle-panel [data-vehicle]:not([data-vehicle=headlight])');
@@ -566,7 +587,7 @@ function setHorn(active){
 }
 window.addEventListener('blur',()=>setHorn(false));
 document.addEventListener('visibilitychange',()=>{if(document.hidden)setHorn(false);});
-function performAction(action){
+function performAction(action,at=performance.now()){
   if(paused||loadingWorld)return;
   if(['signalLeft','signalRight','hazard'].includes(action))toggleSignal(action);
   else if(action==='camera')toggleCamera();
@@ -574,9 +595,9 @@ function performAction(action){
   else if(action==='settings')settings.open();
   else if(action==='map')navigationMap.open();
   else if(action==='terminal')terminal.open();
-  else if(action==='gearPrevious')shiftGear(-1);
-  else if(action==='gearNext')shiftGear(1);
-  else if(/^gear[DNPR]$/.test(action))requestGear(action.at(-1));
+  else if(action==='gearPrevious')shiftGear(-1,at);
+  else if(action==='gearNext')shiftGear(1,at);
+  else if(/^gear[DNPR]$/.test(action))requestGear(action.at(-1),true,at);
 }
 function syncBindingHints(){
   const hint=id=>bindings.keyboard[id]?.filter(Boolean).map(bindingLabel).join('/')||'—';
@@ -649,8 +670,9 @@ for (const type of ['pointerup', 'pointercancel', 'lostpointercapture']) {
   });
 }
 window.addEventListener('mouseup',event=>{if(pointer?.type==='mouse'&&pointer.button===event.button)pointer=null;});
-window.addEventListener('blur', () => { pointer = null; });
+window.addEventListener('blur', () => { pointer = null; gearQueue.length=0; });
 document.addEventListener('visibilitychange', () => {
+  gearQueue.length=0;
   clock.reset();
   frameMeter.reset();
   travelMeter.reset();
@@ -746,42 +768,48 @@ function frame(now) {
     requestAnimationFrame(frame);
     return;
   }
-  const ctrl=input.read(dt);
-  if(pendingTouchGear&&(pendingTouchGear.vehicleState!==player||condition.broken))pendingTouchGear=null;
-  if(pendingTouchGear){
-    if(Math.abs(player.speed)<=.15){
-      const gear=pendingTouchGear.gear;
-      pendingTouchGear=null;
-      player.speed=0;
-      requestGear(gear,false);
-    }else{
-      ctrl.throttle=0;
-      ctrl.brake=1;
-    }
-  }
-  braking=ctrl.brake>.02;
+  const ctrl=input.read(dt,now);
   setHorn(!!ctrl.horn);
-  if(ctrl.gearStep)shiftGear(ctrl.gearStep);
-  for(const action of ctrl.actions??[])performAction(action);
+  if(ctrl.gearStep)shiftGear(ctrl.gearStep,now);
+  for(const action of ctrl.actions??[])performAction(action,now);
   if(paused||loadingWorld){pumpWorld();renderScene();requestAnimationFrame(frame);return;}
-  yawOrbit=THREE.MathUtils.clamp(yawOrbit+(invertCameraX?1:-1)*ctrl.orbit*1.92*dt,-2.2,2.2);
-  // Mesmo a 5 FPS, cada quadro processa os 0,2 segundos de física.
-  // Antes o teto de 0,1 s descartava parte do tempo real do jogador.
   const distanceBefore=player.distance;
-  let rollDistance=0;
+  let rollDistance=0,simulatedSeconds=0;
   const limit=forwardSpeedLimit(vehicle);
-  const drive={...ctrl,throttle:ctrl.throttle*condition.power};
-  clock.advance(elapsed,step=>{
-    const steering=input.advanceSteering(ctrl,step,player.speed);
+  const signalStart=officialRoadRender?.signalTime??0;
+  const drive={...ctrl};
+  clock.advance(elapsed,(step,offset)=>{
+    simulatedSeconds+=step;
+    const at=now+offset*1000;
+    applyQueuedGears(at);
+    const command=input.driveAt(at,step);
+    let throttle=command.throttle,brake=command.brake;
+    if(pendingTouchGear&&(pendingTouchGear.vehicleState!==player||condition.broken))pendingTouchGear=null;
+    if(pendingTouchGear){
+      if(Math.abs(player.speed)<=.15){
+        const gear=pendingTouchGear.gear;
+        pendingTouchGear=null;player.speed=0;
+        applyGear(gear,false);
+      }else{throttle=0;brake=1;}
+    }
+    const steering=input.advanceSteering(command,step,player.speed);
+    drive.throttle=throttle*condition.power;
+    drive.brake=brake;
     drive.steer=steering.steer;
     drive.padAssist=steering.padAssist;
+    braking=brake>.02;
+    yawOrbit=THREE.MathUtils.clamp(yawOrbit+(invertCameraX?1:-1)*command.orbit*1.92*step,-2.2,2.2);
+    const trafficStep=()=>{
+      npcTraffic?.advance(step,player,renderDistance,signalStart+simulatedSeconds,renderDistance*CHUNK_SIZE);
+      return npcTraffic?.physicsStep(player,step,npcPositionValid)??0;
+    };
     if(condition.broken){
       if(graphics.traffic){
         const previous={x:player.x,z:player.z,yaw:player.yaw,distance:player.distance};
         stepVehicle(player,{},step,0,false);
         if((official&&stopAtRoadMapBoundary(player,previous,officialNetwork))||stopAtBuilding(player,previous,cityIndex))
           player.impactVx=player.impactVz=player.impactSpin=0;
-        npcTraffic?.physicsStep(player,step,npcPositionValid);
+        trafficStep();
       }
       suspensionPose=bodyMotion(suspension,player,step,groundPose,graphics.suspension);
       advanceCamera(step);
@@ -797,7 +825,7 @@ function frame(now) {
       stopAtBuilding(player,previous,cityIndex);
     if(staticHit)player.impactVx=player.impactVz=player.impactSpin=0;
     else rollDistance+=rollingSpeed*step;
-    const npcImpact=graphics.traffic?(npcTraffic?.physicsStep(player,step,npcPositionValid)??0):0;
+    const npcImpact=graphics.traffic?trafficStep():0;
     const impact=Math.max(staticHit?kph:0,npcImpact);
     const hit=staticHit||npcImpact>0;
     if(impact>=4){
@@ -806,7 +834,7 @@ function frame(now) {
       vibrateImpact(impact);
       playImpact(engineAudio.context,impact,audioSettings.car/100);
     }
-    const pushing=player.gear==='D'&&player.speed>=limit*.985&&ctrl.throttle>.85&&ctrl.brake<.02;
+    const pushing=player.gear==='D'&&player.speed>=limit*.985&&throttle>.85&&brake<.02;
     const hump=official&&!hit?humpAtAxle(player,officialNetwork.humpIndex):null;
     if(condition.step(step,kph,pushing,hump))playImpact(engineAudio.context,kph,audioSettings.car/100,true);
     if(condition.broken){
@@ -822,17 +850,17 @@ function frame(now) {
     suspensionPose=bodyMotion(suspension,player,step,surface,graphics.suspension);
     advanceCamera(step);
   });
-  const actualSpeed=travelMeter.sample(elapsed,player.distance-distanceBefore);
+  const actualSpeed=travelMeter.sample(simulatedSeconds,Math.max(0,player.distance-distanceBefore));
   if (actualSpeed!=null) measuredKph=actualSpeed;
   if (Math.abs(player.speed)<.025&&Math.hypot(player.impactVx??0,player.impactVz??0)<.04) {
     measuredKph=0;
     travelMeter.reset();
   }
-  testRoadRender?.tick(dt);
-  officialRoadRender?.tick(dt);
+  testRoadRender?.tick(simulatedSeconds);
+  officialRoadRender?.tick(simulatedSeconds);
   npcTraffic?.update(dt,player,renderDistance,officialRoadRender.signalTime,graphics.traffic,nightAmount,renderDistance*CHUNK_SIZE);
   tickSignal();
-  engineAudio.update({vehicle,gear:player.gear,speedKph:Math.abs(player.speed*3.6),grade:groundPose.grade,maxKph:vehicle.performance?.maxKph,throttle:graphics.smoothDrive && (player.gear==="D"||player.gear==="R") ? (player.pedal??0) : ctrl.throttle,brake:ctrl.brake,health:condition.health,paused:condition.broken});
+  engineAudio.update({vehicle,gear:player.gear,speedKph:Math.abs(player.speed*3.6),grade:groundPose.grade,maxKph:vehicle.performance?.maxKph,throttle:graphics.smoothDrive && (player.gear==="D"||player.gear==="R") ? (player.pedal??0) : drive.throttle,brake:drive.brake,health:condition.health,paused:condition.broken});
   dayClock.advance(elapsed);
   monitorRendering(elapsed);
   updateScene(dt,rollDistance);

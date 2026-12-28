@@ -1,6 +1,6 @@
 {
   "name": "buzun-simulator",
-  "version": "0.0.141",
+  "version": "0.0.142",
   "private": true,
   "type": "module",
   "description": "Buzun — protótipo de direção 3D.",
