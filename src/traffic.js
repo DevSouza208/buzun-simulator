@@ -1,6 +1,6 @@
 // Sinalização declarativa por acesso, compartilhada por pintura e semáforo.
-import { ROADS,JUNCTIONS,roadLength,pointOnSegment,pointOnRoad,sampleRoadRange,roadFootprints,ROAD_SAMPLE_STEP } from './world.js?v=0.0.144';
-import { indexFootprints,ribbonPolygons,intersectConvex,isCovered } from './road-surface.js?v=0.0.144';
+import { ROADS,JUNCTIONS,roadLength,pointOnSegment,pointOnRoad,sampleRoadRange,roadFootprints,ROAD_SAMPLE_STEP } from './world.js?v=0.0.145';
+import { indexFootprints,ribbonPolygons,intersectConvex,isCovered } from './road-surface.js?v=0.0.145';
 export const CROSSWALK_DEPTH=2.8;
 export const STOP_GAP=1.0;
 export const STOP_LINE_WIDTH=.22;
@@ -105,6 +105,14 @@ export function createTrafficLayout(roads=ROADS,junctions=JUNCTIONS){
 // Semáforo do cruzamento: vias opostas da mesma rua podem avançar juntas.
 // Cada outra via fica vermelha. Amarelo e intervalo de vermelho total.
 export function phaseAt(plan,time,timing=SIGNAL_TIMING){
+  if(plan.midblock){
+    // 32 s de verde, 3 s de amarelo, 1 s de segurança e 12 s de travessia.
+    const t=((time+plan.offset)%48+48)%48;
+    if(t<32)return {group:plan.groups[0],state:'green'};
+    if(t<35)return {group:plan.groups[0],state:'yellow'};
+    if(t<36||t>=47)return {group:null,state:'red'};
+    return {group:plan.groups[1],state:'green'};
+  }
   const duration=timing.green+timing.yellow+timing.allRed;
   const cycle=duration*plan.groups.length;
   const t=((time+plan.offset)%cycle+cycle)%cycle;

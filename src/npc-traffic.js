@@ -1,13 +1,13 @@
 // Pure traffic network and bounded simulator. Distances are world metres;
 // limits are authored in dashboard km/h, converted to metric m/s.
-import {pointAtRoad} from './official-roads.js?v=0.0.144';
-import {chunkAt,chunkKey} from './chunks.js?v=0.0.144';
-import {pointInConvex,intersectConvex} from './road-surface.js?v=0.0.144';
-import {rectangle} from './city-layout.js?v=0.0.144';
-import {lightAt} from './traffic.js?v=0.0.144';
-import {gameKphToWorldKph,worldKphToGameKph} from './driving.js?v=0.0.144';
+import {pointAtRoad} from './official-roads.js?v=0.0.145';
+import {chunkAt,chunkKey} from './chunks.js?v=0.0.145';
+import {pointInConvex,intersectConvex} from './road-surface.js?v=0.0.145';
+import {rectangle} from './city-layout.js?v=0.0.145';
+import {lightAt} from './traffic.js?v=0.0.145';
+import {gameKphToWorldKph,worldKphToGameKph} from './driving.js?v=0.0.145';
 
-import {collisionBody,bodyPosition,resolveVehicleContact} from './vehicle-collision.js?v=0.0.144';
+import {collisionBody,bodyPosition,resolveVehicleContact} from './vehicle-collision.js?v=0.0.145';
 
 const clamp=(v,a,b)=>Math.max(a,Math.min(b,v));
 const mix=(a,b,t)=>a+(b-a)*t;
@@ -105,8 +105,16 @@ export function buildTrafficGraph(network){
         for(let j=1;j<stations.length;j++){
           const startS=stations[j-1],endS=stations[j],length=Math.abs(endS-startS);
           const lane={id:r.id+':'+dir+':'+index+':'+j,kind:'lane',road:r,dir,index,startS,endS,length,offset,
-            limit:world(TRAFFIC_LIMITS[r.kind]??30),next:[],humps:[]};
+            limit:world(TRAFFIC_LIMITS[r.kind]??30),next:[],humps:[],crosswalkSignals:[]};
           for(const h of network.humps??[])if(h.roadId===r.id&&h.s>=Math.min(startS,endS)&&h.s<=Math.max(startS,endS))lane.humps.push((h.s-startS)*dir);
+          for(const c of network.midblockCrossings??[]){
+            if(c.roadId!==r.id||c.control!=='signal')continue;
+            const stopS=c.approaches.find(a=>a.dir===dir)?.stopS;
+            const t=(stopS-startS)*dir-CAR_LENGTH/2-.35;
+            if(t>=0&&t<length&&(c.s-startS)*dir<length)
+              lane.crosswalkSignals.push({id:c.id,plan:c.plan,group:c.group,t});
+          }
+          lane.crosswalkSignals.sort((a,b)=>a.t-b.t);
           if(Number.isFinite(r.stopS)&&r.stopS>=Math.min(startS,endS)&&r.stopS<=Math.max(startS,endS))lane.stopAt=(r.stopS-startS)*dir;
           lanes.push(lane);add(byRoad,r.id,lane);
           if(previous)previous.next.push({to:lane,turn:0});
@@ -212,7 +220,7 @@ export function createTrafficSimulation(graph,{maxCars=24,random=Math.random}={}
     const normal=list.filter(e=>!e.optional),optional=list.filter(e=>e.optional);
     const choices=optional.length&&normal.length?(random()<.14?optional:normal):list;
     car.planned=choices.length?choices[Math.floor(random()*choices.length)]:null;
-    car.intent=null;car.approachAt=null;car.prepared=false;car.signalCheck=null;
+    car.intent=null;car.approachAt=null;car.prepared=false;car.signalCheck=null;car.crosswalkCheck=null;
     return car.planned;
   }
   function pose(car){
@@ -362,7 +370,7 @@ export function createTrafficSimulation(graph,{maxCars=24,random=Math.random}={}
     const l=car.lane,remain=l.length-car.t,adj=l.adjacent??[];
     if(l.kind!=='lane'||l.road.oneWay||car.change||car.intent||car.cooldown>0||!adj.length)return;
     if(remain<Math.max(28,car.speed*(CHANGE_DURATION+SIGNAL_LEAD+1)))return;
-    if(car.t<8)return;
+    if(car.t<8||l.crosswalkSignals?.some(c=>c.t>=car.t&&c.t-car.t<Math.max(65,car.speed*4)))return;
     let to=null,edge=null;
     // Pick only the immediate manoeuvre, never a destination or full route.
     // Plan one junction ahead and keep the chosen manoeuvre while changing.
@@ -399,12 +407,26 @@ export function createTrafficSimulation(graph,{maxCars=24,random=Math.random}={}
     }
     const intent=car.intent;if(!intent)return;
     intent.elapsed+=h;
-    if(intent.elapsed>5||car.lane.length-car.t<Math.max(25,car.speed*(CHANGE_DURATION+1))){
+    if(intent.elapsed>5||car.lane.length-car.t<Math.max(25,car.speed*(CHANGE_DURATION+1))||car.lane.crosswalkSignals?.some(c=>c.t>=car.t&&c.t-car.t<Math.max(25,car.speed*(CHANGE_DURATION+1)))){
       car.intent=null;car.cooldown=2;return;
     }
     if(intent.elapsed>=SIGNAL_LEAD&&laneChangeSafe(car,intent.to,player)){
       car.change={to:intent.to,edge:intent.edge,elapsed:0,duration:CHANGE_DURATION};car.intent=null;
     }
+  }
+  function crossingStop(car,signalTime){
+    const crossing=car.lane.crosswalkSignals?.find(c=>c.t>=car.t-1e-6);
+    if(!crossing){car.crosswalkCheck=null;return Infinity;}
+    const remain=Math.max(0,crossing.t-car.t),state=lightAt(crossing.plan,crossing.group,signalTime);
+    if(car.crosswalkCheck!==crossing.id)car.crosswalkCheck=null;
+    const checkDistance=Math.max(14,car.speed**2/(2*car.profile.brake)+car.speed*.45+3);
+    if(state==='red'||car.speed<.5)car.crosswalkCheck=null;
+    if(state==='green'){
+      if(remain<=checkDistance&&car.speed>.5)car.crosswalkCheck=crossing.id;
+      return Infinity;
+    }
+    if(state==='yellow'&&car.crosswalkCheck===crossing.id)return Infinity;
+    return remain;
   }
   function targetSpeed(car,player,signalTime){
     const lane=car.lane,remain=lane.length-car.t,edge=car.planned,profile=car.profile;
@@ -428,6 +450,7 @@ export function createTrafficSimulation(graph,{maxCars=24,random=Math.random}={}
       stop=Math.max(0,atStop-car.t);
     else if(!allowed(car,edge,signalTime,player,true))stop=Math.max(0,remain-2.6);
     else desired=Math.min(desired,Math.sqrt((edge.to.entryLimit??edge.to.limit)**2+2*profile.brake*Math.max(0,remain-1)));
+    stop=Math.min(stop,crossingStop(car,signalTime));
     if(Number.isFinite(stop))desired=Math.min(desired,Math.sqrt(2*profile.brake*stop));
     // Local following and player detection: use forward projection instead of
     // braking for vehicles travelling in the adjacent lane.
@@ -463,7 +486,7 @@ export function createTrafficSimulation(graph,{maxCars=24,random=Math.random}={}
     for(const car of cars){
       if(car.crash){car.stalled=car.speed<.2?car.stalled+h:0;continue;}
       car.prev={x:car.x,z:car.z,yaw:car.yaw};
-      const prior={lane:car.lane,t:car.t,planned:car.planned,change:car.change?{...car.change}:null,intent:car.intent?{...car.intent}:null,stopTimer:car.stopTimer,stopSatisfied:car.stopSatisfied,prepared:car.prepared,approachAt:car.approachAt,cooldown:car.cooldown,signalCheck:car.signalCheck};
+      const prior={lane:car.lane,t:car.t,planned:car.planned,change:car.change?{...car.change}:null,intent:car.intent?{...car.intent}:null,stopTimer:car.stopTimer,stopSatisfied:car.stopSatisfied,prepared:car.prepared,approachAt:car.approachAt,cooldown:car.cooldown,signalCheck:car.signalCheck,crosswalkCheck:car.crosswalkCheck};
       car.cooldown=Math.max(0,car.cooldown-h);
       car.decision-=h;
       // Do not wait for the random lane-change timer when a junction

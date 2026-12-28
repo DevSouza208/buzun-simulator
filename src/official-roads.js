@@ -1,16 +1,16 @@
-import {canalDistance} from './canal-avenues.js?v=0.0.144';
-import {EAST,plaza} from './diagonal.js?v=0.0.144';
-import {AXIS,LENGTH,ISLAND,LANE,WALK,breaks,gardens,medianReturns} from './boulevard.js?v=0.0.144';
+import {canalDistance} from './canal-avenues.js?v=0.0.145';
+import {EAST,plaza} from './diagonal.js?v=0.0.145';
+import {AXIS,LENGTH,ISLAND,LANE,WALK,breaks,gardens,medianReturns} from './boulevard.js?v=0.0.145';
 // Boulevard and beachfront promenade.
 // Independent of WebGL. The index contains only vector geometry, never
 // millions of world cells; fine triangulation is generated per active chunk.
-import {curbHeight,curbWalls} from './curbs.js?v=0.0.144';
-import {coastalGraph,PROMENADE,END} from './orla.js?v=0.0.144';
-import { CHUNK_SIZE, chunkAt,chunkKey } from './chunks.js?v=0.0.144';
-import { MAP_SIZE, HALF_MAP, SEA_LEVEL, OFFICIAL_SPAWNS, officialElevation, officialTerrainHeight, constrainCoast, coastDistance, isOfficialLand, canDriveOfficial, stopAtOfficialBoundary } from './official-map.js?v=0.0.144';
+import {curbHeight,curbWalls} from './curbs.js?v=0.0.145';
+import {coastalGraph,PROMENADE,END} from './orla.js?v=0.0.145';
+import { CHUNK_SIZE, chunkAt,chunkKey } from './chunks.js?v=0.0.145';
+import { MAP_SIZE, HALF_MAP, SEA_LEVEL, OFFICIAL_SPAWNS, officialElevation, officialTerrainHeight, constrainCoast, coastDistance, isOfficialLand, canDriveOfficial, stopAtOfficialBoundary } from './official-map.js?v=0.0.145';
 
-import { urbanBaseElevation,officialDistrictAt } from './official-urban.js?v=0.0.144';
-import { ribbonPolygons,isCovered,pointInConvex,indexFootprints,surfaceTiles,meshFromTiles,intersectConvex,polygonArea,subtractConvex } from './road-surface.js?v=0.0.144';
+import { urbanBaseElevation,officialDistrictAt } from './official-urban.js?v=0.0.145';
+import { ribbonPolygons,isCovered,pointInConvex,indexFootprints,surfaceTiles,meshFromTiles,intersectConvex,polygonArea,subtractConvex } from './road-surface.js?v=0.0.145';
 
 export const ROAD_TYPES=Object.freeze({
   diagonal:{width:21,lanes:3,laneWidth:3.5,sidewalk:7},
@@ -277,6 +277,10 @@ function installResidentialHumps(network){
     for(const off of [-halfLength*.62,0,halfLength*.62])
       for(const e of band(road,s+off-.19,s+off+.19,-half+.28,half-.28))put(humpPaint,e);
   }
+  // Travessias escolhidas recebem uma lombada física separada da pintura zebra.
+  for(const crossing of network.midblockCrossings??[]){
+    if(crossing.control==='hump')addHump(crossing.road,crossing.humpS);
+  }
   for(const road of roads){
     if(Number.isFinite(road.humpS))addHump(road,road.humpS);
     if(road.kind!=='local'&&road.kind!=='neighborhood')continue;
@@ -444,7 +448,7 @@ export function createOfficialNetwork(){
     put(asphalt,disk(node,halfWidth+5,"node-"+node.id));
     put(sidewalk,disk(node,outerWidth+5,"sidewalk"));
   }
-  const approaches=[],plans=[],crossings=new Map();
+  const approaches=[],plans=[],crossings=new Map(),midblockCrossings=[];
   const [west,east,inland,,northwest,tip]=roads;
   put(sidewalk,{roadId:'sidewalk',polygon:plaza});
   // The three unfinished endpoints are real two-way turning bays.
@@ -465,12 +469,50 @@ export function createOfficialNetwork(){
   // Praça da Luz: apenas travessias transversais nas aproximações.
   west.markStart=13;tip.markEnd=Math.min(tip.markEnd,tip.length-13);
   inland.markEnd=LENGTH-40;
+  // Travessias avulsas: controles escolhidos por localização, não aleatórios.
+  // Os dois sentidos de um mesmo farol compartilham a mesma fase.
+  function midblockCrossing(road,s,requested){
+    const id='crosswalk:'+road.id+':'+s,half=road.width/2;
+    const crossing={id,road,roadId:road.id,s,control:'plain'};
+    midblockCrossings.push(crossing);
+    if(requested==='plain'||s<road.markStart+20||s>road.markEnd-20)return;
+    const clear=offset=>checkClear(asphalt,road,s+offset);
+    if(![-9,-5,0,5,9].every(clear))return;
+    if(requested==='hump'){
+      // Uma única lombada próxima (6 m), mantendo a zebra legível.
+      crossing.control='hump';crossing.humpS=s-6;
+      return;
+    }
+    const positions=[];
+    for(const dir of [1,-1]){
+      const stopS=s-dir*3.1,p=pointAtRoad(road,stopS);
+      let signal=null;
+      for(let margin=.8;margin<=road.sidewalk+1;margin+=.4){
+        const q=across(p,dir*(half+margin));
+        if(!covered(asphalt,q.x,q.z)){signal={...q,ox:-p.tx*dir,oz:-p.tz*dir};break;}
+      }
+      if(!signal)return;
+      positions.push({dir,stopS,signal});
+    }
+    const group=id+':vehicles';
+    const plan={id,groups:[group,id+':pedestrians'],offset:Math.round(s/9)%48,midblock:true};
+    crossing.control='signal';crossing.plan=plan;crossing.group=group;crossing.approaches=positions;
+    plans.push(plan);
+    for(const {dir,stopS,signal} of positions){
+      const laneWidth=road.laneWidth??road.width/(2*road.lanes);
+      const inner=half-road.lanes*laneWidth;
+      for(const e of band(road,stopS-.11,stopS+.11,
+        dir>0?inner+.12:-half+.22,dir>0?half-.22:-inner-.12))put(paint,e);
+      putPoint(signalIndex,{...signal,nodeId:id,groupId:group});
+    }
+  }
   for(const s of breaks){
     const p=pointAtRoad(inland,s);
     for(const side of [-1,1])
       addCurbCut(crossings,across(p,side*(inland.width/2+1.5)),p,1.8,2.2);
     for(let offset=-9;offset<9;offset+=.85)
       for(const stripe of band(inland,s-1.6,s+1.6,offset,offset+.43))put(paint,stripe);
+    midblockCrossing(inland,s,s===205?'signal':s===395?'hump':'plain');
   }
   for(let x=-700;x<=700;x+=140){
     if(Math.abs(x-EAST)<48)continue;
@@ -482,6 +524,7 @@ export function createOfficialNetwork(){
     }
     for(let z=-6.3;z<6.3;z+=.85)
       for(const stripe of band(boulevard,p.s-1.6,p.s+1.6,z,z+.43))put(paint,stripe);
+    midblockCrossing(boulevard,p.s,[-420,280].includes(x)?'signal':[-140,560].includes(x)?'hump':'plain');
   }
   for(const node of nodes){
     if(node.roads.length<3||node.roads.some(r=>r.kind==='neighborhood'))continue;
@@ -574,7 +617,7 @@ export function createOfficialNetwork(){
       }
     }
   }
-  const network={beachfront:true,crossings,garages:new Map(),nodes,roads,parents,profileIndex,profileCache,asphalt,sidewalk,segments,paint,approaches,plans,signalIndex,lampIndex,bridgeIndex,stopIndex,turnarounds,medianTurnarounds};
+  const network={beachfront:true,crossings,garages:new Map(),nodes,roads,parents,profileIndex,profileCache,asphalt,sidewalk,segments,paint,approaches,plans,signalIndex,lampIndex,bridgeIndex,stopIndex,turnarounds,medianTurnarounds,midblockCrossings};
   installResidentialHumps(network);return network;
 }
 
