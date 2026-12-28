@@ -1,13 +1,14 @@
-import {screenMaterial,screensForChunk} from './light-square.js?v=0.0.147';
-import {signMaterial,shopsForChunk} from './storefronts.js?v=0.0.147';
+import {screenMaterial,screensForChunk} from './light-square.js?v=0.0.148';
+import {signMaterial,shopsForChunk} from './storefronts.js?v=0.0.148';
 import * as THREE from 'https://cdn.jsdelivr.net/npm/three@0.180.0/build/three.module.js';
-import {frondGeometry,parasolGeometry} from './seafront-materials.js?v=0.0.147';
-import {facade} from './orla.js?v=0.0.147';
-import {props,keyOf} from './map-edits.js?v=0.0.147';
-import { accessGeometry } from './city-access.js?v=0.0.147';
-import { terrainHeight } from './world.js?v=0.0.147';
-import { landscapeChunk } from './official-landscape.js?v=0.0.147';
-import { createChunkStream, chunkKey, finiteInstanceTransform } from './chunks.js?v=0.0.147';
+import {frondGeometry,parasolGeometry} from './seafront-materials.js?v=0.0.148';
+import {facade} from './orla.js?v=0.0.148';
+import {mall,mallSignBoards} from './mall.js?v=0.0.148';
+import {props,keyOf} from './map-edits.js?v=0.0.148';
+import { accessGeometry } from './city-access.js?v=0.0.148';
+import { terrainHeight } from './world.js?v=0.0.148';
+import { landscapeChunk } from './official-landscape.js?v=0.0.148';
+import { createChunkStream, chunkKey, finiteInstanceTransform } from './chunks.js?v=0.0.148';
 
 // Modelos GLB são carregados uma vez por tipo; cada chunk usa instâncias
 // que compartilham geometria e materiais. A direção não depende da rede.
@@ -16,6 +17,41 @@ export function createCity(scene,index,{shadows=true,heightAt=terrainHeight,netw
   const unitBox=new THREE.BoxGeometry(1,1,1);
   const shopSigns=network?.beachfront?signMaterial():null;
   const screens=shopSigns?screenMaterial():null;
+  let mallSignMaterial=null;
+  function addMallSigns(chunk,lots){
+    const landmarks=lots.filter(l=>l.model.id===mall.id);
+    if(!landmarks.length)return;
+    if(!mallSignMaterial){
+      const canvas=document.createElement('canvas');canvas.width=768;canvas.height=144;
+      const ctx=canvas.getContext('2d');
+      ctx.fillStyle='#253e46';ctx.fillRect(0,0,768,144);
+      ctx.fillStyle='#71c5c0';ctx.beginPath();ctx.moveTo(24,94);
+      ctx.bezierCurveTo(53,35,86,111,120,55);ctx.lineTo(120,78);
+      ctx.bezierCurveTo(88,132,51,58,24,118);ctx.closePath();ctx.fill();
+      ctx.fillStyle='#fff5de';ctx.textAlign='left';
+      ctx.font='bold 30px sans-serif';ctx.fillText('SHOPPING',145,43);
+      ctx.font='900 76px sans-serif';ctx.fillText('ENSEADA',140,120,590);
+      const map=new THREE.CanvasTexture(canvas);map.colorSpace=THREE.SRGBColorSpace;
+      mallSignMaterial=new THREE.MeshBasicMaterial({map,side:THREE.DoubleSide});
+    }
+    const positions=[],uv=[];
+    for(const lot of landmarks){
+      const c=Math.cos(lot.yaw),s=Math.sin(lot.yaw);
+      for(const sign of mallSignBoards){
+        for(const [u,v] of [[0,0],[1,0],[1,1],[0,0],[1,1],[0,1]]){
+          const dx=(u-.5)*sign.width,x=sign.x+Math.cos(sign.yaw)*dx,z=sign.z-Math.sin(sign.yaw)*dx;
+          positions.push(lot.x+c*x+s*z,lot.base+sign.y+(v-.5)*sign.height,lot.z-s*x+c*z);
+          uv.push(u,v);
+        }
+      }
+    }
+    const geometry=new THREE.BufferGeometry();
+    geometry.setAttribute('position',new THREE.Float32BufferAttribute(positions,3));
+    geometry.setAttribute('uv',new THREE.Float32BufferAttribute(uv,2));
+    geometry.computeBoundingSphere();
+    const mesh=new THREE.Mesh(geometry,mallSignMaterial);mesh.name='shopping-enseada-signs';chunk.add(mesh);
+  }
+
   const triangle=new THREE.Shape();
   triangle.moveTo(-.5,-.5);triangle.lineTo(.5,-.5);triangle.lineTo(0,.5);triangle.closePath();
   const gable=new THREE.ExtrudeGeometry(triangle,{depth:1,bevelEnabled:false}).translate(0,0,-.5);
@@ -129,6 +165,7 @@ export function createCity(scene,index,{shadows=true,heightAt=terrainHeight,netw
       }
       if(shopSigns)shopsForChunk(chunk,lots,shopSigns,modules,network);
       if(screens)screensForChunk(chunk,lots,screens,modules);
+      addMallSigns(chunk,lots);
       for(const [shape,geometry] of Object.entries(shapes)){
         let parts=sites.filter(o=>o.shape===shape);
         parts.push(...modules.filter(o=>o.shape===shape));

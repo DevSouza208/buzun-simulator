@@ -1,17 +1,17 @@
-import {shopTerraces} from './shop-design.js?v=0.0.147';
-import {canalDistance} from './canal-avenues.js?v=0.0.147';
-import {siteParts,frontages} from './orla.js?v=0.0.147';
-import {doorLink} from './door-links.js?v=0.0.147';
-import {alleyHeight,projection} from './paving.js?v=0.0.147';
-import {coastDistance,constrainCoast} from './official-map.js?v=0.0.147';
+import {shopTerraces} from './shop-design.js?v=0.0.148';
+import {canalDistance} from './canal-avenues.js?v=0.0.148';
+import {siteParts,frontages} from './orla.js?v=0.0.148';
+import {doorLink} from './door-links.js?v=0.0.148';
+import {alleyHeight,projection} from './paving.js?v=0.0.148';
+import {coastDistance,constrainCoast} from './official-map.js?v=0.0.148';
 // Fixed metric lots for the authored road network. Low-cost CPU descriptors;
 // buildings, pads and entrances are rendered only in the active chunks.
-import {ORLA_CATALOG as CITY_MODELS} from './orla-catalog.js?v=0.0.147';
-import {rectangle,indexCity} from './city-layout.js?v=0.0.147';
-import {facadeSize,localToWorld} from './city-access.js?v=0.0.147';
-import {addCurbCut,pointAtRoad,roadTerrainElevation,isOfficialPaved} from './official-roads.js?v=0.0.147';
-import {chunkAt,chunkKey,CHUNK_SIZE} from './chunks.js?v=0.0.147';
-import {intersectConvex,pointInConvex} from './road-surface.js?v=0.0.147';
+import {ORLA_CATALOG as CITY_MODELS} from './orla-catalog.js?v=0.0.148';
+import {rectangle,indexCity} from './city-layout.js?v=0.0.148';
+import {facadeSize,localToWorld} from './city-access.js?v=0.0.148';
+import {addCurbCut,pointAtRoad,roadTerrainElevation,isOfficialPaved} from './official-roads.js?v=0.0.148';
+import {chunkAt,chunkKey,CHUNK_SIZE} from './chunks.js?v=0.0.148';
+import {intersectConvex,pointInConvex} from './road-surface.js?v=0.0.148';
 
 export const LOT_RECORD_BYTES=9;
 const PAD_MARGIN=.75,PAD_BLEND=4.5;
@@ -180,7 +180,7 @@ export function createOfficialCityIndex(lots,network,target={}){
       addCurbCut(network.garages,p,{tx:Math.cos(l.yaw),tz:-Math.sin(l.yaw)},door.width/2+.2,3);break;
     }
   }
-  for(const l of lots){indexBounds(padChunks,l.padBounds,l);l.accessBounds=polyBounds(rectangle(l.x,l.z,l.yaw,l.width+4,l.depth+26));indexBounds(index.accessChunks,l.accessBounds,l);}
+  for(const l of lots){indexBounds(padChunks,l.padBounds,l);const reach=Math.max(13,...l.model.entrances.map(d=>Math.min(30,d.approachLength??12)+1));l.accessBounds=polyBounds(rectangle(l.x,l.z,l.yaw,l.width+4,l.depth+2*reach));indexBounds(index.accessChunks,l.accessBounds,l);}
   // Resolve doors against the unmodified ground before grading their approaches.
   const terrain=(x,z)=>officialCityTerrainHeight(x,z,index,network,false);
   index.clearAccess=()=>{cache.clear();index.clearWalks?.();};

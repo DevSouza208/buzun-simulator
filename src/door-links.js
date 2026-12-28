@@ -1,9 +1,9 @@
-import {localToWorld} from './city-access.js?v=0.0.147';
-import {pointInConvex,polygonArea} from './road-surface.js?v=0.0.147';
-import {chunkAt,chunkKey} from './chunks.js?v=0.0.147';
-import {officialDrivingHeight,isOfficialPaved} from './official-roads.js?v=0.0.147';
-import {coastDistance} from './official-map.js?v=0.0.147';
-import {alleyHeight} from './paving.js?v=0.0.147';
+import {localToWorld} from './city-access.js?v=0.0.148';
+import {pointInConvex,polygonArea} from './road-surface.js?v=0.0.148';
+import {chunkAt,chunkKey} from './chunks.js?v=0.0.148';
+import {officialDrivingHeight,isOfficialPaved} from './official-roads.js?v=0.0.148';
+import {coastDistance} from './official-map.js?v=0.0.148';
+import {alleyHeight} from './paving.js?v=0.0.148';
 
 function alleyAt(index,x,z){
   const c=chunkAt(x,z);
@@ -26,7 +26,8 @@ export function doorLink(lot,door,index,network,terrain){
     return door.kind!=='garage'&&alleyAt(index,p.x,p.z).length?'alley':null;
   }
   let end=null;
-  for(let i=0;i<=60;i++){
+  const maxApproach=Math.max(12,Math.min(30,door.approachLength??12));
+  for(let i=0;i<=Math.floor(maxApproach/.2);i++){
     const d=i*.2,p=at(d);
     if(coastDistance(p.x,p.z)<1)break;
     const kind=surface(p);
