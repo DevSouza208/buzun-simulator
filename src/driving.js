@@ -1,4 +1,4 @@
-import { spring } from './comfort.js?v=0.0.134';
+import { spring } from './comfort.js?v=0.0.135';
 // Unidades do mundo: metros, segundos e radianos. A velocidade interna
 // é em m/s indicados no jogo; o deslocamento usa a curva arcade e um multiplicador global.
 // Cabeçalho 0 aponta para -Z; +PI/2 aponta para +X.
@@ -94,6 +94,12 @@ export function modelYawFromHeading(heading) {
   return -heading;
 }
 
+// Curva de pedal monotônica, com extremos preservados.
+export function pedalResponse(value,linearShare){
+  const p=clamp(value,0,1);
+  return p*(linearShare+(1-linearShare)*p);
+}
+
 // Física longitudinal/cinemática baseada nos coeficientes do protótipo antigo.
 // Não depende de Three.js, terreno, ruas, câmera ou de um dispositivo de entrada.
 export function stepVehicle(state, input, dt, grade = 0, smooth = false) {
@@ -111,48 +117,50 @@ export function stepVehicle(state, input, dt, grade = 0, smooth = false) {
   }
   const previousSpeed = state.speed;
   const motorDirection=state.gear==='R'?-1:state.gear==='D'?1:0;
-  // Amortece só a subida. Soltar, frear ou desengatar corta a tração imediatamente.
-  const demand=throttle*Math.abs(motorDirection);
+  // O comando analógico continua de 0 a 1. A curva dá mais resolução
+  // aos primeiros centímetros de pedal sem limitar a força máxima.
+  const demand=brake?0:throttle*Math.abs(motorDirection);
   const pedal=state.pedal??0;
-  state.pedal=smooth && brake ? 0 : smooth && demand>pedal
-    ? demand-(demand-pedal)*Math.exp(-dt/.32) : demand;
-  const motorThrottle=state.pedal;
-  // Tração de marcha lenta: força limitada, sem impor velocidade mínima.
+  state.pedal=smooth && demand>pedal
+    ? demand-(demand-pedal)*Math.exp(-dt/.28) : demand;
+  const motorThrottle=pedalResponse(state.pedal,.60);
+  const brakeForce=pedalResponse(brake,.50);
+  // Transição contínua entre marcha lenta e aceleração: tocar o pedal
+  // nunca retira a força de marcha lenta antes de substituí-la.
   const creepSpeed=(motorDirection<0?3:5)/3.6;
-  const creep=motorDirection&&!brake&&!motorThrottle
+  const creep=motorDirection&&!brake
     ? 1.2*clamp(1-previousSpeed*motorDirection/creepSpeed,0,1):0;
-  // O pedal de freio sempre resiste ao movimento; nunca engata ré.
-  const targetAcceleration=brake ? -Math.sign(previousSpeed)*performance.braking*brake :
-    motorDirection* (motorDirection<0 ? performance.reverseAcceleration : performance.acceleration)*motorThrottle+motorDirection*creep;
+  const motorForce=motorDirection<0?performance.reverseAcceleration:performance.acceleration;
+  const traction=creep+(Math.max(creep,motorForce)-creep)*motorThrottle;
+  // O freio tem prioridade absoluta e nunca inverte o movimento.
+  const targetAcceleration=brake
+    ? -Math.sign(previousSpeed)*performance.braking*brakeForce
+    : motorDirection*traction;
 
-  // Mantém a resposta progressiva do motor e o freio mais rápido.
-  const coasting = !motorThrottle && !brake && !creep;
-  let actuator = state.driveAcceleration || 0;
-  if (coasting || targetAcceleration===0) actuator = 0;
+  const coasting=!motorThrottle&&!brake&&!creep;
+  let actuator=state.driveAcceleration||0;
+  if(targetAcceleration===0 || (!brake && !motorDirection))actuator=0;
   else {
-    if (actuator * targetAcceleration < 0) actuator = 0;
-    const brakingMotion = previousSpeed * targetAcceleration < 0;
-    const tau = brakingMotion ? .09 : .15;
-    actuator += (targetAcceleration-actuator) * (1-Math.exp(-dt/tau));
+    if(actuator*targetAcceleration<0)actuator=0;
+    const tau=brake?.09:.15;
+    actuator+=(targetAcceleration-actuator)*(1-Math.exp(-dt/tau));
   }
-  state.driveAcceleration = actuator;
-  let acceleration = actuator;
+  state.driveAcceleration=actuator;
+  let acceleration=actuator;
 
   // Gravidade atua em todas as marchas livres, inclusive a partir do repouso.
   if(state.gear!=='P' && !(brake && previousSpeed===0)){
-    acceleration -= 9.81 * grade / Math.hypot(1, grade);
+    acceleration-=9.81*grade/Math.hypot(1,grade);
   }
-  state.speed += acceleration * dt;
-  if (coasting || creep || (!brake && motorThrottle>0 && motorThrottle<1)) {
-    // Em D o carro conserva o embalo. A mesma curva até o pedal parcial
-    // evita que um toque leve desacelere mais que soltar o acelerador.
-    const forwardRoll = state.gear==='D' && state.speed>0 && !creep;
-    const rolling = creep ? .15 : forwardRoll ? .20 :
-      coasting ? .55 : .55*Math.min(1,Math.abs(state.speed)/9);
-    const air = forwardRoll ? .00053 : .0035;
-    const drag = (rolling + air * state.speed ** 2) * (1-motorThrottle) * dt;
-    state.speed = Math.sign(state.speed) * Math.max(0, Math.abs(state.speed) - drag);
-  }
+  state.speed+=acceleration*dt;
+  // Resistência contínua também sob aceleração. Em N não existe freio
+  // motor; em D/R ele desaparece gradualmente à medida que se acelera.
+  const rolling=.10;
+  const air=.00053*state.speed**2;
+  const engineBraking=motorDirection*state.speed>0&&!brake
+    ? .10*(1-motorThrottle)*Math.min(1,Math.abs(state.speed)/3):0;
+  const drag=(rolling+air+engineBraking)*dt;
+  state.speed=Math.sign(state.speed)*Math.max(0,Math.abs(state.speed)-drag);
   if (brake && (previousSpeed===0 || previousSpeed*state.speed<=0)) {
     state.speed=0;
     state.driveAcceleration=0;

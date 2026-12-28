@@ -1,7 +1,7 @@
-import {shadeVehicle} from './shading.js?v=0.0.134';
-import {urban,updateUrban} from './urban-texture.js?v=0.0.134';
+import {shadeVehicle} from './shading.js?v=0.0.135';
+import {urban,updateUrban} from './urban-texture.js?v=0.0.135';
 import * as T from 'three';
-import { createFinish } from './finish.js?v=0.0.134';
+import { createFinish } from './finish.js?v=0.0.135';
 
 const options=[
   ['traffic','Trânsito da cidade','Motoristas autônomos nas avenidas. Desative para dirigir sozinho e reduzir a carga.'],
