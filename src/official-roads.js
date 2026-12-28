@@ -1,16 +1,16 @@
-import {canalDistance} from './canal-avenues.js?v=0.0.149';
-import {EAST,plaza} from './diagonal.js?v=0.0.149';
-import {AXIS,LENGTH,ISLAND,LANE,WALK,breaks,gardens,medianReturns} from './boulevard.js?v=0.0.149';
+import {canalDistance} from './canal-avenues.js?v=0.0.150';
+import {EAST,plaza} from './diagonal.js?v=0.0.150';
+import {AXIS,LENGTH,ISLAND,LANE,WALK,breaks,gardens,medianReturns} from './boulevard.js?v=0.0.150';
 // Boulevard and beachfront promenade.
 // Independent of WebGL. The index contains only vector geometry, never
 // millions of world cells; fine triangulation is generated per active chunk.
-import {curbHeight,curbWalls} from './curbs.js?v=0.0.149';
-import {coastalGraph,PROMENADE,END} from './orla.js?v=0.0.149';
-import { CHUNK_SIZE, chunkAt,chunkKey } from './chunks.js?v=0.0.149';
-import { MAP_SIZE, HALF_MAP, SEA_LEVEL, OFFICIAL_SPAWNS, officialElevation, officialTerrainHeight, constrainCoast, coastDistance, isOfficialLand, canDriveOfficial, stopAtOfficialBoundary } from './official-map.js?v=0.0.149';
+import {curbHeight,curbWalls} from './curbs.js?v=0.0.150';
+import {coastalGraph,PROMENADE,END} from './orla.js?v=0.0.150';
+import { CHUNK_SIZE, chunkAt,chunkKey } from './chunks.js?v=0.0.150';
+import { MAP_SIZE, HALF_MAP, SEA_LEVEL, OFFICIAL_SPAWNS, officialElevation, officialTerrainHeight, constrainCoast, coastDistance, isOfficialLand, canDriveOfficial, stopAtOfficialBoundary } from './official-map.js?v=0.0.150';
 
-import { urbanBaseElevation,officialDistrictAt } from './official-urban.js?v=0.0.149';
-import { ribbonPolygons,isCovered,pointInConvex,indexFootprints,surfaceTiles,meshFromTiles,intersectConvex,polygonArea,subtractConvex } from './road-surface.js?v=0.0.149';
+import { urbanBaseElevation,officialDistrictAt } from './official-urban.js?v=0.0.150';
+import { ribbonPolygons,isCovered,pointInConvex,indexFootprints,surfaceTiles,meshFromTiles,intersectConvex,polygonArea,subtractConvex } from './road-surface.js?v=0.0.150';
 
 export const ROAD_TYPES=Object.freeze({
   diagonal:{width:21,lanes:3,laneWidth:3.5,sidewalk:7},

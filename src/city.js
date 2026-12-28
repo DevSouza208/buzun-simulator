@@ -1,15 +1,15 @@
-import {screenMaterial,screensForChunk} from './light-square.js?v=0.0.149';
-import {signMaterial,shopsForChunk} from './storefronts.js?v=0.0.149';
+import {screenMaterial,screensForChunk} from './light-square.js?v=0.0.150';
+import {signMaterial,shopsForChunk} from './storefronts.js?v=0.0.150';
 import * as THREE from 'https://cdn.jsdelivr.net/npm/three@0.180.0/build/three.module.js';
-import {frondGeometry,parasolGeometry} from './seafront-materials.js?v=0.0.149';
-import {facade} from './orla.js?v=0.0.149';
-import {mall,mallSignBoards} from './mall.js?v=0.0.149';
-import {cornerBar,barSignBoards} from './corner-bar.js?v=0.0.149';
-import {props,keyOf} from './map-edits.js?v=0.0.149';
-import { accessGeometry } from './city-access.js?v=0.0.149';
-import { terrainHeight } from './world.js?v=0.0.149';
-import { landscapeChunk } from './official-landscape.js?v=0.0.149';
-import { createChunkStream, chunkKey, finiteInstanceTransform } from './chunks.js?v=0.0.149';
+import {frondGeometry,parasolGeometry} from './seafront-materials.js?v=0.0.150';
+import {facade} from './orla.js?v=0.0.150';
+import {mall,mallSignBoards} from './mall.js?v=0.0.150';
+import {cornerBar,barSignBoards} from './corner-bar.js?v=0.0.150';
+import {props,keyOf} from './map-edits.js?v=0.0.150';
+import { accessGeometry } from './city-access.js?v=0.0.150';
+import { terrainHeight } from './world.js?v=0.0.150';
+import { landscapeChunk } from './official-landscape.js?v=0.0.150';
+import { createChunkStream, chunkKey, finiteInstanceTransform } from './chunks.js?v=0.0.150';
 
 // Modelos GLB são carregados uma vez por tipo; cada chunk usa instâncias
 // que compartilham geometria e materiais. A direção não depende da rede.
@@ -67,7 +67,11 @@ export function createCity(scene,index,{shadows=true,heightAt=terrainHeight,netw
   triangle.moveTo(-.5,-.5);triangle.lineTo(.5,-.5);triangle.lineTo(0,.5);triangle.closePath();
   const gable=new THREE.ExtrudeGeometry(triangle,{depth:1,bevelEnabled:false}).translate(0,0,-.5);
   const spire=new THREE.ConeGeometry(Math.SQRT1_2,1,4).rotateY(Math.PI/4);
-  const shapes={gable,spire,crown:new THREE.IcosahedronGeometry(.5,0),box:unitBox,round:new THREE.CylinderGeometry(.5,.5,1,20),cone:parasolGeometry(),frond:frondGeometry()};
+  const mallOutline=new THREE.Shape();
+  mall.footprint.forEach(([x,z],i)=>mallOutline[i?'lineTo':'moveTo'](x/mall.width,-z/mall.depth));
+  mallOutline.closePath();
+  const mallShell=new THREE.ExtrudeGeometry(mallOutline,{depth:1,bevelEnabled:false}).rotateX(-Math.PI/2).translate(0,-.5,0);
+  const shapes={'mall-shell':mallShell,gable,spire,crown:new THREE.IcosahedronGeometry(.5,0),box:unitBox,round:new THREE.CylinderGeometry(.5,.5,1,20),cone:parasolGeometry(),frond:frondGeometry()};
   const foliage=new THREE.MeshLambertMaterial({side:THREE.DoubleSide});
   const parasol=new THREE.MeshLambertMaterial({side:THREE.DoubleSide,vertexColors:true});
   const siteMaterial=new THREE.MeshStandardMaterial({roughness:.82});
@@ -210,9 +214,12 @@ export function createCity(scene,index,{shadows=true,heightAt=terrainHeight,netw
         if(parts.some(o=>o.lot))mesh.userData.items=parts.map(o=>o.lot);
         mesh.castShadow=typeof shadows==='function'?shadows():shadows;mesh.userData.buildingShadow=true;mesh.receiveShadow=true;chunk.add(mesh);
       }
-      if(lots.length)instance(chunk,unitBox,foundationMaterial,lots,l=>({
+      const foundationTransform=l=>({
         position:[l.x,(l.base+l.bottom)/2,l.z],scale:[l.width,l.base-l.bottom,l.depth],yaw:l.yaw
-      }),false);
+      });
+      const regularFoundations=lots.filter(l=>l.model.id!==mall.id),mallFoundations=lots.filter(l=>l.model.id===mall.id);
+      if(regularFoundations.length)instance(chunk,unitBox,foundationMaterial,regularFoundations,foundationTransform,false);
+      if(mallFoundations.length)instance(chunk,mallShell,foundationMaterial,mallFoundations,foundationTransform,false);
       if(!network){
         const paths=lots.flatMap(l=>index.accessFor?index.accessFor(l):l.accesses);
         const data=accessGeometry(paths,heightAt);

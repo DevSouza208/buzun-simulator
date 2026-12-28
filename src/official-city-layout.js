@@ -1,17 +1,17 @@
-import {shopTerraces} from './shop-design.js?v=0.0.149';
-import {canalDistance} from './canal-avenues.js?v=0.0.149';
-import {siteParts,frontages} from './orla.js?v=0.0.149';
-import {doorLink} from './door-links.js?v=0.0.149';
-import {alleyHeight,projection} from './paving.js?v=0.0.149';
-import {coastDistance,constrainCoast} from './official-map.js?v=0.0.149';
+import {shopTerraces} from './shop-design.js?v=0.0.150';
+import {canalDistance} from './canal-avenues.js?v=0.0.150';
+import {siteParts,frontages} from './orla.js?v=0.0.150';
+import {doorLink} from './door-links.js?v=0.0.150';
+import {alleyHeight,projection} from './paving.js?v=0.0.150';
+import {coastDistance,constrainCoast} from './official-map.js?v=0.0.150';
 // Fixed metric lots for the authored road network. Low-cost CPU descriptors;
 // buildings, pads and entrances are rendered only in the active chunks.
-import {ORLA_CATALOG as CITY_MODELS} from './orla-catalog.js?v=0.0.149';
-import {rectangle,indexCity} from './city-layout.js?v=0.0.149';
-import {facadeSize,localToWorld} from './city-access.js?v=0.0.149';
-import {addCurbCut,pointAtRoad,roadTerrainElevation,isOfficialPaved} from './official-roads.js?v=0.0.149';
-import {chunkAt,chunkKey,CHUNK_SIZE} from './chunks.js?v=0.0.149';
-import {intersectConvex,pointInConvex} from './road-surface.js?v=0.0.149';
+import {ORLA_CATALOG as CITY_MODELS} from './orla-catalog.js?v=0.0.150';
+import {rectangle,indexCity} from './city-layout.js?v=0.0.150';
+import {facadeSize,localToWorld} from './city-access.js?v=0.0.150';
+import {addCurbCut,pointAtRoad,roadTerrainElevation,isOfficialPaved} from './official-roads.js?v=0.0.150';
+import {chunkAt,chunkKey,CHUNK_SIZE} from './chunks.js?v=0.0.150';
+import {intersectConvex,pointInConvex} from './road-surface.js?v=0.0.150';
 
 export const LOT_RECORD_BYTES=9;
 const PAD_MARGIN=.75,PAD_BLEND=4.5;
@@ -55,7 +55,9 @@ export function makeOfficialLot(network,record,id){
   const {roadIndex,s,side,modelIndex,setback,pad}=record,road=network.roads[roadIndex],model=CITY_MODELS[modelIndex]??record.model,p=pointAtRoad(road,s);
   const {width,depth}=facadeSize(model),nx=-p.tz*side,nz=p.tx*side;
   const x=p.x+nx*setback,z=p.z+nz*setback,yaw=Math.atan2(-nx,-nz);
-  const polygon=rectangle(x,z,yaw,width,depth),lotPolygon=rectangle(x,z,yaw,width+1.1,depth+1.1);
+  const outline=(margin=0)=>model.footprint.map(([u,v])=>localToWorld({x,z,yaw},u*(1+2*margin/width),v*(1+2*margin/depth)));
+  const polygon=model.footprint?outline():rectangle(x,z,yaw,width,depth);
+  const lotPolygon=model.footprint?outline(.55):rectangle(x,z,yaw,width+1.1,depth+1.1);
   const padBounds=polyBounds(rectangle(x,z,yaw,width+2*(PAD_MARGIN+PAD_BLEND),depth+2*(PAD_MARGIN+PAD_BLEND)));
   const accessBounds=polyBounds(rectangle(x,z,yaw,width+3,depth+2*Math.max(9,setback-road.width/2-road.sidewalk)));
   const lot={id:'official-lot-'+id,screen:record.screen,shop:record.shop,shopSignOnly:record.shopSignOnly,roadId:road.id,roadIndex,s,side,modelIndex,model,x,z,yaw,width,depth,polygon,lotPolygon,
@@ -128,7 +130,10 @@ function lotElevation(x,z,index,network){
   for(const l of lots){
     const dx=x-l.x,dz=z-l.z,a=Math.cos(l.yaw),b=Math.sin(l.yaw);
     const u=Math.abs(a*dx-b*dz),v=Math.abs(b*dx+a*dz);
-    const edge=Math.max(u-l.width/2,v-l.depth/2);
+    const edge=l.model.footprint?Math.max(...l.polygon.map((p,i)=>{
+      const q=l.polygon[(i+1)%l.polygon.length],ex=q.x-p.x,ez=q.z-p.z;
+      return (ez*(x-p.x)-ex*(z-p.z))/Math.hypot(ex,ez);
+    })):Math.max(u-l.width/2,v-l.depth/2);
     const w=1-smooth((edge-PAD_MARGIN)/PAD_BLEND);
     if(w>best||w===best&&edge<gap){best=w;target=l.pad;gap=edge;}
   }
