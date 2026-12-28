@@ -97,7 +97,7 @@ test('sem pedais perde velocidade até parar (sem cruzar o zero)', () => {
   }
 });
 test('vira para a direita em avanço e a esquerda em ré quando esterça à direita', () => {
-  const forward = seconds(createVehicleState(), 1, { throttle: 1, steer: 1 });
+  const forward = seconds(createVehicleState({gear:'D'}), 1, { throttle: 1, steer: 1 });
   const reverse = seconds(createVehicleState({gear:'R'}), 1, { throttle: 1, steer: 1 });
   assert.ok(forward.yaw > 0 && forward.x > 0);
   assert.ok(reverse.yaw < 0 && reverse.z > 0);
@@ -122,7 +122,7 @@ test('freio tem prioridade quando os dois pedais estão pressionados', () => {
 
 
 test('seta segurada esterça progressivamente, e ao soltar retorna rapidamente', () => {
-  const state = createVehicleState({ speed: 8 });
+  const state = createVehicleState({ speed: 8,gear:'N' });
   stepVehicle(state,{ throttle:1,steer:1 },FIXED_STEP);
   const first = state.steerAngle;
   assert.ok(first > 0 && first < steeringLimit(8)*.15);
@@ -134,33 +134,36 @@ test('seta segurada esterça progressivamente, e ao soltar retorna rapidamente',
   seconds(state,.4,{});
   assert.ok(state.steerAngle < .005);
 });
-test('máximo esterçamento diminui com a velocidade, mas continua capaz de fazer o circuito', () => {
-  assert.ok(steeringLimit(0)>steeringLimit(10));
-  assert.ok(steeringLimit(10)>steeringLimit(26));
-  for (const speed of [6,12,18,26]) {
-    const angle=steeringLimit(speed);
-    const beta=Math.atan(Math.tan(angle)/2);
-    const radius=WHEELBASE/(Math.cos(beta)*Math.tan(angle));
-    assert.ok(radius < 12.2, 'raio de giro de '+radius+' m a '+speed+' m/s');
+test('esterço máximo permite manobras lentas e curvas progressivamente mais abertas', () => {
+  const radius=speed=>{
+    const tangent=Math.tan(steeringLimit(speed));
+    return WHEELBASE/(Math.cos(Math.atan(tangent/2))*tangent);
+  };
+  assert.ok(radius(0)<4);
+  let previous=radius(0);
+  for(const speed of [2,6,12,18,26,36,46]){
+    assert.ok(radius(speed)>previous);
+    previous=radius(speed);
   }
+  assert.ok(radius(26)>80);
 });
-test('a plena velocidade, manter direção por um quarto de volta faz uma curva fechada', () => {
-  const car=createVehicleState({speed:26});
-  // Estabilize o ângulo para medir o arco, independente do instante inicial.
-  seconds(car,1,{throttle:1,steer:1});
+test('uma curva urbana fechada é possível devagar sem giro instantâneo a plena velocidade', () => {
+  const car=createVehicleState({gear:'N',speed:4});
   const start={...car};
   let headingChange=0;
-  for(let i=0;i<120 && headingChange<Math.PI/2;i++){
+  for(let i=0;i<120*4 && headingChange<Math.PI/2;i++){
     const previous=car.yaw;
-    stepVehicle(car,{throttle:1,steer:1},FIXED_STEP);
+    stepVehicle(car,{steer:1},FIXED_STEP);
     headingChange+=Math.atan2(Math.sin(car.yaw-previous),Math.cos(car.yaw-previous));
   }
   assert.ok(headingChange>=Math.PI/2);
-  const chord=Math.hypot(car.x-start.x,car.z-start.z);
-  assert.ok(chord < 17.5, 'diagonal da curva de aproximadamente 12 m de raio');
+  assert.ok(Math.hypot(car.x-start.x,car.z-start.z)<12);
+  const fast=createVehicleState({gear:'N',speed:26});
+  seconds(fast,1,{steer:1});
+  assert.ok(Math.abs(fast.yaw)<.5);
 });
 test('inverter o volante cruza suavemente pelo centro em vez de inverter o carro instantaneamente', () => {
-  const car=createVehicleState({speed:5});
+  const car=createVehicleState({speed:5,gear:'N'});
   seconds(car,.3,{steer:1});
   const before=car.steerAngle;
   assert.ok(before>0);

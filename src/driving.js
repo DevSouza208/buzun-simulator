@@ -1,4 +1,4 @@
-import { spring } from './comfort.js?v=0.0.136';
+import { spring } from './comfort.js?v=0.0.137';
 // Unidades do mundo: metros, segundos e radianos. A velocidade interna
 // é em m/s reais do mapa; o painel exibe a mesma velocidade em km/h.
 // Cabeçalho 0 aponta para -Z; +PI/2 aponta para +X.
@@ -34,10 +34,11 @@ export function worldKphToGameKph(worldKph) {
 }
 export const WHEELBASE = 2 * 1.44 * .78;
 export const TRACK_WIDTH = 2 * 1.02 * .78;
-// Ajuste arcade: capacidade de completar as curvas do circuito inclusive
-// com velocidade, sem usar o mesmo ângulo de estacionamento na reta rápida.
-const STEERING_CURVE = [[0,33],[4,31],[8,24],[14,17],[20,13],[26,11],[36,8],[46,6],[56,5]];
+// Batente de estacionamento e redução contínua da curvatura com v².
 const DEG = Math.PI / 180;
+const PARKING_ANGLE = 33*DEG;
+const PARKING_TANGENT = Math.tan(PARKING_ANGLE);
+const STEERING_TRANSITION_SPEED = 4.8; // m/s; ajuste do jogo, não um modelo de pneus
 const clamp = (x, min, max) => Math.max(min, Math.min(max, x));
 
 export function createVehicleState(initial = {}) {
@@ -64,15 +65,17 @@ export function selectGear(state,gear) {
 // O limite é um ângulo real das rodas dianteiras, não uma rotação do carro
 // aplicada diretamente a partir de cada tecla pressionada.
 export function steeringLimit(speed) {
-  const v = Math.abs(speed);
-  for (let i=1; i<STEERING_CURVE.length; i++) {
-    const [end, endAngle] = STEERING_CURVE[i];
-    if (v <= end) {
-      const [start, startAngle] = STEERING_CURVE[i-1];
-      return (startAngle + (endAngle-startAngle)*(v-start)/(end-start))*DEG;
-    }
-  }
-  return STEERING_CURVE.at(-1)[1]*DEG;
+  const ratio=Math.abs(speed)/STEERING_TRANSITION_SPEED;
+  return Math.atan(PARKING_TANGENT/(1+ratio*ratio));
+}
+
+// Manobras lentas preservam a relação direta do volante. Em velocidade,
+// uma curva cúbica dá mais precisão perto do centro, mantendo os batentes.
+export function steeringResponse(request,speed) {
+  const value=clamp(request,-1,1);
+  const t=clamp(Math.abs(speed)*3.6/80,0,1);
+  const precision=.40*t*t*(3-2*t);
+  return value*(1-precision+precision*value*value);
 }
 
 export function modelYawFromHeading(heading) {
@@ -157,38 +160,41 @@ export function stepVehicle(state, input, dt, grade = 0, smooth = false) {
   state.longitudinalAcceleration = (state.speed-previousSpeed)/dt;
 
   const angleLimit = steeringLimit(state.speed);
-  // Limit large stick excursions at the physics rate. Releasing or
-  // countersteering drops the old request immediately, before damping.
+  const kph=Math.abs(state.speed)*3.6;
+  const speedBlend=clamp(kph/100,0,1);
+  // A assistência do gamepad suaviza o início da solicitação, mas não
+  // multiplica de novo o limite de esterço já calibrado pela velocidade.
   const assist=clamp(input.padAssist||0,0,1);
   let steer=request;
-  const returning=!request && state.padActive;
+  const returning=!request&&state.padActive;
   if(assist){
-    const kph=Math.abs(state.speed)*3.6;
     const previous=Math.max(0,(state.padTravel||0)*Math.sign(request));
-    const rate=7-2*Math.min(1,kph/90);
+    const rate=7-2*speedBlend;
     state.padTravel=Math.sign(request)*Math.min(Math.abs(request),previous+rate*dt);
-    const authority=1/(1+(kph/40)**2);
-    // Above city speeds, take the direct component out of short taps
-    // and small corrections. Restore it at sustained full lock.
-    const t=clamp((kph-60)/30,0,1);
-    const precision=t*t*(3-2*t)*(1-state.padTravel**2);
-    const blend=assist+1.65*assist*(1-assist)*precision;
-    steer+=Math.min(1,blend)*(state.padTravel*authority-request);
+    steer=request+(state.padTravel-request)*assist;
   }else state.padTravel=0;
   state.padActive=assist>0||Boolean(returning&&Math.abs(state.steerAngle)>.00001);
-  const targetAngle = steer * angleLimit;
-  const currentAngle = state.steerAngle || 0;
+  const targetAngle = steeringResponse(steer,state.speed)*angleLimit;
+  const currentAngle = clamp(state.steerAngle||0,-angleLimit,angleLimit);
   if(smooth){
-    const wheel=state.steeringSpring??={x:currentAngle/angleLimit,v:0};
-    // Cancel outward spring momentum when the thumb comes back.
-    if((assist||returning)&&(steer-wheel.x)*wheel.v<0)wheel.v=0;
-    const frequency=returning?20:steer===0 ? 13 : 16-3*Math.min(1,Math.abs(state.speed)/maxForward);
-    state.steerAngle=angleLimit*clamp(spring(wheel,steer,frequency,dt),-1,1);
+    // Amortece o ângulo real da roda. Ao frear, o aumento do limite
+    // não faz a roda saltar para um novo ângulo instantaneamente.
+    const wheel=state.steeringSpring??={x:currentAngle,v:0};
+    if(wheel.x!==currentAngle){wheel.x=currentAngle;wheel.v=0;}
+    if(targetAngle===wheel.x||(targetAngle-wheel.x)*wheel.v<0)wheel.v=0;
+    const before=wheel.x;
+    const frequency=steer===0?12+7*speedBlend+(returning?2:0):17-4*speedBlend;
+    const next=spring(wheel,targetAngle,frequency,dt);
+    // Sem passar do alvo nem oscilar em torno do centro.
+    if((targetAngle-before)*(targetAngle-next)<0||Math.abs(next)>angleLimit){
+      wheel.x=clamp(targetAngle,-angleLimit,angleLimit);wheel.v=0;
+    }
+    state.steerAngle=wheel.x;
   }else{
     state.steeringSpring=null;
-    const tau = returning ? .052 : steer === 0 ? .075 : .105 + .035 * Math.min(1,Math.abs(state.speed)/maxForward);
-    state.steerAngle = clamp(currentAngle + (targetAngle-currentAngle) * (1-Math.exp(-dt/tau)),
-      -angleLimit, angleLimit);
+    const tau=steer===0?(.09-.045*speedBlend):(.095+.045*speedBlend);
+    state.steerAngle=clamp(currentAngle+(targetAngle-currentAngle)*(1-Math.exp(-dt/tau)),
+      -angleLimit,angleLimit);
   }
 
   // Cinemática dos dois eixos: o centro do carro segue o arco definido
