@@ -12,7 +12,9 @@ function box(parent, size, position, color) {
 export function createCar() {
   const car = new THREE.Group();
   const shell = new THREE.Group();
-  car.add(shell);
+  const wheelRoot=new THREE.Group();
+  wheelRoot.scale.setScalar(.78);
+  car.add(shell,wheelRoot);
   const frontWheels = [],rollingWheels=[];
   const detail=(...args)=>{
     const object=box(shell,...args);
@@ -40,8 +42,9 @@ export function createCar() {
       pivot.position.set(sx * 1.02, .43, sz);
       wheel.castShadow = true;
       pivot.add(wheel);
-      shell.add(pivot);
-      rollingWheels.push({object:pivot,radius:.43});
+      pivot.rotation.order='YXZ';
+      wheelRoot.add(pivot);
+      rollingWheels.push({object:pivot,radius:.43*.78});
       for(let i=0;i<3;i++){
         const spoke=box(pivot,[.026,.052,.36],[sx*.14,0,0],'#d7e1e3');
         spoke.rotation.x=i*Math.PI/3;spoke.userData.detail=true;
