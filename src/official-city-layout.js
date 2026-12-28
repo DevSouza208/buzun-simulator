@@ -1,18 +1,18 @@
-import {residentialModels} from './residential.js?v=0.0.153';
-import {shopTerraces} from './shop-design.js?v=0.0.153';
-import {canalDistance} from './canal-avenues.js?v=0.0.153';
-import {siteParts,frontages} from './orla.js?v=0.0.153';
-import {doorLink} from './door-links.js?v=0.0.153';
-import {alleyHeight,projection} from './paving.js?v=0.0.153';
-import {coastDistance,constrainCoast} from './official-map.js?v=0.0.153';
+import {residentialModels} from './residential.js?v=0.0.154';
+import {shopTerraces} from './shop-design.js?v=0.0.154';
+import {canalDistance} from './canal-avenues.js?v=0.0.154';
+import {siteParts,frontages} from './orla.js?v=0.0.154';
+import {doorLink} from './door-links.js?v=0.0.154';
+import {alleyHeight,projection} from './paving.js?v=0.0.154';
+import {coastDistance,constrainCoast} from './official-map.js?v=0.0.154';
 // Fixed metric lots for the authored road network. Low-cost CPU descriptors;
 // buildings, pads and entrances are rendered only in the active chunks.
-import {ORLA_CATALOG as CITY_MODELS} from './orla-catalog.js?v=0.0.153';
-import {rectangle,indexCity} from './city-layout.js?v=0.0.153';
-import {facadeSize,localToWorld} from './city-access.js?v=0.0.153';
-import {addCurbCut,pointAtRoad,roadTerrainElevation,isOfficialPaved} from './official-roads.js?v=0.0.153';
-import {chunkAt,chunkKey,CHUNK_SIZE} from './chunks.js?v=0.0.153';
-import {intersectConvex,pointInConvex} from './road-surface.js?v=0.0.153';
+import {ORLA_CATALOG as CITY_MODELS} from './orla-catalog.js?v=0.0.154';
+import {rectangle,indexCity} from './city-layout.js?v=0.0.154';
+import {facadeSize,localToWorld} from './city-access.js?v=0.0.154';
+import {addCurbCut,pointAtRoad,roadTerrainElevation,isOfficialPaved} from './official-roads.js?v=0.0.154';
+import {chunkAt,chunkKey,CHUNK_SIZE} from './chunks.js?v=0.0.154';
+import {intersectConvex,pointInConvex} from './road-surface.js?v=0.0.154';
 
 export const LOT_RECORD_BYTES=9;
 const PAD_MARGIN=.75,PAD_BLEND=4.5;
@@ -70,6 +70,7 @@ export function beachfrontLots(network,records){
         const p=pointAtRoad(road,station),setback=road.width/2+road.sidewalk+3.2+model.depth/2;
         const pad=roadTerrainElevation(p.x-p.tz*side*setback,p.z+p.tx*side*setback,network);
         const l=makeOfficialLot(network,{roadIndex,s:station,side,modelIndex:modelIndices.get(model.id),model,setback,pad},'res-'+road.id+'-'+side+'-'+i);
+        if(side===1&&l.bounds.maxZ>-39) {s+=model.width+3.8;i++;continue;}
         const near=chunksForBounds(polyBounds(l.lotPolygon)).flatMap(key=>occupied.get(key)??[]);
         if(l.lotPolygon.every(q=>coastDistance(q.x,q.z)>6&&canalDistance(q.x,q.z)>5)&&!intersectsRoad(l.lotPolygon,network)&&!near.some(q=>intersectConvex(l.lotPolygon,q.lotPolygon).length)){
           out.push(l);indexBounds(occupied,polyBounds(l.lotPolygon),l);

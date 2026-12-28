@@ -1,16 +1,16 @@
-import {canalDistance} from './canal-avenues.js?v=0.0.153';
-import {EAST,plaza} from './diagonal.js?v=0.0.153';
-import {AXIS,LENGTH,ISLAND,LANE,WALK,breaks,gardens,medianReturns} from './boulevard.js?v=0.0.153';
+import {canalDistance} from './canal-avenues.js?v=0.0.154';
+import {EAST,plaza} from './diagonal.js?v=0.0.154';
+import {AXIS,LENGTH,ISLAND,LANE,WALK,breaks,gardens,medianReturns} from './boulevard.js?v=0.0.154';
 // Boulevard and beachfront promenade.
 // Independent of WebGL. The index contains only vector geometry, never
 // millions of world cells; fine triangulation is generated per active chunk.
-import {curbHeight,curbWalls} from './curbs.js?v=0.0.153';
-import {coastalGraph,PROMENADE,END} from './orla.js?v=0.0.153';
-import { CHUNK_SIZE, chunkAt,chunkKey } from './chunks.js?v=0.0.153';
-import { MAP_SIZE, HALF_MAP, SEA_LEVEL, OFFICIAL_SPAWNS, officialElevation, officialTerrainHeight, constrainCoast, coastDistance, isOfficialLand, canDriveOfficial, stopAtOfficialBoundary } from './official-map.js?v=0.0.153';
+import {curbHeight,curbWalls} from './curbs.js?v=0.0.154';
+import {coastalGraph,PROMENADE,END} from './orla.js?v=0.0.154';
+import { CHUNK_SIZE, chunkAt,chunkKey } from './chunks.js?v=0.0.154';
+import { MAP_SIZE, HALF_MAP, SEA_LEVEL, OFFICIAL_SPAWNS, officialElevation, officialTerrainHeight, constrainCoast, coastDistance, isOfficialLand, canDriveOfficial, stopAtOfficialBoundary } from './official-map.js?v=0.0.154';
 
-import { urbanBaseElevation,officialDistrictAt } from './official-urban.js?v=0.0.153';
-import { ribbonPolygons,isCovered,pointInConvex,indexFootprints,surfaceTiles,meshFromTiles,intersectConvex,polygonArea,subtractConvex } from './road-surface.js?v=0.0.153';
+import { urbanBaseElevation,officialDistrictAt } from './official-urban.js?v=0.0.154';
+import { ribbonPolygons,isCovered,pointInConvex,indexFootprints,surfaceTiles,meshFromTiles,intersectConvex,polygonArea,subtractConvex } from './road-surface.js?v=0.0.154';
 
 export const ROAD_TYPES=Object.freeze({
   diagonal:{width:21,lanes:3,laneWidth:3.5,sidewalk:7},
@@ -416,7 +416,7 @@ function slipMarkings(road,asphalt,paint,crossings,stopIndex){
 // Keep the authored avenue station numbers intact. These real junctions
 // split only the traffic lanes, not addresses or the avenue grade profiles.
 function addResidentialStreet(nodes,roads){
-  const z=-110,name='Rua das Enseadas';
+  const z=-42,name='Rua das Enseadas';
   const at=(road,s)=>{
     const p=pointAtRoad(road,s),id=nodes.length;
     const i=road.samples.findIndex(v=>v.s>=s),a=road.samples[Math.max(0,i-1)],b=road.samples[i];
@@ -424,7 +424,7 @@ function addResidentialStreet(nodes,roads){
     const node={id,x:p.x,z:p.z,y,roads:[],radius:road.width/2+1,residentialJunction:{road,s}};
     nodes.push(node);return node;
   };
-  const west=at(roads[6],110),flores=at(roads[2],110),luz=at(roads[3],roads[3].length*(1-110/600)),east=nodes[1];
+  const west=at(roads[6],-z),flores=at(roads[2],-z),luz=at(roads[3],roads[3].length*(1-88/600)),east=nodes[1];
   east.y=roads[5].samples.at(-1).y;
   const link=(a,b,via=[])=>{
     const samples=smoothSamples([a,...via,b]),length=samples.at(-1).s;
@@ -444,7 +444,7 @@ function addResidentialStreet(nodes,roads){
     roads.push(road);a.roads.push(road);b.roads.push(road);
     a.radius=Math.max(a.radius,road.width/2+1);b.radius=Math.max(b.radius,road.width/2+1);
   };
-  link(west,flores);link(flores,luz);link(luz,east,[{x:765,z},{x:815,z:-88},{x:820,z:-38}]);
+  link(west,flores);link(flores,luz,[{x:490,z},{x:567,z:-88}]);link(luz,east,[{x:725,z:-88},{x:772,z},{x:799,z:-34}]);
 }
 export function createOfficialBasePaths(){
   const {nodes,edges}=coastalGraph();

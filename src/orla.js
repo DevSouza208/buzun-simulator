@@ -1,17 +1,17 @@
-import {residentialFacade} from './residential.js?v=0.0.153';
-import {cornerBar,BAR_STATION,BAR_SETBACK,cornerBarFacade} from './corner-bar.js?v=0.0.153';
-import {mall,MALL_STATION,MALL_SETBACK,mallFacade} from './mall.js?v=0.0.153';
-import {canalX,CANAL_HALF_WIDTH,bankPoint,bankPath,IPES_WEST,IPES_EAST,LUZ_EXTENSION} from './canal-avenues.js?v=0.0.153';
-import {PLAZA_RISE,floresRise,luzRise} from './avenue-grades.js?v=0.0.153';
-import {EAST,NW,along,diagonalLots,skyline,highrise,tx,tz} from './diagonal.js?v=0.0.153';
-import {cathedral,CATHEDRAL_STATION,cathedralFacade} from './cathedral.js?v=0.0.153';
-import {AXIS,LENGTH,addGardens,shops,distributeShops} from './boulevard.js?v=0.0.153';
+import {residentialFacade} from './residential.js?v=0.0.154';
+import {cornerBar,BAR_STATION,BAR_SETBACK,cornerBarFacade} from './corner-bar.js?v=0.0.154';
+import {mall,MALL_STATION,MALL_SETBACK,mallFacade} from './mall.js?v=0.0.154';
+import {canalX,CANAL_HALF_WIDTH,bankPoint,bankPath,IPES_WEST,IPES_EAST,LUZ_EXTENSION} from './canal-avenues.js?v=0.0.154';
+import {PLAZA_RISE,floresRise,luzRise} from './avenue-grades.js?v=0.0.154';
+import {EAST,NW,along,diagonalLots,skyline,highrise,tx,tz} from './diagonal.js?v=0.0.154';
+import {cathedral,CATHEDRAL_STATION,cathedralFacade} from './cathedral.js?v=0.0.154';
+import {AXIS,LENGTH,addGardens,shops,distributeShops} from './boulevard.js?v=0.0.154';
 // Metres. Positive Z faces the sea, negative Z is the building frontage.
 export const END=800,LEVEL=3.55,PROMENADE=9;
 export const places=[
   ['south','Orla Oeste',-710],['center','Praia Central',0],['east','Orla Leste',750]
 ].map(([id,name,x])=>({id,name,x,z:5,yaw:Math.PI/2}));
-places.push({id:'enseadas',name:'Rua das Enseadas',x:-350,z:-110,yaw:Math.PI/2});
+places.push({id:'enseadas',name:'Rua das Enseadas',x:-350,z:-42,yaw:Math.PI/2});
 places.push({id:'flores',name:'Avenida das Flores',x:AXIS+7.5,z:-34,yaw:0});
 places.push({id:'luz',name:'Praça da Luz',x:AXIS+7.5,z:-LENGTH+94,yaw:0});
 const cathedralSpawn=along(CATHEDRAL_STATION,-7.1);
@@ -167,11 +167,20 @@ export function siteParts(){
   }
   // Low masonry quay wall along the east bank, clear of both bridge
   // sidewalks. It follows the raised dry land, not the water surface.
-  for(let z=-82;z<-12;z+=10){
+  for(const z of [-82,-72,-62,-32,-22]){
     const end=Math.min(z+10,-12),center=(z+end)/2;
     const x=canalX(center)+CANAL_HALF_WIDTH+3;
     part('box',x,center,.65,LEVEL+.48,end-z,0xa8aaa2,-.06,0,0,true,0);
     part('box',x,center,.84,.16,end-z,0xc6c5b6,LEVEL+.42,0,0,false,0);
+  }
+  // Rear lot line, with 3 m clear to the local sidewalk and the deepest tower.
+  for(const [start,end] of [[-740,49],[91,586],[722,775]]){
+    for(let a=start;a<end;a+=12){
+      const b=Math.min(end,a+12),x=(a+b)/2;
+      part('box',x,-33.25,b-a,2.2,.30,0xd9c9b1,-.35,0,0,true,LEVEL);
+      part('box',x,-33.25,b-a,.12,.38,0x947f70,1.85,0,0,false,LEVEL);
+      part('box',a+.2,-33.25,.4,2.35,.4,0xb8a590,-.35,0,0,false,LEVEL);
+    }
   }
   addGardens(part,s=>LEVEL+floresRise(s));
   // Small planted islands frame the plaza without blocking either crossing.

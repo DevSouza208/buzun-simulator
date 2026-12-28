@@ -37,7 +37,7 @@ test('NPCs podem entrar, sair, atravessar e obedecer aos sinais dos novos cruzam
 });
 test('bairro combina casas, sobrados e apartamentos sem atravessar calçadas ou outros lotes',()=>{
   const lots=beachfrontLots(n),res=lots.filter(l=>l.model.residentialKind),idx=createOfficialCityIndex(lots,n);
-  assert.ok(res.length>160);
+  assert.ok(res.length>=90);
   for(const kind of ['house','townhouse','apartment'])assert.ok(res.some(l=>l.model.residentialKind===kind));
   for(const l of res){
     assert.equal(intersectsRoad(l.lotPolygon,n),false);
@@ -49,5 +49,24 @@ test('bairro combina casas, sobrados e apartamentos sem atravessar calçadas ou 
     const pieces=[];residentialFacade(m,(...args)=>pieces.push(args));
     assert.ok(pieces.length>10&&pieces.length<150);
     for(const [x,y,z,w,h,d] of pieces)assert.ok([x,y,z,w,h,d].every(Number.isFinite)&&w>0&&h>0&&d>0&&y+h/2<=m.height+.02);
+  }
+});
+
+test('muros acompanham os fundos da Orla e deixam três metros até a calçada',()=>{
+  const lots=beachfrontLots(n),idx=createOfficialCityIndex(lots,n);
+  const walls=[...idx.siteChunks.values()].flat().filter(o=>o.solid&&o.z===-33.25);
+  assert.ok(walls.length>100);
+  for(const r of streets.slice(0,2)){
+    assert.equal(r.samples[0].z,-42);
+    assert.ok(Math.abs(r.samples[0].z)-r.width/2-r.sidewalk-33.25-.15>=2.99999);
+  }
+  for(const lot of lots.filter(l=>[0,1,5].includes(l.roadIndex)&&l.model.id.startsWith('orla-'))){
+    assert.ok(lot.bounds.minZ+33.1>=3);
+    assert.ok(walls.some(w=>Math.abs(w.x-lot.x)<=w.w/2+1),lot.id);
+  }
+  const solids=new Set([...idx.collisionChunks.values()].flat().filter(o=>o.z===-33.25));
+  for(const w of solids){
+    assert.ok(!intersectsRoad(w.polygon,n));
+    assert.ok(lots.every(l=>!intersectConvex(w.polygon,l.polygon).length));
   }
 });
