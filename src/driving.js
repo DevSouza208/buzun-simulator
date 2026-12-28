@@ -1,4 +1,4 @@
-import { spring } from './comfort.js?v=0.0.139';
+import { spring } from './comfort.js?v=0.0.140';
 // Unidades do mundo: metros, segundos e radianos. A velocidade interna
 // é em m/s reais do mapa; o painel exibe a mesma velocidade em km/h.
 // Cabeçalho 0 aponta para -Z; +PI/2 aponta para +X.

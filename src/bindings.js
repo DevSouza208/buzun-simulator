@@ -129,17 +129,22 @@ export function normalizeSticks(raw){
   const pct=(value,min,max,fallback)=>Number.isFinite(value)?Math.max(min,Math.min(max,Math.round(value))):fallback;
   return {steer:pct(raw?.steer,50,200,100),assist:pct(raw?.assist,0,100,50),camera:pct(raw?.camera,25,200,100),dead:pct(raw?.dead,0,40,15)};
 }
+// Remove o ruído inicial sem criar um salto nem perder o batente.
+export function analogPedal(value){
+  if(!Number.isFinite(value))return 0;
+  return Math.max(0,Math.min(1,(value-.02)/.98));
+}
 export function gamepadValue(pad,token,action,sticks){
   if(!pad||!token)return 0;
   const [type,index,sign]=token.split(':');
   const i=Number(index);
   const pedal=action==='accelerate'||action==='brake';
-  const level=v=>pedal&&v<.02?0:Math.max(0,Math.min(1,v));
+  const level=v=>pedal?analogPedal(v):Math.max(0,Math.min(1,v));
   if(type==='pedal'){
     const raw=pad.axes?.[i];
     if(!Number.isFinite(raw))return 0;
     const travel=(1+raw*(sign==='-'?-1:1))/2;
-    return travel<.02?0:Math.min(1,travel);
+    return analogPedal(travel);
   }
   if(type==='button'){
     const b=pad.buttons?.[i];return level(b?.value||Number(!!b?.pressed));
@@ -159,9 +164,8 @@ export function gamepadValue(pad,token,action,sticks){
         const u=(tilt-sticks.dead/100)/(1-sticks.dead/100);
         const gain=sticks.steer/100;
         const x=gain*u/(1+(gain-1)*u);
-        const progressive=.12*x+.88*x**4*(5-4*x);
-        const legacy=tilt**(1/gain);
-        return legacy+(progressive-legacy)*((sticks.assist??50)/100);
+        const progressive=x*(.65+.35*x*x);
+        return x+(progressive-x)*((sticks.assist??50)/100);
       }
     }
     return value>.15?Math.min(value,1):0;

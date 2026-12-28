@@ -1,14 +1,14 @@
-import { createWheelState, normalizeControls, pointerAngle } from './wheel.js?v=0.0.139';
-import { normalizeSticks, ACTIONS, normalizeBindings, findBinding, gamepadValue, actionValue, activeGamepad } from './bindings.js?v=0.0.139';
+import { createWheelState, normalizeControls, pointerAngle } from './wheel.js?v=0.0.140';
+import { normalizeSticks, ACTIONS, normalizeBindings, findBinding, gamepadValue, actionValue, activeGamepad, analogPedal } from './bindings.js?v=0.0.140';
 const heldActions=new Set(ACTIONS.filter(action=>action.held).map(action=>action.id));
 const tapActions=ACTIONS.filter(action=>!action.held);
 const clamp = value => Math.max(-1, Math.min(1, value));
 
 // Curso vertical: acelerador linear e freio com zona superior de força máxima.
 export function touchPedal(x,y,rect,action='accelerate') {
-  if(!rect.width||!rect.height)return 0;
+  if(!rect||![x,y,rect.top,rect.width,rect.height].every(Number.isFinite)||rect.width<=0||rect.height<=0)return 0;
   const level=Math.max(0,Math.min(1,(rect.top+rect.height-y)/rect.height));
-  return action==='brake'?Math.min(1,level/.7):level;
+  return analogPedal(action==='brake'?level/.7:level);
 }
 
 export function createInput(root, canDrive = () => true, initialControls, {bindings,canvas,onAction}={}) {
@@ -46,12 +46,12 @@ export function createInput(root, canDrive = () => true, initialControls, {bindi
 
   let displayedSteer=null;
   function showSteering(value){
-    if(value===displayedSteer)return;
+    if(value===displayedSteer&&value!==null)return;
     displayedSteer=value;
     syncWheel();
   }
   function syncWheel() {
-    const angle=displayedSteer==null ? wheel.angle : displayedSteer*wheel.total/2;
+    const angle=wheel.active||displayedSteer==null ? wheel.angle : clamp(displayedSteer)*wheel.total/2;
     const degrees=Math.round(angle);
     if (wheelArt) wheelArt.style.transform='rotate('+angle.toFixed(2)+'deg)';
     if (degrees!==lastDegrees && wheelControl) {
@@ -76,23 +76,53 @@ export function createInput(root, canDrive = () => true, initialControls, {bindi
     }
   }
   // Memoriza até um toque que começou e terminou entre dois quadros.
-  let pendingTurn=0,heldTurn=0,turnSeconds=0;
+  let pendingTurn=0,heldTurn=0,turnSeconds=0,tapRemaining=0,tapDirection=0;
   function rememberTurn(action){
     if(action==='left'||action==='right'){
       pendingTurn=action==='left'?-1:1;
-      turnSeconds=0;
     }
   }
-  function progressiveTurn(direction,dt){
+  function progressiveTurn(direction,dt,speed){
     if(direction!==heldTurn)turnSeconds=0;
     heldTurn=direction;
     if(!direction)return 0;
-    const t=Math.min(1,turnSeconds/.48);
+    // Manobras lentas precisam de esterço mais rápido; no asfalto rápido,
+    // uma tecla não deve comandar o batente de uma vez.
+    const high=Math.min(1,Math.abs(speed)/25);
+    const duration=.28+.20*high;
+    const initial=.20-.04*high;
     turnSeconds+=dt;
-    return direction*(.16+.84*t*t*(3-2*t));
+    const t=Math.min(1,turnSeconds/duration);
+    return direction*(initial+(1-initial)*t*t*(3-2*t));
+  }
+  function advanceSteering(ctrl,dt,speed=0){
+    if(ctrl.inactive){
+      pendingTurn=heldTurn=turnSeconds=tapRemaining=tapDirection=0;
+      return {steer:0,padAssist:0};
+    }
+    let direction=ctrl.digitalSteer||0;
+    if(ctrl.digitalConflict||direction){
+      pendingTurn=tapRemaining=tapDirection=0;
+    }else{
+      // Um toque curto continua válido mesmo se nenhum passo físico
+      // ocorreu entre pressionar e soltar. Dura o mesmo em qualquer FPS.
+      if(pendingTurn){tapDirection=pendingTurn;tapRemaining=.065;pendingTurn=0;}
+      if(tapRemaining>0){
+        direction=tapDirection;
+        tapRemaining=Math.max(0,tapRemaining-dt);
+      }
+    }
+    wheel.tick(dt);
+    let steer=progressiveTurn(direction,dt,speed),padAssist=0;
+    if(options.mode==='wheel'&&wheel.active&&Math.abs(wheel.steer)>Math.abs(steer))steer=wheel.steer;
+    if(Math.abs(ctrl.gamepadSteer||0)>Math.abs(steer)){
+      steer=ctrl.gamepadSteer;padAssist=ctrl.gamepadAssist;
+    }
+    return {steer:clamp(steer),padAssist};
   }
   function releaseAll() {
-    pendingTurn=heldTurn=turnSeconds=0;
+    pendingTurn=heldTurn=turnSeconds=tapRemaining=tapDirection=0;
+    displayedSteer=null;
     keys.clear();
     mousePointers.clear();
     // Ao fechar ajustes, botões que ainda estão pressionados não
@@ -142,6 +172,7 @@ export function createInput(root, canDrive = () => true, initialControls, {bindi
     event.preventDefault();
     if(heldActions.has(action)){
       // Cada botão do mouse é mantido separadamente.
+      if(!keys.has(token))rememberTurn(action);
       mousePointers.set(token,true);
       keys.add(token);
     }else onAction?.(action);
@@ -207,6 +238,7 @@ export function createInput(root, canDrive = () => true, initialControls, {bindi
       wheelPointer=event.pointerId;
       wheelControl.setPointerCapture(event.pointerId);
       wheelBounds=wheelControl.getBoundingClientRect();
+      if(displayedSteer!==null)wheel.setAngle(clamp(displayedSteer)*wheel.total/2);
       wheel.begin(pointerAngle(event.clientX,event.clientY,wheelBounds));
       syncWheel();
     });
@@ -244,20 +276,17 @@ export function createInput(root, canDrive = () => true, initialControls, {bindi
   }
 
   function read(dt=0) {
-    if (!canDrive() || document.hidden || !document.hasFocus()) return { throttle: 0, brake: 0, steer: 0, orbit: 0 };
+    if (!canDrive() || document.hidden || !document.hasFocus()) return { throttle: 0, brake: 0, steer: 0, orbit: 0, inactive:true };
     const active = new Set(pointers.values());
     const digital=action=>actionValue(mappings.keyboard,action,token=>Number(keys.has(token)));
     let throttle=Math.max(pressure('accelerate'),digital('accelerate'));
     let brake=Math.max(pressure('brake'),digital('brake'));
     const left=digital('left')||(options.mode==='arrows'&&active.has('left'));
     const right=digital('right')||(options.mode==='arrows'&&active.has('right'));
-    const direction=left||right ? Number(right)-Number(left) : pendingTurn;
-    pendingTurn=0;
-    const previousWheelAngle=wheel.angle;
-    wheel.tick(dt);
-    if(wheel.angle!==previousWheelAngle)syncWheel();
-    let steer=progressiveTurn(direction,dt),padAssist=0;
-    if(options.mode!=='arrows' && Math.abs(wheel.steer)>Math.abs(steer))steer=wheel.steer;
+    const digitalSteer=Number(!!right)-Number(!!left);
+    const digitalConflict=!!left&&!!right;
+    let steer=options.mode==='wheel'&&wheel.active?wheel.steer:0;
+    let padAssist=0,gamepadSteer=0,gamepadAssist=0;
     let orbit=digital('orbitRight')-digital('orbitLeft');
     let gearStep=0;
     const actions=[];
@@ -265,13 +294,14 @@ export function createInput(root, canDrive = () => true, initialControls, {bindi
     const padValue=action=>actionValue(mappings.gamepad,action,token=>gamepadValue(pad,token,action,sticks));
     if(pad){
       const axis=padValue('right')-padValue('left');
-      if(Math.abs(axis)>Math.abs(steer)){
-        steer=axis;
+      gamepadSteer=axis;
+      if(axis){
         const action=axis>0?'right':'left';
         const stick=actionValue(mappings.gamepad,action,token=>
           token.startsWith('axis:')?gamepadValue(pad,token,action,sticks):0);
-        if(stick===padValue(action))padAssist=sticks.assist/100;
+        if(stick===padValue(action))gamepadAssist=sticks.assist/100;
       }
+      if(Math.abs(axis)>Math.abs(steer)){steer=axis;padAssist=gamepadAssist;}
       throttle=Math.max(throttle,padValue('accelerate'));
       brake=Math.max(brake,padValue('brake'));
       const padOrbit=padValue('orbitRight')-padValue('orbitLeft');
@@ -286,15 +316,15 @@ export function createInput(root, canDrive = () => true, initialControls, {bindi
         if(pressed)pressedPadActions.add(action.id);else pressedPadActions.delete(action.id);
       }
     }else pressedPadActions.clear();
-    return {throttle,brake,steer:clamp(steer),padAssist,orbit,gearStep,actions,horn:active.has('horn')||Math.max(digital('horn'),padValue('horn'))>.5};
+    return {throttle,brake,steer:clamp(steer),padAssist,digitalSteer,digitalConflict,gamepadSteer,gamepadAssist,orbit,gearStep,actions,horn:active.has('horn')||Math.max(digital('horn'),padValue('horn'))>.5};
   }
   function brakeHeld(){
     const keyboard=actionValue(mappings.keyboard,'brake',token=>Number(keys.has(token)));
     const pad=activeGamepad();
     const gamepad=pad?actionValue(mappings.gamepad,'brake',token=>gamepadValue(pad,token,'brake')):0;
-    return Math.max(keyboard,gamepad)>.02;
+    return Math.max(keyboard,gamepad,pressure('brake'))>.02;
   }
-  return { read, showSteering, setSticks, releaseAll, setControls, setBindings, isCameraDrag, brakeHeld };
+  return { read, advanceSteering, showSteering, setSticks, releaseAll, setControls, setBindings, isCameraDrag, brakeHeld };
 }
 
 

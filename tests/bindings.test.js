@@ -49,6 +49,9 @@ test('analógicos, gatilhos e botões são capturados após movimento novo',()=>
   assert.equal(capturePadInput(base,pad),'button:0');
   assert.equal(gamepadValue(pad,'button:0'),.7);
 });
+const near=(a,b)=>assert.ok(Math.abs(a-b)<1e-9,a+' != '+b);
+const pedal=level=>Math.max(0,(level-.02)/.98);
+const stick=(value,dead=.15,gain=1)=>{const u=(value-dead)/(1-dead),x=gain*u/(1+(gain-1)*u);return x*(.825+.175*x*x);};
 const fire=(target,type,props={})=>{
   const event=Object.assign(new Event(type,{cancelable:true}),props);
   target.dispatchEvent(event);return event;
@@ -99,7 +102,7 @@ test('controle remapeado conserva intensidade do analógico e dispara marcha ape
   const input=createInput(root,()=>true,undefined,{bindings:b});
   pad.buttons[7].value=1;assert.equal(input.read().throttle,0);
   pad.buttons[10].value=.65;pad.axes[1]=-.8;pad.buttons[11].pressed=true;
-  const ctrl=input.read();assert.equal(ctrl.throttle,.65);assert.equal(ctrl.steer,-.8);assert.deepEqual(ctrl.actions,['gearP']);
+  const ctrl=input.read();near(ctrl.throttle,pedal(.65));near(ctrl.steer,-stick(.8));assert.deepEqual(ctrl.actions,['gearP']);
   assert.deepEqual(input.read().actions,[]);
   input.releaseAll();assert.deepEqual(input.read().actions,[]);
   pad.buttons[11].pressed=false;input.read();
@@ -109,8 +112,8 @@ test('controle remapeado conserva intensidade do analógico e dispara marcha ape
 test('gatilhos e pedais de curso completo nos dois sentidos',()=>mockInput(({root,pad})=>{
   const input=createInput(root);
   pad.buttons[7].value=.28;pad.buttons[6].value=.46;
-  assert.equal(input.read().throttle,.28);
-  assert.equal(input.read().brake,.46);
+  near(input.read().throttle,pedal(.28));
+  near(input.read().brake,pedal(.46));
   pad.axes.push(-1,1);
   const base=padSnapshot(pad);
   pad.axes[4]=-.3;
@@ -120,8 +123,8 @@ test('gatilhos e pedais de curso completo nos dois sentidos',()=>mockInput(({roo
   input.setBindings({gamepad:{accelerate:[accel],brake:[brake]}});
   for(const level of [0,.125,.5,1,0]){
     pad.axes[4]=2*level-1;pad.axes[5]=-pad.axes[4];
-    assert.equal(input.read().throttle,level);
-    assert.equal(input.read().brake,level);
+    near(input.read().throttle,pedal(level));
+    near(input.read().brake,pedal(level));
   }
   pad.axes.length=4;
   assert.equal(input.read().throttle,0);
@@ -137,7 +140,7 @@ test('deslize, multitoque e cancelamento liberam os pedais',()=>mockInput(({root
   const input=createInput(root);
   const touch=(i,type,pointerId,clientY)=>buttons[i].dispatchEvent(Object.assign(new Event(type),{pointerId,clientX:50,clientY,pointerType:'touch'}));
   touch(0,'pointerdown',1,54);
-  assert.equal(input.read().throttle,.1);
+  near(input.read().throttle,pedal(.1));
   touch(0,'pointermove',1,20);
   const partial=input.read().throttle;
   assert(partial>.1&&partial<1);
@@ -160,17 +163,17 @@ test('deslize, multitoque e cancelamento liberam os pedais',()=>mockInput(({root
 test('analógicos independentes preservam batente, gatilhos e comandos remapeados',()=>mockInput(({root,pad})=>{
   const input=createInput(root);
   pad.axes[0]=-.5;pad.axes[2]=.5;
-  assert.equal(input.read().steer,-.5);
+  near(input.read().steer,-stick(.5));
   assert.equal(input.read().orbit,.5);
   input.setSticks({steer:50,camera:150,dead:25});
-  assert.equal(input.read().steer,-.25);
+  near(input.read().steer,-stick(.5,.25,.5));
   assert.equal(input.read().orbit,.75);
   pad.axes[0]=1;pad.axes[2]=.2;pad.buttons[7].value=.12;
   assert.equal(input.read().steer,1);
   assert.equal(input.read().orbit,0);
-  assert.equal(input.read().throttle,.12);
+  near(input.read().throttle,pedal(.12));
   input.setBindings({gamepad:{left:['axis:3:-'],orbitRight:['axis:1:+']}});
   pad.axes=[0,.5,0,-.5];
-  assert.equal(input.read().steer,-.25);
+  near(input.read().steer,-stick(.5,.25,.5));
   assert.equal(input.read().orbit,.75);
 }));

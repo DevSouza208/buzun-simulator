@@ -82,7 +82,7 @@ class FakeElement extends EventTarget {
   constructor(dataset={}){
     super();
     this.dataset=dataset;
-    this.style={};
+    this.style={setProperty(){}};
     this.attributes=new Map();
     this.classList={toggle(){}};
     this.hidden=false;
@@ -117,7 +117,7 @@ test('volante e pedais têm toques independentes; alternar para setas libera com
     assert.equal(elements['#steering-arrows'].hidden,true);
     assert.equal(wheel.hidden,false);
     fire(wheel,'pointerdown',{pointerType:'touch',pointerId:1,clientX:50,clientY:0});
-    fire(accel,'pointerdown',{pointerType:'touch',pointerId:2});
+    fire(accel,'pointerdown',{pointerType:'touch',pointerId:2,clientX:50,clientY:0});
     fire(wheel,'pointermove',{pointerType:'touch',pointerId:1,clientX:100,clientY:50});
     const read=input.read(0);
     assert.equal(read.throttle,1);
@@ -128,15 +128,26 @@ test('volante e pedais têm toques independentes; alternar para setas libera com
     approx(input.read(0).steer,2/3);
     // Depois de soltar, retorna ao centro.
     fire(wheel,'pointerup',{pointerType:'touch',pointerId:1});
-    assert.ok(input.read(.1).steer>0);
-    input.read(1);
+    assert.equal(input.advanceSteering(input.read(),1/120).steer,0);
+    input.showSteering(.4);
+    assert.equal(elements['#wheel-art'].style.transform,'rotate(54.00deg)');
+    fire(wheel,'pointerdown',{pointerType:'touch',pointerId:5,clientX:50,clientY:0});
+    approx(input.read().steer,.4);
+    fire(wheel,'pointermove',{pointerType:'touch',pointerId:5,clientX:100,clientY:50});
+    input.showSteering(.2);
+    assert.equal(elements['#wheel-art'].style.transform,'rotate(135.00deg)');
+    fire(wheel,'pointerup',{pointerType:'touch',pointerId:5});
     assert.equal(input.read(0).steer,0);
     input.setControls({mode:'arrows',rotation:900});
     assert.equal(wheel.hidden,true);
     assert.equal(elements['#steering-arrows'].hidden,false);
     fire(right,'pointerdown',{pointerType:'touch',pointerId:3});
-    fire(brake,'pointerdown',{pointerType:'touch',pointerId:4});
-    assert.equal(input.read(0).steer,1);
+    fire(brake,'pointerdown',{pointerType:'touch',pointerId:4,clientX:50,clientY:0});
+    const first=input.advanceSteering(input.read(),1/120);
+    assert.ok(first.steer>0&&first.steer<.3);
+    for(let i=0;i<60;i++)input.advanceSteering(input.read(),1/120);
+    assert.equal(input.advanceSteering(input.read(),1/120).steer,1);
+    assert.equal(input.brakeHeld(),true);
     assert.equal(input.read(0).brake,1);
     input.setControls({mode:'wheel',rotation:900});
     assert.equal(input.read(0).steer,0);
