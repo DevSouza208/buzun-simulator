@@ -1,4 +1,4 @@
-import { spring } from './comfort.js?v=0.0.137';
+import { spring } from './comfort.js?v=0.0.138';
 // Unidades do mundo: metros, segundos e radianos. A velocidade interna
 // é em m/s reais do mapa; o painel exibe a mesma velocidade em km/h.
 // Cabeçalho 0 aponta para -Z; +PI/2 aponta para +X.
@@ -76,6 +76,30 @@ export function steeringResponse(request,speed) {
   const t=clamp(Math.abs(speed)*3.6/80,0,1);
   const precision=.40*t*t*(3-2*t);
   return value*(1-precision+precision*value*value);
+}
+
+// O chassi permanece cinemático, sem um sistema de derrapagem. Esta
+// aproximação limita a aceleração lateral e dá inércia à resposta em
+// movimento, preservando o raio geométrico de manobras a passo de homem.
+export const MAX_LATERAL_ACCELERATION=6.8;
+function stabilityBlend(speed){
+  const t=clamp((Math.abs(speed)-2)/12,0,1);
+  return t*t*(3-2*t);
+}
+export function stableYawRate(previous,target,speed,dt){
+  const velocity=Math.abs(speed);
+  if(velocity<1e-6)return 0;
+  const maximum=MAX_LATERAL_ACCELERATION/velocity;
+  const desired=clamp(target,-maximum,maximum);
+  const current=clamp(previous,-maximum,maximum);
+  const blend=stabilityBlend(speed);
+  if(!blend)return desired;
+  // Alívio e inversão do esterço respondem mais rápido que o início de
+  // uma curva. Não gira sozinho para voltar à direção antiga ou à faixa.
+  const reversing=current*desired<0;
+  const easing=Math.abs(desired)<Math.abs(current);
+  const tau=(reversing?.045:easing?.060:.135)*blend;
+  return desired+(current-desired)*Math.exp(-dt/tau);
 }
 
 export function modelYawFromHeading(heading) {
@@ -176,6 +200,7 @@ export function stepVehicle(state, input, dt, grade = 0, smooth = false) {
   state.padActive=assist>0||Boolean(returning&&Math.abs(state.steerAngle)>.00001);
   const targetAngle = steeringResponse(steer,state.speed)*angleLimit;
   const currentAngle = clamp(state.steerAngle||0,-angleLimit,angleLimit);
+  const countersteering=request*currentAngle<0;
   if(smooth){
     // Amortece o ângulo real da roda. Ao frear, o aumento do limite
     // não faz a roda saltar para um novo ângulo instantaneamente.
@@ -183,7 +208,7 @@ export function stepVehicle(state, input, dt, grade = 0, smooth = false) {
     if(wheel.x!==currentAngle){wheel.x=currentAngle;wheel.v=0;}
     if(targetAngle===wheel.x||(targetAngle-wheel.x)*wheel.v<0)wheel.v=0;
     const before=wheel.x;
-    const frequency=steer===0?12+7*speedBlend+(returning?2:0):17-4*speedBlend;
+    const frequency=steer===0?12+7*speedBlend+(returning?2:0):countersteering?24:17-4*speedBlend;
     const next=spring(wheel,targetAngle,frequency,dt);
     // Sem passar do alvo nem oscilar em torno do centro.
     if((targetAngle-before)*(targetAngle-next)<0||Math.abs(next)>angleLimit){
@@ -192,20 +217,25 @@ export function stepVehicle(state, input, dt, grade = 0, smooth = false) {
     state.steerAngle=wheel.x;
   }else{
     state.steeringSpring=null;
-    const tau=steer===0?(.09-.045*speedBlend):(.095+.045*speedBlend);
+    const tau=steer===0?(.09-.045*speedBlend):countersteering?.055:(.095+.045*speedBlend);
     state.steerAngle=clamp(currentAngle+(targetAngle-currentAngle)*(1-Math.exp(-dt/tau)),
       -angleLimit,angleLimit);
   }
 
-  // Cinemática dos dois eixos: o centro do carro segue o arco definido
-  // pelo ângulo dianteiro e o entre-eixos. A traseira não pivota no lugar.
-  // O deslocamento e a velocidade angular usam a mesma velocidade métrica.
-  const horizontalSpeed = state.speed / Math.hypot(1, grade);
-  const tangent = Math.tan(state.steerAngle);
-  const beta = Math.atan(tangent/2);
-  state.yawRate = horizontalSpeed * Math.cos(beta) * tangent / (state.vehicle?.wheelbase??WHEELBASE);
-  const halfHeading = state.yaw + state.yawRate * dt / 2;
-  const direction = halfHeading + beta;
+  // A geometria das rodas fornece a curvatura desejada. A rotação real
+  // segue esse alvo com inércia apenas em movimento e um limite lateral.
+  const horizontalSpeed=state.speed/Math.hypot(1,grade);
+  const wheelbase=state.vehicle?.wheelbase??WHEELBASE;
+  const tangent=Math.tan(state.steerAngle);
+  const geometricBeta=Math.atan(tangent/2);
+  const desiredYaw=horizontalSpeed*Math.cos(geometricBeta)*tangent/wheelbase;
+  const previousYaw=previousSpeed*state.speed<=0?0:state.yawRate||0;
+  state.yawRate=stableYawRate(previousYaw,desiredYaw,horizontalSpeed,dt);
+  // A direção de deslocamento acompanha a curvatura REAL, não o ângulo
+  // comandado antes do amortecimento. Em baixa velocidade dá o mesmo arco.
+  const beta=horizontalSpeed?Math.asin(clamp(state.yawRate*wheelbase/(2*horizontalSpeed),-1,1)):0;
+  const halfHeading=state.yaw+state.yawRate*dt/2;
+  const direction=halfHeading+beta;
   const oldX=state.x, oldZ=state.z;
   state.x += Math.sin(direction) * horizontalSpeed * dt;
   state.z -= Math.cos(direction) * horizontalSpeed * dt;
@@ -219,9 +249,18 @@ export function stepVehicle(state, input, dt, grade = 0, smooth = false) {
   if(driftX||driftZ||spin){
     state.x+=driftX*dt;state.z+=driftZ*dt;
     state.distance+=(Math.hypot(state.x-oldX,state.z-oldZ)-Math.abs(horizontalSpeed*dt))*Math.hypot(1,grade);
-    const friction=Math.exp(-dt*2.8),angular=Math.exp(-dt*3.4);
-    state.impactVx=Math.abs(driftX*friction)<.04?0:driftX*friction;
-    state.impactVz=Math.abs(driftZ*friction)<.04?0:driftZ*friction;
+    // A batida continua transmitindo impulso. Com o carro em movimento
+    // os pneus dissipam mais depressa o deslizamento transversal. O
+    // contraesterço ajuda a amortecer o giro, sem apagar o impacto.
+    const support=stabilityBlend(horizontalSpeed);
+    const fx=Math.sin(state.yaw),fz=-Math.cos(state.yaw),rx=Math.cos(state.yaw),rz=Math.sin(state.yaw);
+    const longitudinal=(driftX*fx+driftZ*fz)*Math.exp(-dt*2.8);
+    const lateral=(driftX*rx+driftZ*rz)*Math.exp(-dt*(2.8+1.2*support));
+    const nextX=longitudinal*fx+lateral*rx,nextZ=longitudinal*fz+lateral*rz;
+    const counter=spin*state.yawRate<0?Math.abs(request)*support:0;
+    const angular=Math.exp(-dt*(3.4+1.8*counter));
+    state.impactVx=Math.abs(nextX)<.04?0:nextX;
+    state.impactVz=Math.abs(nextZ)<.04?0:nextZ;
     state.impactSpin=Math.abs(spin*angular)<.015?0:spin*angular;
     state.yaw+=spin*dt;
   }
