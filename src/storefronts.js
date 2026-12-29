@@ -1,8 +1,8 @@
-import {officialDrivingHeight} from './official-roads.js?v=0.0.162';
+import {officialDrivingHeight} from './official-roads.js?v=0.0.163';
 import * as T from 'three';
-import {shops,SHOP_ATLAS,shopTile,shopUV} from './boulevard.js?v=0.0.162';
+import {shops,SHOP_ATLAS,shopTile,shopUV} from './boulevard.js?v=0.0.163';
 
-import {shopFront,shopKind,shopStyles} from './shop-design.js?v=0.0.162';
+import {shopFront,shopKind,shopStyles} from './shop-design.js?v=0.0.163';
 
 // One atlas for the entire avenue. Each streamed block owns one strip of signs.
 export function signMaterial(){
@@ -60,6 +60,14 @@ export function shopsForChunk(chunk,lots,material,modules,network){
       const [x,z]=pos(sign.x+(a-.5)*sign.w,front+sign.z);
       positions.push(x,lot.base+sign.y+(b-.5)*sign.h,z);
       uv.push(...shopUV(i,a,b));
+    }
+    if(lot.model.cornerShop){
+      // The same atlas entry faces the perpendicular avenue.
+      for(const [a,b] of [[0,0],[1,0],[1,1],[0,0],[1,1],[0,1]]){
+        const [x,z]=pos(lot.width/2+.24,(.5-a)*Math.min(12,lot.depth-.7));
+        positions.push(x,lot.base+3.56+(b-.5)*.59,z);
+        uv.push(...shopUV(i,a,b));
+      }
     }
   }
   if(!positions.length)return;

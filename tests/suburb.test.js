@@ -62,3 +62,15 @@ test('Rua das Enseadas is continuously built on both sides, including the former
   assert.ok(corners.every(l=>!intersectsRoad(l.lotPolygon,net)));
   assert.ok(corners.some(l=>l.width>=25));
 });
+
+test('padaria fecha o lote vazio na esquina oeste da Orla com Flores',()=>{
+  const bakery=lots.find(l=>l.id==='official-lot-padaria-flores');
+  const left=lots.find(l=>l.id==='official-lot-48');
+  assert.ok(bakery&&left);
+  assert.ok(bakery.model.cornerShop&&bakery.width*bakery.depth>350);
+  assert.ok(bakery.bounds.minX-left.bounds.maxX>=0&&bakery.bounds.minX-left.bounds.maxX<.3);
+  assert.ok(bakery.bounds.minZ>=-30.1);
+  assert.equal(intersectsRoad(bakery.lotPolygon,net),false);
+  assert.ok(lots.every(q=>q===bakery||!intersectConvex(q.lotPolygon,bakery.lotPolygon).length));
+  assert.equal(index.accessFor(bakery).length,1);
+});

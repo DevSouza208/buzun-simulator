@@ -1,20 +1,20 @@
-import {plazaRadius,plazaPoint} from './plaza-roundabout.js?v=0.0.162';
-import {skyline} from './diagonal.js?v=0.0.162';
-import {suburbanModels} from './residential.js?v=0.0.162';
-import {shopTerraces} from './shop-design.js?v=0.0.162';
-import {canalDistance} from './canal-avenues.js?v=0.0.162';
-import {siteParts,frontages,towers} from './orla.js?v=0.0.162';
-import {doorLink} from './door-links.js?v=0.0.162';
-import {alleyHeight,projection} from './paving.js?v=0.0.162';
-import {coastDistance,constrainCoast} from './official-map.js?v=0.0.162';
+import {plazaRadius,plazaPoint} from './plaza-roundabout.js?v=0.0.163';
+import {skyline} from './diagonal.js?v=0.0.163';
+import {suburbanModels} from './residential.js?v=0.0.163';
+import {shopTerraces} from './shop-design.js?v=0.0.163';
+import {canalDistance} from './canal-avenues.js?v=0.0.163';
+import {siteParts,frontages,towers} from './orla.js?v=0.0.163';
+import {doorLink} from './door-links.js?v=0.0.163';
+import {alleyHeight,projection} from './paving.js?v=0.0.163';
+import {coastDistance,constrainCoast} from './official-map.js?v=0.0.163';
 // Fixed metric lots for the authored road network. Low-cost CPU descriptors;
 // buildings, pads and entrances are rendered only in the active chunks.
-import {ORLA_CATALOG as CITY_MODELS} from './orla-catalog.js?v=0.0.162';
-import {rectangle,indexCity} from './city-layout.js?v=0.0.162';
-import {facadeSize,localToWorld} from './city-access.js?v=0.0.162';
-import {addCurbCut,officialDrivingHeight,pointAtRoad,roadTerrainElevation,isOfficialPaved} from './official-roads.js?v=0.0.162';
-import {chunkAt,chunkKey,CHUNK_SIZE} from './chunks.js?v=0.0.162';
-import {intersectConvex,pointInConvex} from './road-surface.js?v=0.0.162';
+import {ORLA_CATALOG as CITY_MODELS} from './orla-catalog.js?v=0.0.163';
+import {rectangle,indexCity} from './city-layout.js?v=0.0.163';
+import {facadeSize,localToWorld} from './city-access.js?v=0.0.163';
+import {addCurbCut,officialDrivingHeight,pointAtRoad,roadTerrainElevation,isOfficialPaved} from './official-roads.js?v=0.0.163';
+import {chunkAt,chunkKey,CHUNK_SIZE} from './chunks.js?v=0.0.163';
+import {intersectConvex,pointInConvex} from './road-surface.js?v=0.0.163';
 
 export const LOT_RECORD_BYTES=9;
 const PAD_MARGIN=.75,PAD_BLEND=4.5;

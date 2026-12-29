@@ -1,12 +1,12 @@
-import {LUZ_ROUNDABOUT,plazaPoint} from './plaza-roundabout.js?v=0.0.162';
-import {residentialFacade} from './residential.js?v=0.0.162';
-import {cornerBar,BAR_STATION,BAR_SETBACK,cornerBarFacade} from './corner-bar.js?v=0.0.162';
-import {mall,MALL_STATION,MALL_SETBACK,mallFacade} from './mall.js?v=0.0.162';
-import {canalX,CANAL_HALF_WIDTH,bankPoint,bankPath,IPES_WEST,IPES_EAST,LUZ_EXTENSION} from './canal-avenues.js?v=0.0.162';
-import {PLAZA_RISE,floresRise,luzRise} from './avenue-grades.js?v=0.0.162';
-import {EAST,NW,along,diagonalLots,skyline,highrise,tx,tz} from './diagonal.js?v=0.0.162';
-import {cathedral,CATHEDRAL_STATION,cathedralFacade} from './cathedral.js?v=0.0.162';
-import {AXIS,LENGTH,ENSEADAS_STATION,addGardens,shops,distributeShops} from './boulevard.js?v=0.0.162';
+import {LUZ_ROUNDABOUT,plazaPoint} from './plaza-roundabout.js?v=0.0.163';
+import {residentialFacade} from './residential.js?v=0.0.163';
+import {cornerBar,BAR_STATION,BAR_SETBACK,cornerBarFacade} from './corner-bar.js?v=0.0.163';
+import {mall,MALL_STATION,MALL_SETBACK,mallFacade} from './mall.js?v=0.0.163';
+import {canalX,CANAL_HALF_WIDTH,bankPoint,bankPath,IPES_WEST,IPES_EAST,LUZ_EXTENSION} from './canal-avenues.js?v=0.0.163';
+import {PLAZA_RISE,floresRise,luzRise} from './avenue-grades.js?v=0.0.163';
+import {EAST,NW,along,diagonalLots,skyline,highrise,tx,tz} from './diagonal.js?v=0.0.163';
+import {cathedral,CATHEDRAL_STATION,cathedralFacade} from './cathedral.js?v=0.0.163';
+import {AXIS,LENGTH,ENSEADAS_STATION,addGardens,shops,distributeShops} from './boulevard.js?v=0.0.163';
 // Metres. Positive Z faces the sea, negative Z is the building frontage.
 export const END=800,LEVEL=3.55,PROMENADE=9;
 export const places=[
@@ -42,6 +42,11 @@ export const towers=Array.from({length:24},(_,i)=>{
     floors,frontYaw:0,style:i%4,wall:colors[i%8],trim:trims[i%5],
     entrances:[{x:0,z:depth/2,width:2,sill:.06,kind:'pedestrian'}]};
 });
+// Infill of the western corner at the Orla/Flores junction.
+// The rear remains three metres clear of the existing property wall.
+export const floresBakery={...towers[4],id:'padaria-flores',name:'Padaria Pão de Sal',width:19.38,depth:18.3,
+  floors:2,height:10,style:0,wall:0xe4c8a3,trim:0x735049,cornerShop:true,
+  entrances:[{x:0,z:9.15,width:2.6,sill:.06,kind:'pedestrian'}]};
 export function frontages(){
   const records=[];
   let x=-END+22,seed=315;
@@ -82,7 +87,10 @@ export function frontages(){
     setback:62,pad:LEVEL+luzRise(CATHEDRAL_STATION)+.35});
   // Shopping no lote livre a leste do encontro da Luz com a Orla.
   // Acrescentado após as marcas, sem deslocar nenhuma loja já existente.
-  return [...distributeShops(reserved),{id:mall.id,model:mall,roadIndex:5,s:MALL_STATION,
+  return [...distributeShops(reserved),
+    {id:floresBakery.id,model:floresBakery,roadIndex:0,s:END+43.25,side:-1,setback:20.85,pad:LEVEL,
+      shop:shops.findIndex(s=>s[0]==='PÃO DE SAL'),shopSignOnly:true},
+    {id:mall.id,model:mall,roadIndex:5,s:MALL_STATION,
     side:-1,setback:MALL_SETBACK,pad:LEVEL},{id:cornerBar.id,model:cornerBar,roadIndex:1,s:BAR_STATION,side:-1,setback:BAR_SETBACK,pad:LEVEL}];
 }
 
@@ -119,6 +127,24 @@ export function facade(m,box,shop){
       const x=side*w*.255+(i-4)*width/9;
       box(x,3.05,front+.89,width/9,.15,1.72,i%2?white:trim,0,.24);
       box(x,2.74,front+1.71,width/9,.3,.08,i%2?white:trim);
+    }
+  }
+  if(m.cornerShop){
+    const edge=w/2,glass=0x4b6766,frame=0x503d33;
+    const side=(along,y,width,height,depth,color,finish=0,offset=.06)=>
+      box(edge+offset,y,along,width,height,depth,color,finish,0,'box',0,Math.PI/2);
+    for(let i=0;i<4;i++){
+      const z=(i-1.5)*d/4;
+      side(z,1.60,d/4-.35,2.62,.12,frame);
+      side(z,1.63,d/4-.62,2.35,.10,glass,1,.16);
+      side(z,1.64,.10,2.40,.10,frame,2,.23);
+    }
+    side(0,3.56,d-.55,.66,.18,m.trim,0,.12);
+    side(0,2.98,d-.55,.16,1.05,m.trim,0,.52);
+    for(let f=0;f<floors;f++)for(let i=0;i<4;i++){
+      const z=(i-1.5)*d/4,y=4+f*3+1.42;
+      side(z,y,d/4*.64,1.93,.12,frame);
+      side(z,y,d/4*.60,1.76,.10,glass,1,.15);
     }
   }
   const bays=style===1?4:3;
