@@ -72,6 +72,30 @@ export const suburbanModels=Array.from({length:12},(_,i)=>{
     roof:roofs[i%4],trim:[0x77766b,0x535b54,0x6d5146,0x8c8272][i%4],
     entrances:[{x:-width*.29,z:depth/2-.08,width:1.05,sill:.02,kind:'pedestrian'}]};
 });
+// Select by lot identity, not by house kit or render order, so the same
+// tree stays in the same yard after chunk streaming and game reloads.
+export function yardTreeFor(id,model){
+  if(!model.suburban||model.width<6||model.floors>2)return null;
+  let hash=2166136261;
+  for(const c of String(id))hash=Math.imul(hash^c.charCodeAt(0),16777619)>>>0;
+  if(hash%100>=15)return null;
+  const w=model.width,doorRight=-w*.29+Math.min(1.08,w*.24)/2,gateLeft=-w*.04;
+  const strip=gateLeft-doorRight;
+  if(strip<.8)return null;
+  return {x:(doorRight+gateLeft)/2,z:model.depth/2-1.9,planter:Math.min(.86,strip-.15),
+    size:[.82,.92,1,1.05][(hash>>>8)%4],palette:(hash>>>16)%4};
+}
+function yardTree(box,tree){
+  const {x,z,planter,size,palette}=tree;
+  const greens=[[0x387344,0x60984a,0x82a654],[0x2d7053,0x4a855a,0x79a861],
+    [0x577d3c,0x79a24c,0x93b55b],[0x3f704a,0x568b4d,0x68995b]][palette];
+  box(x,.13,z,planter,.12,.9,0x8f8c76);
+  box(x,.205,z,planter-.09,.045,.81,0x688844);
+  box(x,1.25*size+.17,z,.23,2.5*size,.23,0x815941,0,0,'round');
+  box(x,2.7*size,z,2.1*size,1.65*size,2.1*size,greens[0],0,0,'crown');
+  box(x-.36*size,3.16*size,z+.15*size,1.55*size,1.45*size,1.55*size,greens[1],0,0,'crown');
+  box(x+.40*size,2.98*size,z-.2*size,1.35*size,1.32*size,1.4*size,greens[2],0,0,'crown');
+}
 function suburbanFacade(m,box){
   const {width:w,depth:d,floors,wall,roof,trim,style}=m;
   const h=floors*2.9,front=d/2,body=d-3.8,bz=-1.8,f=bz+body/2,metal=0x434c49,glass=0x385661;
@@ -80,6 +104,7 @@ function suburbanFacade(m,box){
     box(0,h+.23,bz,w-.04,.46,body+.04,trim);
   }else box(0,h+.56,bz,w-.03,1.12,body+.08,roof,0,0,'gable');
   box(0,.04,front-1.85,w-.06,.08,3.7,0xb9b5a9);
+  if(m.yardTree)yardTree(box,m.yardTree);
   box(-w*.29,1.13,f+.035,1.04,2.26,.07,metal);
   box(w*.17,1.65,f+.06,w*.45,1.18,.12,trim);
   box(w*.17,1.65,f+.13,w*.45-.19,.98,.06,glass,1);

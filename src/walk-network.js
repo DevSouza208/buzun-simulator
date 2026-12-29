@@ -1,11 +1,11 @@
-import {chunkKey,CHUNK_SIZE as N} from './chunks.js?v=0.0.165';
-import {intersectConvex,subtractConvex,polygonArea,pointInConvex} from './road-surface.js?v=0.0.165';
-import {localToWorld} from './city-access.js?v=0.0.165';
-import {coastDistance} from './official-map.js?v=0.0.165';
-import {rectangle} from './city-layout.js?v=0.0.165';
-import {alleyHeight,projection} from './paving.js?v=0.0.165';
-import {CURB,curbHeight} from './curbs.js?v=0.0.165';
-import {isOfficialPaved,PAVEMENT_LIFT,officialRoadBase,cutsAt} from './official-roads.js?v=0.0.165';
+import {chunkKey,CHUNK_SIZE as N} from './chunks.js?v=0.0.166';
+import {intersectConvex,subtractConvex,polygonArea,pointInConvex} from './road-surface.js?v=0.0.166';
+import {localToWorld} from './city-access.js?v=0.0.166';
+import {coastDistance} from './official-map.js?v=0.0.166';
+import {rectangle} from './city-layout.js?v=0.0.166';
+import {alleyHeight,projection} from './paving.js?v=0.0.166';
+import {CURB,curbHeight} from './curbs.js?v=0.0.166';
+import {isOfficialPaved,PAVEMENT_LIFT,officialRoadBase,cutsAt} from './official-roads.js?v=0.0.166';
 
 const clamp=(v,lo,hi)=>Math.max(lo,Math.min(hi,v));
 const middle=([a,b])=>({x:(a.x+b.x)/2,y:(a.y+b.y)/2,z:(a.z+b.z)/2});

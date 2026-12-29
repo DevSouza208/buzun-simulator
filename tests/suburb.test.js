@@ -111,3 +111,19 @@ test('street pockets bring greenery, seating and snack carts without taking publ
   }
   for(const p of pockets.filter(p=>p.kind==='cart'))assert.ok(parts.some(q=>q.pocket===p.id&&q.shape==='cone'));
 });
+
+test('a few random yards have permanent trees between the pedestrian and garage gates',()=>{
+  const houses=lots.filter(l=>l.model.suburban),trees=houses.filter(l=>l.model.yardTree);
+  assert.ok(trees.length>25&&trees.length<houses.length*.20);
+  assert.ok(trees.some(l=>l.roadId==='road-13'));
+  for(const l of trees){
+    const t=l.model.yardTree,w=l.width;
+    const doorRight=-w*.29+Math.min(1.08,w*.24)/2,gateLeft=-w*.04;
+    assert.ok(t.x-t.planter/2>doorRight&&t.x+t.planter/2<gateLeft);
+    assert.ok(t.z-1.2*t.size>l.depth/2-3.7&&t.z+1.2*t.size<l.depth/2);
+    const parts=[];residentialFacade(l.model,(...args)=>parts.push(args));
+    assert.equal(parts.filter(p=>p[9]==='crown').length,3);
+  }
+  const regenerated=beachfrontLots(net).filter(l=>l.model.yardTree);
+  assert.deepEqual(regenerated.map(l=>[l.id,l.model.yardTree]),trees.map(l=>[l.id,l.model.yardTree]));
+});

@@ -1,20 +1,20 @@
-import {plazaRadius,plazaPoint} from './plaza-roundabout.js?v=0.0.165';
-import {skyline} from './diagonal.js?v=0.0.165';
-import {suburbanModels} from './residential.js?v=0.0.165';
-import {shopTerraces} from './shop-design.js?v=0.0.165';
-import {canalDistance} from './canal-avenues.js?v=0.0.165';
-import {siteParts,frontages,towers} from './orla.js?v=0.0.165';
-import {doorLink} from './door-links.js?v=0.0.165';
-import {alleyHeight,projection} from './paving.js?v=0.0.165';
-import {coastDistance,constrainCoast} from './official-map.js?v=0.0.165';
+import {plazaRadius,plazaPoint} from './plaza-roundabout.js?v=0.0.166';
+import {skyline} from './diagonal.js?v=0.0.166';
+import {suburbanModels,yardTreeFor} from './residential.js?v=0.0.166';
+import {shopTerraces} from './shop-design.js?v=0.0.166';
+import {canalDistance} from './canal-avenues.js?v=0.0.166';
+import {siteParts,frontages,towers} from './orla.js?v=0.0.166';
+import {doorLink} from './door-links.js?v=0.0.166';
+import {alleyHeight,projection} from './paving.js?v=0.0.166';
+import {coastDistance,constrainCoast} from './official-map.js?v=0.0.166';
 // Fixed metric lots for the authored road network. Low-cost CPU descriptors;
 // buildings, pads and entrances are rendered only in the active chunks.
-import {ORLA_CATALOG as CITY_MODELS} from './orla-catalog.js?v=0.0.165';
-import {rectangle,indexCity} from './city-layout.js?v=0.0.165';
-import {facadeSize,localToWorld} from './city-access.js?v=0.0.165';
-import {addCurbCut,officialDrivingHeight,pointAtRoad,roadTerrainElevation,isOfficialPaved} from './official-roads.js?v=0.0.165';
-import {chunkAt,chunkKey,CHUNK_SIZE} from './chunks.js?v=0.0.165';
-import {intersectConvex,pointInConvex} from './road-surface.js?v=0.0.165';
+import {ORLA_CATALOG as CITY_MODELS} from './orla-catalog.js?v=0.0.166';
+import {rectangle,indexCity} from './city-layout.js?v=0.0.166';
+import {facadeSize,localToWorld} from './city-access.js?v=0.0.166';
+import {addCurbCut,officialDrivingHeight,pointAtRoad,roadTerrainElevation,isOfficialPaved} from './official-roads.js?v=0.0.166';
+import {chunkAt,chunkKey,CHUNK_SIZE} from './chunks.js?v=0.0.166';
+import {intersectConvex,pointInConvex} from './road-surface.js?v=0.0.166';
 
 export const LOT_RECORD_BYTES=9;
 const PAD_MARGIN=.75,PAD_BLEND=4.5;
@@ -174,7 +174,8 @@ export function beachfrontLots(network,records){
   return out;
 }
 export function makeOfficialLot(network,record,id){
-  const {roadIndex,s,side,modelIndex,setback,pad}=record,road=network.roads[roadIndex],model=record.model??CITY_MODELS[modelIndex],p=pointAtRoad(road,s);
+  const {roadIndex,s,side,modelIndex,setback,pad}=record,road=network.roads[roadIndex],template=record.model??CITY_MODELS[modelIndex],p=pointAtRoad(road,s);
+  const tree=yardTreeFor(id,template),model=tree?{...template,yardTree:tree}:template;
   const {width,depth}=facadeSize(model),nx=-p.tz*side,nz=p.tx*side;
   const x=record.placement?.x??p.x+nx*setback,z=record.placement?.z??p.z+nz*setback,yaw=record.placement?.yaw??Math.atan2(-nx,-nz);
   const outline=(margin=0)=>model.footprint.map(([u,v])=>localToWorld({x,z,yaw},u*(1+2*margin/width),v*(1+2*margin/depth)));
