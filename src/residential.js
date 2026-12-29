@@ -75,7 +75,7 @@ export const suburbanModels=Array.from({length:12},(_,i)=>{
 function suburbanFacade(m,box){
   const {width:w,depth:d,floors,wall,roof,trim,style}=m;
   const h=floors*2.9,front=d/2,body=d-3.8,bz=-1.8,f=bz+body/2,metal=0x434c49,glass=0x385661;
-  box(0,h/2,bz,w-.12,h,body,wall);
+  box(0,h/2,bz,w-.02,h,body,wall);
   if(style%3===1){
     box(0,h+.23,bz,w-.04,.46,body+.04,trim);
   }else box(0,h+.56,bz,w-.03,1.12,body+.08,roof,0,0,'gable');
@@ -84,13 +84,14 @@ function suburbanFacade(m,box){
   box(w*.17,1.65,f+.06,w*.45,1.18,.12,trim);
   box(w*.17,1.65,f+.13,w*.45-.19,.98,.06,glass,1);
   for(let i=0;i<3;i++)box(w*.17+(i-1)*w*.10,1.65,f+.18,.035,1.03,.035,metal);
-  if(floors===2){
-    box(0,4.5,f+.08,w*.72,1.25,.12,trim);
-    box(0,4.5,f+.16,w*.72-.16,1.08,.06,glass,1);
-    box(0,4.5,f+.21,.07,1.09,.06,metal);
+  for(let floor=1;floor<floors;floor++){
+    const y=floor*2.9+1.6;
+    box(0,y,f+.08,w*.72,1.25,.12,trim);
+    box(0,y,f+.16,w*.72-.16,1.08,.06,glass,1);
+    box(0,y,f+.21,.07,1.09,.06,metal);
   }
   for(const side of [-1,1])box(side*(w/2-.075),.9,front-1.85,.15,1.8,3.7,wall);
-  const gate=w*.46,door=1.08,gateX=w*.19,doorX=-w*.29,z=front-.115;
+  const gate=w*.46,door=Math.min(1.08,w*.24),gateX=w*.19,doorX=-w*.29,z=front-.115;
   const left=doorX-door/2,right=gateX+gate/2,midA=doorX+door/2,midB=gateX-gate/2;
   for(const [a,b] of [[-w/2,left],[midA,midB],[right,w/2]])if(b-a>.03)box((a+b)/2,.95,z,b-a,1.9,.18,wall);
   box(doorX,.96,z,door,1.92,.13,metal);

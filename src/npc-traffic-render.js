@@ -1,8 +1,8 @@
 // All AI cars share a handful of instanced meshes (no vehicle-by-vehicle
 // geometries, materials, shadows, lights or downloads).
 import * as THREE from 'https://cdn.jsdelivr.net/npm/three@0.180.0/build/three.module.js';
-import {buildTrafficGraph,createTrafficSimulation} from './npc-traffic.js?v=0.0.161';
-import {officialDrivingHeight} from './official-roads.js?v=0.0.161';
+import {buildTrafficGraph,createTrafficSimulation} from './npc-traffic.js?v=0.0.162';
+import {officialDrivingHeight} from './official-roads.js?v=0.0.162';
 const PAINT=[0x748b9d,0xf0eee7,0x9f342f,0x59645d,0x2f516c,0xbaa16d,0x373c43,0x86a6a7];
 export function createNpcTraffic(scene,network,{mobile=false}={}){
   const limit=mobile?12:26,sim=createTrafficSimulation(buildTrafficGraph(network),{maxCars:limit});

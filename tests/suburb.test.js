@@ -46,3 +46,19 @@ test('coastal frontage gaps shrink and illuminated corner infill avoids the ring
   const corner=lots.filter(l=>l.id.includes('plaza-corner-'));
   assert.ok(corner.length>=6&&corner.every(l=>l.plazaLighting&&!intersectsRoad(l.lotPolygon,net)));
 });
+
+test('Rua das Enseadas is continuously built on both sides, including the former sparse eastern half',()=>{
+  for(const road of net.roads.filter(r=>r.residentialStreet)){
+    for(const side of [-1,1]){
+      const row=lots.filter(l=>l.roadId===road.id&&l.side===side&&l.model.residentialKind).sort((a,b)=>a.s-b.s);
+      assert.ok(row.every(l=>l.model.suburban),road.id+' old isolated houses');
+      assert.ok(row.reduce((sum,l)=>sum+l.width,0)>road.length*.80,road.id+' coverage '+side);
+      const gaps=row.slice(1).map((l,i)=>l.s-l.width/2-row[i].s-row[i].width/2);
+      assert.ok(gaps.filter(g=>g<.75).length>=gaps.length*.90,road.id+' gaps '+side);
+    }
+  }
+  const corners=lots.filter(l=>l.roadId==='road-2'&&Math.abs(l.s-59)<32);
+  assert.equal(corners.length,4);
+  assert.ok(corners.every(l=>!intersectsRoad(l.lotPolygon,net)));
+  assert.ok(corners.some(l=>l.width>=25));
+});

@@ -1,5 +1,5 @@
-import { vehicleHandling } from './vehicle-handling.js?v=0.0.161';
-import { spring } from './comfort.js?v=0.0.161';
+import { vehicleHandling } from './vehicle-handling.js?v=0.0.162';
+import { spring } from './comfort.js?v=0.0.162';
 // Unidades do mundo: metros, segundos e radianos. A velocidade interna
 // é em m/s reais do mapa; o painel exibe a mesma velocidade em km/h.
 // Cabeçalho 0 aponta para -Z; +PI/2 aponta para +X.
