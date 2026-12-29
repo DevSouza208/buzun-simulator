@@ -141,3 +141,24 @@ test('corner facades have street-facing windows, while shared party walls remain
   assert.ok(index.streetPockets.filter(p=>p.kind==='bench').length<20);
   assert.ok(index.streetPockets.some(p=>p.kind==='wallgarden'));
 });
+
+test('Morro do Mirante has a connected, narrow, curved street network and stepped affordable homes',()=>{
+  const roads=net.roads.filter(r=>r.hill),homes=lots.filter(l=>l.model.hill);
+  assert.equal(roads.length,19);
+  assert.ok(roads.every(r=>r.width===4.6&&r.sidewalk===1.4&&r.lanes===1));
+  assert.ok(roads.every(r=>r.length>Math.hypot(r.samples[0].x-r.samples.at(-1).x,r.samples[0].z-r.samples.at(-1).z)+.5));
+  assert.ok(roads.every(r=>Math.abs(r.samples.at(-1).y-r.samples[0].y)/r.length<.13));
+  const entries=roads.filter(r=>net.nodes[r.a].suburb||net.nodes[r.b].suburb);
+  assert.equal(entries.length,2);
+  for(const road of roads)for(const [id,p] of [[road.a,road.samples[0]],[road.b,road.samples.at(-1)]])
+    assert.ok(Math.abs(p.y-net.nodes[id].y)<1e-8);
+  assert.ok(homes.length>600&&homes.every(l=>l.width<=6.2&&l.depth<=10.5&&l.bottom<l.pad-2));
+  assert.ok(new Set(homes.map(l=>l.model.floors)).size===3);
+  assert.ok(Math.max(...homes.map(l=>l.pad))-Math.min(...homes.map(l=>l.pad))>18);
+  for(const l of homes){
+    const parts=[];residentialFacade(l.model,(...args)=>parts.push(args));
+    assert.ok(parts.length>=8&&parts.every(([x,y,z,w,h,d])=>[x,y,z,w,h,d].every(Number.isFinite)&&w>0&&h>0&&d>0&&y+h/2<=l.model.height+.02));
+  }
+  const p=getRoadMapSpawn('morro',net);
+  assert.ok(p.z<-235&&!collidesWithCity(index,p.x,p.z,p.yaw));
+});

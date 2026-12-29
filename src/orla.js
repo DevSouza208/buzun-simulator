@@ -1,17 +1,18 @@
-import {LUZ_ROUNDABOUT,plazaPoint} from './plaza-roundabout.js?v=0.0.167';
-import {residentialFacade} from './residential.js?v=0.0.167';
-import {cornerBar,BAR_STATION,BAR_SETBACK,cornerBarFacade} from './corner-bar.js?v=0.0.167';
-import {mall,MALL_STATION,MALL_SETBACK,mallFacade} from './mall.js?v=0.0.167';
-import {canalX,CANAL_HALF_WIDTH,bankPoint,bankPath,IPES_WEST,IPES_EAST,LUZ_EXTENSION} from './canal-avenues.js?v=0.0.167';
-import {PLAZA_RISE,floresRise,luzRise} from './avenue-grades.js?v=0.0.167';
-import {EAST,NW,along,diagonalLots,skyline,highrise,tx,tz} from './diagonal.js?v=0.0.167';
-import {cathedral,CATHEDRAL_STATION,cathedralFacade} from './cathedral.js?v=0.0.167';
-import {AXIS,LENGTH,ENSEADAS_STATION,addGardens,shops,distributeShops} from './boulevard.js?v=0.0.167';
+import {LUZ_ROUNDABOUT,plazaPoint} from './plaza-roundabout.js?v=0.0.168';
+import {residentialFacade} from './residential.js?v=0.0.168';
+import {cornerBar,BAR_STATION,BAR_SETBACK,cornerBarFacade} from './corner-bar.js?v=0.0.168';
+import {mall,MALL_STATION,MALL_SETBACK,mallFacade} from './mall.js?v=0.0.168';
+import {canalX,CANAL_HALF_WIDTH,bankPoint,bankPath,IPES_WEST,IPES_EAST,LUZ_EXTENSION} from './canal-avenues.js?v=0.0.168';
+import {PLAZA_RISE,floresRise,luzRise} from './avenue-grades.js?v=0.0.168';
+import {EAST,NW,along,diagonalLots,skyline,highrise,tx,tz} from './diagonal.js?v=0.0.168';
+import {cathedral,CATHEDRAL_STATION,cathedralFacade} from './cathedral.js?v=0.0.168';
+import {AXIS,LENGTH,ENSEADAS_STATION,addGardens,shops,distributeShops} from './boulevard.js?v=0.0.168';
 // Metres. Positive Z faces the sea, negative Z is the building frontage.
 export const END=800,LEVEL=3.55,PROMENADE=9;
 export const places=[
   ['south','Orla Oeste',-710],['center','Praia Central',0],['east','Orla Leste',750]
 ].map(([id,name,x])=>({id,name,x,z:5,yaw:Math.PI/2}));
+places.push({id:'morro',name:'Morro do Mirante',x:-333,z:-258,yaw:Math.PI/2});
 places.push({id:'bairro',name:'Vila das Enseadas',x:-580,z:-110.2,yaw:Math.PI/2});
 places.push({id:'enseadas',name:'Rua das Enseadas',x:-350,z:-ENSEADAS_STATION,yaw:Math.PI/2});
 places.push({id:'flores',name:'Avenida das Flores',x:AXIS+7.5,z:-34,yaw:0});

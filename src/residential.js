@@ -14,6 +14,7 @@ export const residentialModels=Array.from({length:12},(_,i)=>{
     entrances:[{x:kind==='apartment'?0:-width*.26,z:depth/2,width:1.4,sill:.07,kind:'pedestrian'}]};
 });
 export function residentialFacade(m,box){
+  if(m.hill)return hillsideFacade(m,box);
   if(m.suburban)return suburbanFacade(m,box);
   const {width:w,depth:d,floors,wall,roof,trim,residentialKind:kind}=m;
   const h=floors*3,front=d/2,glass=0x345563,white=0xf1e9da,dark=0x514943;
@@ -75,7 +76,7 @@ export const suburbanModels=Array.from({length:12},(_,i)=>{
 // Select by lot identity, not by house kit or render order, so the same
 // tree stays in the same yard after chunk streaming and game reloads.
 export function yardTreeFor(id,model){
-  if(!model.suburban||model.width<6||model.floors>2)return null;
+  if(!model.suburban||model.hill||model.width<6||model.floors>2)return null;
   let hash=2166136261;
   for(const c of String(id))hash=Math.imul(hash^c.charCodeAt(0),16777619)>>>0;
   if(hash%100>=15)return null;
@@ -151,5 +152,47 @@ function suburbanFacade(m,box){
     box(gateX,.36,z,gate,.72,.12,metal);
     box(gateX,1.87,z,gate,.1,.12,metal);
     for(let i=0;i<8;i++)box(gateX+gate*(i/7-.5),1.27,z,.055,1.18,.08,metal);
+  }
+}
+
+
+// Compact masonry homes with shallow entrances, concrete slabs, modest
+// windows and occasional exposed brick. All parts fit the lot footprint.
+function hillsideFacade(m,box){
+  const {width:w,depth:d,floors,wall,roof,style}=m;
+  const yard=style%4===0?.55:1.55,body=d-yard,bz=-yard/2,f=bz+body/2,front=d/2,h=floors*2.9;
+  const concrete=0x898982,metal=0x515754,glass=0x405761;
+  box(0,h/2,bz,w-.035,h,body-.04,wall);
+  box(0,.05,front-yard/2,w-.03,.10,yard,concrete);
+  if(style%3===0)box(0,h+.46,bz,w-.03,.92,body,roof,0,0,'gable');
+  else{
+    box(0,h+.12,bz,w,.24,body,concrete);
+    if(style%3===1){
+      box(0,h+.42,f-.14,w,.36,.21,wall);
+      box(0,h+.42,-d/2+.14,w,.36,.21,wall);
+    }
+  }
+  // Simple steel doors, recessed windows, and modest external shutters.
+  box(-w*.29,1.05,f+.035,.92,2.10,.07,metal);
+  for(let floor=0;floor<floors;floor++){
+    const y=floor*2.9+1.69,span=floor?w*.63:w*.43,x=floor?0:w*.17;
+    box(x,y,f+.045,span,1.08,.12,concrete);
+    box(x,y,f+.115,span-.14,.90,.05,glass,1);
+    for(const u of [-.25,0,.25])box(x+span*u,y,f+.15,.035,.93,.04,metal);
+    box(x,y-.58,f+.07,span+.06,.10,.20,concrete);
+  }
+  if(style%4===2){
+    // Sparse horizontal mortar bands on an unpainted masonry facade.
+    for(let i=0;i<6;i++)box(w*.37,.3+i*.38,f+.03,w*.19,.025,.04,0x9f8a78);
+  }
+  if(yard>1){
+    for(const side of [-1,1])box(side*(w/2-.08),.7,front-yard/2,.16,1.4,yard,wall);
+    const gate=Math.min(1.05,w*.26),doorX=-w*.29,edge=front-.09;
+    for(const [a,b] of [[-w/2,doorX-gate/2],[doorX+gate/2,w/2]])if(b-a>.04)box((a+b)/2,.72,edge,b-a,1.44,.15,wall);
+    box(doorX,.75,edge,gate,1.50,.12,metal);
+    if(style%2===0)for(let i=0;i<5;i++)box(doorX-gate*.4+i*gate*.2,1.67,edge,.045,.34,.055,metal);
+  }
+  if(style%5===0){
+    box(w*.29,h+.43,bz-body*.27,.68,.50,.68,0x395b86,0,0,'round');
   }
 }

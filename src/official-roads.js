@@ -1,18 +1,18 @@
-import {SUBURB} from './suburb.js?v=0.0.167';
-import {LUZ_ROUNDABOUT,ringParts,plazaRadius} from './plaza-roundabout.js?v=0.0.167';
-import {canalDistance} from './canal-avenues.js?v=0.0.167';
-import {EAST} from './diagonal.js?v=0.0.167';
-import {AXIS,LENGTH,ISLAND,LANE,WALK,ENSEADAS_STATION,breaks,gardens,medianReturns} from './boulevard.js?v=0.0.167';
+import {SUBURB} from './suburb.js?v=0.0.168';
+import {LUZ_ROUNDABOUT,ringParts,plazaRadius} from './plaza-roundabout.js?v=0.0.168';
+import {canalDistance} from './canal-avenues.js?v=0.0.168';
+import {EAST} from './diagonal.js?v=0.0.168';
+import {AXIS,LENGTH,ISLAND,LANE,WALK,ENSEADAS_STATION,breaks,gardens,medianReturns} from './boulevard.js?v=0.0.168';
 // Boulevard and beachfront promenade.
 // Independent of WebGL. The index contains only vector geometry, never
 // millions of world cells; fine triangulation is generated per active chunk.
-import {curbHeight,curbWalls} from './curbs.js?v=0.0.167';
-import {coastalGraph,PROMENADE,END} from './orla.js?v=0.0.167';
-import { CHUNK_SIZE, chunkAt,chunkKey } from './chunks.js?v=0.0.167';
-import { MAP_SIZE, HALF_MAP, SEA_LEVEL, OFFICIAL_SPAWNS, officialElevation, officialTerrainHeight, constrainCoast, coastDistance, isOfficialLand, canDriveOfficial, stopAtOfficialBoundary } from './official-map.js?v=0.0.167';
+import {curbHeight,curbWalls} from './curbs.js?v=0.0.168';
+import {coastalGraph,PROMENADE,END} from './orla.js?v=0.0.168';
+import { CHUNK_SIZE, chunkAt,chunkKey } from './chunks.js?v=0.0.168';
+import { MAP_SIZE, HALF_MAP, SEA_LEVEL, OFFICIAL_SPAWNS, officialElevation, officialTerrainHeight, constrainCoast, coastDistance, isOfficialLand, canDriveOfficial, stopAtOfficialBoundary } from './official-map.js?v=0.0.168';
 
-import { urbanBaseElevation,officialDistrictAt } from './official-urban.js?v=0.0.167';
-import { ribbonPolygons,isCovered,pointInConvex,indexFootprints,surfaceTiles,meshFromTiles,intersectConvex,polygonArea,subtractConvex } from './road-surface.js?v=0.0.167';
+import { urbanBaseElevation,officialDistrictAt } from './official-urban.js?v=0.0.168';
+import { ribbonPolygons,isCovered,pointInConvex,indexFootprints,surfaceTiles,meshFromTiles,intersectConvex,polygonArea,subtractConvex } from './road-surface.js?v=0.0.168';
 
 export const ROAD_TYPES=Object.freeze({
   diagonal:{width:21,lanes:3,laneWidth:3.5,sidewalk:7},
@@ -495,6 +495,42 @@ function addSuburb(nodes,roads){
     link(grid[row][i],grid[row+1][i],['Rua do Estaleiro','Rua das Oliveiras','Rua dos Sabiás','Rua da Vila'][i]);
   }
 }
+// Narrow hillside streets follow irregular contours and share their node
+// elevations. The graded connectors climb gradually instead of cutting
+// straight up the steepest part of the terrain.
+function addHillside(nodes,roads){
+  const tiers=[
+    [[-610,-218,14],[-468,-224,15],[-290,-213,16],[-76,-225,15]],
+    [[-592,-269,20],[-437,-276,22],[-266,-258,22],[-62,-277,21]],
+    [[-558,-326,25],[-416,-330,29],[-247,-314,28],[-72,-328,26]]
+  ];
+  const grid=tiers.map(row=>row.map(([x,z,y])=>{
+    const node={id:nodes.length,x,z,y,roads:[],radius:3.3,hill:true};
+    nodes.push(node);return node;
+  }));
+  const link=(a,b,name,via)=>{
+    const samples=smoothSamples([a,...via.map(([x,z])=>({x,z})),b]),length=samples.at(-1).s;
+    for(const p of samples)p.y=a.y+(b.y-a.y)*p.s/length;
+    const road={id:'road-'+(roads.length+1),a:a.id,b:b.id,kind:'neighborhood',name,hill:true,
+      ...ROAD_TYPES.neighborhood,samples,length,markStart:0,markEnd:length};
+    roads.push(road);a.roads.push(road);b.roads.push(road);
+  };
+  const curves=[
+    [[[-560,-210],[-510,-232]],[[-410,-221],[-353,-205]],[[-225,-222],[-161,-233]]],
+    [[[-545,-280],[-489,-266]],[[-382,-262],[-325,-250]],[[-201,-270],[-125,-285]]],
+    [[[-513,-337],[-467,-322]],[[-365,-337],[-306,-314]],[[-185,-307],[-117,-319]]]
+  ];
+  for(let row=0;row<3;row++)for(let col=0;col<3;col++)
+    link(grid[row][col],grid[row][col+1],['Rua da Pedreira','Rua do Cruzeiro','Rua do Mirante'][row],curves[row][col]);
+  for(let row=0;row<2;row++)for(let col=0;col<4;col++){
+    const a=grid[row][col],b=grid[row+1][col],bend=(row+col)%2?13:-13;
+    link(a,b,['Ladeira da Serra','Ladeira do Sol','Rua das Andorinhas','Ladeira da Vista'][col],
+      [[a.x+(b.x-a.x)*.33+bend,a.z+(b.z-a.z)*.36],[a.x+(b.x-a.x)*.68-bend*.55,a.z+(b.z-a.z)*.72]]);
+  }
+  const base= x=>nodes.find(n=>n.suburb&&n.x===x&&n.z===SUBURB.rows.at(-1));
+  link(base(-443),grid[0][1],'Ladeira do Sol',[[-443,-190],[-452,-208]]);
+  link(base(-116),grid[0][3],'Ladeira da Vista',[[-116,-190],[-94,-208]]);
+}
 export function createOfficialBasePaths(){
   const {nodes,edges}=coastalGraph();
   const roads=edges.map((e,i)=>{
@@ -509,6 +545,7 @@ export function createOfficialBasePaths(){
   nodes[3].roundabout=LUZ_ROUNDABOUT;
   addResidentialStreet(nodes,roads);
   addSuburb(nodes,roads);
+  addHillside(nodes,roads);
   return {nodes,roads};
 }
 export function createOfficialNetwork(){
