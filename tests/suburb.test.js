@@ -162,3 +162,39 @@ test('Morro do Mirante has a connected, narrow, curved street network and steppe
   const p=getRoadMapSpawn('morro',net);
   assert.ok(p.z<-235&&!collidesWithCity(index,p.x,p.z,p.yaw));
 });
+
+import {attachWalks,walkContacts} from '../src/walk-network.js';
+import {officialCityElevation,officialCityTerrainHeight} from '../src/official-city-layout.js';
+import {prepareOfficialRoadChunk,buildOfficialRoadChunk} from '../src/official-roads.js';
+import {localToWorld} from '../src/city-access.js';
+import {pointInConvex} from '../src/road-surface.js';
+import {chunkKey,CHUNK_SIZE} from '../src/chunks.js';
+test('hill entrances use flat concrete terraces without changing the street-side curb',()=>{
+  const elevation=(x,z)=>officialCityElevation(x,z,index,net);
+  attachWalks(net,index,(x,z)=>officialCityTerrainHeight(x,z,index,net),elevation);
+  const homes=lots.filter(l=>l.model.hill),chunks=new Map();
+  let checked=0,steps=0;
+  for(const l of homes.filter((_,i)=>i%13===0)){
+    const p=localToWorld(l,0,l.depth/2+.35),cx=Math.floor(p.x/CHUNK_SIZE),cz=Math.floor(p.z/CHUNK_SIZE),key=chunkKey(cx,cz);
+    if(!chunks.has(key)){
+      const input=prepareOfficialRoadChunk(cx,cz,net),mesh=buildOfficialRoadChunk(input).sidewalk;
+      assert.ok(mesh.positions.every(Number.isFinite));
+      chunks.set(key,{input,contact:walkContacts(mesh)});
+    }
+    const {input,contact}=chunks.get(key);
+    if(!input.terraces.some(t=>t.lotId===l.id&&pointInConvex(t.polygon,p.x,p.z)))continue;
+    const expected=l.base+.015;
+    assert.ok(Math.abs(contact(p.x,p.z)-expected)<1e-6);
+    assert.ok(officialCityTerrainHeight(p.x,p.z,index,net)<expected);
+    for(const t of input.terraces)for(const road of input.all)assert.equal(intersectConvex(t.polygon,road.polygon).length,0);
+    const road=net.roads[l.roadIndex],s=pointAtRoad(road,l.s),q={x:s.x-s.tz*l.side*(road.width/2+.25),z:s.z+s.tx*l.side*(road.width/2+.25)};
+    if(Math.floor(q.x/32)===cx&&Math.floor(q.z/32)===cz){
+      assert.ok(!input.terraces.some(t=>pointInConvex(t.polygon,q.x,q.z)));
+      const curb=contact(q.x,q.z);
+      if(Number.isFinite(curb)&&Math.abs(curb-expected)>.10)steps++;
+    }
+    checked++;
+  }
+  assert.ok(checked>40,'terraces checked: '+checked);
+  assert.ok(steps>5,'height changes checked: '+steps);
+});

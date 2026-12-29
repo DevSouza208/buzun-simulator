@@ -1,18 +1,18 @@
-import {SUBURB} from './suburb.js?v=0.0.170';
-import {LUZ_ROUNDABOUT,ringParts,plazaRadius} from './plaza-roundabout.js?v=0.0.170';
-import {canalDistance} from './canal-avenues.js?v=0.0.170';
-import {EAST} from './diagonal.js?v=0.0.170';
-import {AXIS,LENGTH,ISLAND,LANE,WALK,ENSEADAS_STATION,breaks,gardens,medianReturns} from './boulevard.js?v=0.0.170';
+import {SUBURB} from './suburb.js?v=0.0.171';
+import {LUZ_ROUNDABOUT,ringParts,plazaRadius} from './plaza-roundabout.js?v=0.0.171';
+import {canalDistance} from './canal-avenues.js?v=0.0.171';
+import {EAST} from './diagonal.js?v=0.0.171';
+import {AXIS,LENGTH,ISLAND,LANE,WALK,ENSEADAS_STATION,breaks,gardens,medianReturns} from './boulevard.js?v=0.0.171';
 // Boulevard and beachfront promenade.
 // Independent of WebGL. The index contains only vector geometry, never
 // millions of world cells; fine triangulation is generated per active chunk.
-import {curbHeight,curbWalls} from './curbs.js?v=0.0.170';
-import {coastalGraph,PROMENADE,END} from './orla.js?v=0.0.170';
-import { CHUNK_SIZE, chunkAt,chunkKey } from './chunks.js?v=0.0.170';
-import { MAP_SIZE, HALF_MAP, SEA_LEVEL, OFFICIAL_SPAWNS, officialElevation, officialTerrainHeight, constrainCoast, coastDistance, isOfficialLand, canDriveOfficial, stopAtOfficialBoundary } from './official-map.js?v=0.0.170';
+import {curbHeight,curbWalls} from './curbs.js?v=0.0.171';
+import {coastalGraph,PROMENADE,END} from './orla.js?v=0.0.171';
+import { CHUNK_SIZE, chunkAt,chunkKey } from './chunks.js?v=0.0.171';
+import { MAP_SIZE, HALF_MAP, SEA_LEVEL, OFFICIAL_SPAWNS, officialElevation, officialTerrainHeight, constrainCoast, coastDistance, isOfficialLand, canDriveOfficial, stopAtOfficialBoundary } from './official-map.js?v=0.0.171';
 
-import { urbanBaseElevation,officialDistrictAt } from './official-urban.js?v=0.0.170';
-import { ribbonPolygons,isCovered,pointInConvex,indexFootprints,surfaceTiles,meshFromTiles,intersectConvex,polygonArea,subtractConvex } from './road-surface.js?v=0.0.170';
+import { urbanBaseElevation,officialDistrictAt } from './official-urban.js?v=0.0.171';
+import { ribbonPolygons,isCovered,pointInConvex,indexFootprints,surfaceTiles,meshFromTiles,intersectConvex,polygonArea,subtractConvex } from './road-surface.js?v=0.0.171';
 
 export const ROAD_TYPES=Object.freeze({
   diagonal:{width:21,lanes:3,laneWidth:3.5,sidewalk:7},
@@ -1094,14 +1094,34 @@ export function buildOfficialRoadChunk(input){
     }
   }
   const walkIndex=chunkCells(sidewalk,cx,cz);
-  const paved=(x,z)=>isCovered(walkIndex,x,z)&&!isCovered(asphaltIndex,x,z);
+  const terraces=input.terraces??[],terraceIndex=chunkCells(terraces,cx,cz);
+  const paved=(x,z)=>(isCovered(walkIndex,x,z)||isCovered(terraceIndex,x,z))&&!isCovered(asphaltIndex,x,z);
   const walkTop=input.top?(x,z)=>heightAt(x,z,'top'):
     (x,z)=>heightAt(x,z,'walk')+curbHeight(x,z,input.cuts)+PAVEMENT_LIFT;
   const bottom=input.ground?(x,z)=>heightAt(x,z,'ground'):heightAt;
   const asphaltIndex=chunkCells(all,cx,cz);
+  const origin=[cx*CHUNK_SIZE,cz*CHUNK_SIZE,CHUNK_SIZE];
+  const exclusions=chunkCells([...all,...terraces],cx,cz);
+  const walkMesh=curbWalls(meshFromTiles(surfaceTiles(walkIndex,exclusions),walkTop,0),bottom,...origin,paved);
+  // Separate levels must never be welded together at the X/Z boundary.
+  // Riser faces join each flat landing to the sloped sidewalk or soil.
+  const byLot=new Map();
+  for(const t of terraces){
+    if(!byLot.has(t.lotId))byLot.set(t.lotId,[]);
+    byLot.get(t.lotId).push(t);
+  }
+  for(const parts of byLot.values()){
+    const level=parts[0].level,idx=chunkCells(parts,cx,cz);
+    const mesh=curbWalls(meshFromTiles(surfaceTiles(idx,asphaltIndex),()=>level,0),
+      (x,z)=>isCovered(walkIndex,x,z)?walkTop(x,z):Math.min(bottom(x,z),level-.15),
+      ...origin,(x,z)=>isCovered(idx,x,z));
+    const offset=walkMesh.positions.length/3;
+    walkMesh.positions.push(...mesh.positions);
+    walkMesh.indices.push(...mesh.indices.map(i=>i+offset));
+  }
   return {
     asphalt:meshFromTiles(surfaceTiles(asphaltIndex),surfaceAt,PAVEMENT_LIFT),
-    sidewalk:curbWalls(meshFromTiles(surfaceTiles(walkIndex,asphaltIndex),walkTop,0),bottom,cx*CHUNK_SIZE,cz*CHUNK_SIZE,CHUNK_SIZE,paved),
+    sidewalk:walkMesh,
     white:tilesFor(white,cx,cz,null,PAVEMENT_LIFT+.014,surfaceAt),
     yellow:tilesFor(yellow,cx,cz,null,PAVEMENT_LIFT+.014,surfaceAt),
     signals,lamps,stops,humpSigns,speedSigns,bridges,

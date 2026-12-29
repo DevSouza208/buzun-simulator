@@ -1,20 +1,20 @@
-import {plazaRadius,plazaPoint} from './plaza-roundabout.js?v=0.0.170';
-import {skyline} from './diagonal.js?v=0.0.170';
-import {suburbanModels,yardTreeFor} from './residential.js?v=0.0.170';
-import {shopTerraces} from './shop-design.js?v=0.0.170';
-import {canalDistance} from './canal-avenues.js?v=0.0.170';
-import {siteParts,frontages,towers} from './orla.js?v=0.0.170';
-import {doorLink} from './door-links.js?v=0.0.170';
-import {alleyHeight,projection} from './paving.js?v=0.0.170';
-import {coastDistance,constrainCoast} from './official-map.js?v=0.0.170';
+import {plazaRadius,plazaPoint} from './plaza-roundabout.js?v=0.0.171';
+import {skyline} from './diagonal.js?v=0.0.171';
+import {suburbanModels,yardTreeFor} from './residential.js?v=0.0.171';
+import {shopTerraces} from './shop-design.js?v=0.0.171';
+import {canalDistance} from './canal-avenues.js?v=0.0.171';
+import {siteParts,frontages,towers} from './orla.js?v=0.0.171';
+import {doorLink} from './door-links.js?v=0.0.171';
+import {alleyHeight,projection} from './paving.js?v=0.0.171';
+import {coastDistance,constrainCoast} from './official-map.js?v=0.0.171';
 // Fixed metric lots for the authored road network. Low-cost CPU descriptors;
 // buildings, pads and entrances are rendered only in the active chunks.
-import {ORLA_CATALOG as CITY_MODELS} from './orla-catalog.js?v=0.0.170';
-import {rectangle,indexCity} from './city-layout.js?v=0.0.170';
-import {facadeSize,localToWorld} from './city-access.js?v=0.0.170';
-import {addCurbCut,officialDrivingHeight,pointAtRoad,roadTerrainElevation,isOfficialPaved} from './official-roads.js?v=0.0.170';
-import {chunkAt,chunkKey,CHUNK_SIZE} from './chunks.js?v=0.0.170';
-import {intersectConvex,pointInConvex} from './road-surface.js?v=0.0.170';
+import {ORLA_CATALOG as CITY_MODELS} from './orla-catalog.js?v=0.0.171';
+import {rectangle,indexCity} from './city-layout.js?v=0.0.171';
+import {facadeSize,localToWorld} from './city-access.js?v=0.0.171';
+import {addCurbCut,officialDrivingHeight,pointAtRoad,roadTerrainElevation,isOfficialPaved} from './official-roads.js?v=0.0.171';
+import {chunkAt,chunkKey,CHUNK_SIZE} from './chunks.js?v=0.0.171';
+import {intersectConvex,pointInConvex} from './road-surface.js?v=0.0.171';
 
 export const LOT_RECORD_BYTES=9;
 const PAD_MARGIN=.75,PAD_BLEND=4.5;
@@ -250,9 +250,14 @@ export function officialCityElevation(x,z,index,network,support=true){
   if(coastDistance(x,z)<2)return base;
   if(isOfficialPaved(x,z,network)){
     if(!support||!index.streetBed||network.asphalt.get(key)?.some(e=>pointInConvex(e.polygon,x,z)))return base;
-    return index.streetBed(x,z,key,base);
+    const bed=index.streetBed(x,z,key,base);
+    return index.hillWalkBed?.(x,z,key,bed)??bed;
   }
   if(!access&&!paths)return base;
+  if(access&&index.hillWalkBed){
+    const bed=index.hillWalkBed(x,z,key,base);
+    if(bed<base)return bed;
+  }
   // Smooth the low shoulder only. Never grade an existing building pad.
   if(index.padChunks.get(key)?.some(l=>insideBounds({x,z},l.bounds)))return base;
   if(access&&index.supportHeight){
