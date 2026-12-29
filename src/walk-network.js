@@ -1,11 +1,11 @@
-import {chunkKey,CHUNK_SIZE as N} from './chunks.js?v=0.0.160';
-import {intersectConvex,subtractConvex,polygonArea,pointInConvex} from './road-surface.js?v=0.0.160';
-import {localToWorld} from './city-access.js?v=0.0.160';
-import {coastDistance} from './official-map.js?v=0.0.160';
-import {rectangle} from './city-layout.js?v=0.0.160';
-import {alleyHeight,projection} from './paving.js?v=0.0.160';
-import {CURB,curbHeight} from './curbs.js?v=0.0.160';
-import {isOfficialPaved,PAVEMENT_LIFT,officialRoadBase,cutsAt} from './official-roads.js?v=0.0.160';
+import {chunkKey,CHUNK_SIZE as N} from './chunks.js?v=0.0.161';
+import {intersectConvex,subtractConvex,polygonArea,pointInConvex} from './road-surface.js?v=0.0.161';
+import {localToWorld} from './city-access.js?v=0.0.161';
+import {coastDistance} from './official-map.js?v=0.0.161';
+import {rectangle} from './city-layout.js?v=0.0.161';
+import {alleyHeight,projection} from './paving.js?v=0.0.161';
+import {CURB,curbHeight} from './curbs.js?v=0.0.161';
+import {isOfficialPaved,PAVEMENT_LIFT,officialRoadBase,cutsAt} from './official-roads.js?v=0.0.161';
 
 const clamp=(v,lo,hi)=>Math.max(lo,Math.min(hi,v));
 const middle=([a,b])=>({x:(a.x+b.x)/2,y:(a.y+b.y)/2,z:(a.z+b.z)/2});
@@ -31,21 +31,22 @@ export function commercialFrontage(lot,link,strip,network,index){
   if(!network.beachfront||lot.manual||!lot.model?.modular||
     lot.model.category!=='commercial'||lot.model.footprint||
     link.door.rear||link.destination!=='street')return null;
-  const front=lot.depth/2-.04,half=lot.width/2+.5;
+  const front=lot.depth/2-.04,half=lot.width/2+Math.min(.5,lot.model.lotMargin??.5);
   const nx=Math.sin(lot.yaw),nz=Math.cos(lot.yaw);
   const a={...localToWorld(lot,0,front),y:strip.a.y};
-  const length=(strip.b.x-a.x)*nx+(strip.b.z-a.z)*nz;
+  let length=(strip.b.x-a.x)*nx+(strip.b.z-a.z)*nz;
   if(length<.05||length>30)return null;
-  const b={...localToWorld(lot,0,front+length),y:strip.b.y};
   const at=(u,v)=>localToWorld(lot,u,front+v);
+  const contains=(map,p)=>map?.get(chunkKey(Math.floor(p.x/N),Math.floor(p.z/N)))?.some(e=>pointInConvex(e.polygon,p.x,p.z));
+  const docks=v=>Array.from({length:Math.ceil(2*half)+1},(_,i)=>at(-half+2*half*i/Math.ceil(2*half),v))
+    .every(p=>contains(network.sidewalk,p)&&!contains(network.asphalt,p)&&coastDistance(p.x,p.z)>=1);
+  // Curved sidewalks need a slightly deeper apron than the central door.
+  const limit=length+2.4;
+  while(!docks(length)&&length<limit)length+=.1;
+  if(!docks(length))return null;
+  const b={...at(0,length),y:strip.b.y};
   const polygon=[at(-half,0),at(half,0),at(half,length),at(-half,length)];
   if(polygonArea(polygon)<0)polygon.reverse();
-  const contains=(map,p)=>map?.get(chunkKey(Math.floor(p.x/N),Math.floor(p.z/N)))?.some(e=>pointInConvex(e.polygon,p.x,p.z));
-  // The entire outer edge must meet the existing pedestrian surface.
-  for(let i=0;i<=Math.ceil(2*half);i++){
-    const p=at(-half+2*half*i/Math.ceil(2*half),length);
-    if(!contains(network.sidewalk,p)||contains(network.asphalt,p)||coastDistance(p.x,p.z)<1)return null;
-  }
   const minX=Math.floor(Math.min(...polygon.map(p=>p.x))/N),maxX=Math.floor(Math.max(...polygon.map(p=>p.x))/N);
   const minZ=Math.floor(Math.min(...polygon.map(p=>p.z))/N),maxZ=Math.floor(Math.max(...polygon.map(p=>p.z))/N);
   for(let cx=minX;cx<=maxX;cx++)for(let cz=minZ;cz<=maxZ;cz++){

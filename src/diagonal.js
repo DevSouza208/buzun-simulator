@@ -1,4 +1,4 @@
-import {AXIS,LENGTH} from './boulevard.js?v=0.0.160';
+import {AXIS,LENGTH} from './boulevard.js?v=0.0.161';
 
 // Local coordinates along the avenue. s=0 at the junction, positive toward the sea.
 export const EAST=690, NW=475, SE=Math.hypot(EAST-AXIS,LENGTH);
@@ -26,9 +26,10 @@ export function diagonalLots(lots,towers,padAt){
       if(s>SE-(side>0?97:45))continue;
       const square=side<0&&Math.abs(i)<=3;
       const screen=square||side>0&&[-3,-2,5].includes(i);
-      const model=screen||i%4===0?skyline[(i+30+(side>0?3:0))%10]:towers[(i+21)*5%24];
+      const base=screen||i%4===0?skyline[(i+30+(side>0?3:0))%10]:towers[(i+21)*5%24];
+      const model={...base,width:22.25,lotMargin:.08};
       lots.push({id:'luz-'+side+'-'+i,roadIndex:s<0?4:3,s:s<0?s+NW:s,side,
-        setback:(square?33.2:17.65)+model.depth/2,pad:padAt(s),model,shop:(i+24+(side>0?5:0))%12,
+        setback:(square?22:17.95)+model.depth/2,pad:padAt(s),model,shop:(i+24+(side>0?5:0))%12,
         screen:screen?(i+12+(side>0?2:0))%8:null});
     }
   }

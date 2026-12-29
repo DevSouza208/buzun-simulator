@@ -174,7 +174,7 @@ test('Praça da Luz: três faixas circulares, canteiro, sinalização e prédios
   const towers=beachfrontLots(network).filter(l=>l.plazaLighting);
   assert.ok(towers.length>=20);
   for(const r of network.nodes[3].roads)
-    assert.ok(towers.some(l=>l.id.startsWith('official-lot-plaza-'+r.id+'-')&&plazaRadius(l.x,l.z)<160));
+    assert.ok(towers.some(l=>l.roadId===r.id&&plazaRadius(l.x,l.z)<160));
 });
 
 test('catálogo usa IDs estáveis mesmo se o navegador carregar duas versões do módulo',async()=>{

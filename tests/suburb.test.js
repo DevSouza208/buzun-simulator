@@ -1,0 +1,48 @@
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import {SUBURB} from '../src/suburb.js';
+import {getOfficialNetwork,pointAtRoad,getRoadMapSpawn} from '../src/official-roads.js';
+import {beachfrontLots,createOfficialCityIndex,intersectsRoad} from '../src/official-city-layout.js';
+import {buildTrafficGraph} from '../src/npc-traffic.js';
+import {suburbanModels,residentialFacade} from '../src/residential.js';
+import {collidesWithCity} from '../src/city-layout.js';
+import {intersectConvex} from '../src/road-surface.js';
+const net=getOfficialNetwork(),lots=beachfrontLots(net),index=createOfficialCityIndex(lots,net);
+test('Vila das Enseadas follows the two rows and three connections in the sketch',()=>{
+  const roads=net.roads.filter(r=>r.suburb);
+  assert.equal(roads.length,13);
+  assert.equal(net.trafficJunctions.filter(j=>net.nodes[j.nodeId].suburb).length,3);
+  assert.ok(roads.every(r=>r.width===7.2&&r.lanes===1));
+  assert.equal(roads.filter(r=>r.samples[0].z===r.samples.at(-1).z).length,6);
+  for(const z of SUBURB.rows.slice(1))assert.equal(roads.filter(r=>r.samples[0].z===z&&r.samples.at(-1).z===z).length,3);
+  const graph=buildTrafficGraph(net);
+  assert.ok(graph.lanes.every(l=>l.next.length));
+  assert.ok(net.humps.some(h=>roads.some(r=>r.id===h.roadId)));
+  const p=getRoadMapSpawn('bairro',net);
+  assert.ok(Math.abs(p.z+112)<4&&!collidesWithCity(index,p.x,p.z,p.yaw));
+});
+test('compact urban homes meet sidewalks and do not overlap roads or other lots',()=>{
+  const homes=lots.filter(l=>l.model.suburban);
+  assert.ok(homes.length>400);
+  for(const l of homes){
+    assert.ok(!intersectsRoad(l.lotPolygon,net));
+    assert.equal(index.accessFor(l).length,1);
+    const r=net.roads[l.roadIndex],p=pointAtRoad(r,l.s);
+    const gap=Math.hypot(p.x-l.x,p.z-l.z)-l.depth/2-r.width/2-r.sidewalk;
+    assert.ok(Math.abs(gap-.18)<.03);
+  }
+  for(let i=0;i<lots.length;i++)for(let j=i+1;j<lots.length;j++)
+    assert.equal(intersectConvex(lots[i].lotPolygon,lots[j].lotPolygon).length,0);
+  for(const model of suburbanModels){
+    const parts=[];residentialFacade(model,(...args)=>parts.push(args));
+    assert.ok(parts.length>10&&parts.length<45);
+    for(const [x,y,z,w,h,d] of parts)assert.ok([x,y,z,w,h,d].every(Number.isFinite)&&w>0&&h>0&&d>0&&y+h/2<=model.height+.02);
+  }
+});
+test('coastal frontage gaps shrink and illuminated corner infill avoids the ring',()=>{
+  const coast=lots.filter(l=>l.roadId==='road-0'&&l.model.id.startsWith('orla-')).sort((a,b)=>a.x-b.x);
+  const gaps=coast.slice(1).map((l,i)=>l.bounds.minX-coast[i].bounds.maxX);
+  assert.ok(gaps.filter(g=>g<.4).length>=gaps.length*.85);
+  const corner=lots.filter(l=>l.id.includes('plaza-corner-'));
+  assert.ok(corner.length>=6&&corner.every(l=>l.plazaLighting&&!intersectsRoad(l.lotPolygon,net)));
+});

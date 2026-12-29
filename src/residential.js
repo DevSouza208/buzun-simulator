@@ -14,6 +14,7 @@ export const residentialModels=Array.from({length:12},(_,i)=>{
     entrances:[{x:kind==='apartment'?0:-width*.26,z:depth/2,width:1.4,sill:.07,kind:'pedestrian'}]};
 });
 export function residentialFacade(m,box){
+  if(m.suburban)return suburbanFacade(m,box);
   const {width:w,depth:d,floors,wall,roof,trim,residentialKind:kind}=m;
   const h=floors*3,front=d/2,glass=0x345563,white=0xf1e9da,dark=0x514943;
   box(0,h/2,0,w-.12,h,d-.12,wall);
@@ -58,5 +59,45 @@ export function residentialFacade(m,box){
       box(side*w/2,3*f+1.65,z,.12,1.45,d*.22,white,2);
       box(side*(w/2+.07),3*f+1.65,z,.08,1.23,d*.22-.16,glass,1);
     }
+  }
+}
+
+// Small Brazilian urban lots: shared side walls, street-facing gate and
+// a short paved forecourt. The footprint is the enclosed property.
+export const suburbanModels=Array.from({length:12},(_,i)=>{
+  const width=[6,7.2,8.4,6.6][i%4],depth=19.6,floors=i%3===0?2:1;
+  return {id:'vila-'+i,suburban:true,modular:true,category:'residential',residentialKind:floors===2?'townhouse':'house',
+    width,depth,floors,height:floors*2.9+1.25,frontYaw:0,lotMargin:.035,style:i,
+    wall:[0xc8b8a1,0xb8c7b0,0xcda894,0xb46e54,0xddcfad,0xb4bec6][i%6],
+    roof:roofs[i%4],trim:[0x77766b,0x535b54,0x6d5146,0x8c8272][i%4],
+    entrances:[{x:-width*.29,z:depth/2-.08,width:1.05,sill:.02,kind:'pedestrian'}]};
+});
+function suburbanFacade(m,box){
+  const {width:w,depth:d,floors,wall,roof,trim,style}=m;
+  const h=floors*2.9,front=d/2,body=d-3.8,bz=-1.8,f=bz+body/2,metal=0x434c49,glass=0x385661;
+  box(0,h/2,bz,w-.12,h,body,wall);
+  if(style%3===1){
+    box(0,h+.23,bz,w-.04,.46,body+.04,trim);
+  }else box(0,h+.56,bz,w-.03,1.12,body+.08,roof,0,0,'gable');
+  box(0,.04,front-1.85,w-.06,.08,3.7,0xb9b5a9);
+  box(-w*.29,1.13,f+.035,1.04,2.26,.07,metal);
+  box(w*.17,1.65,f+.06,w*.45,1.18,.12,trim);
+  box(w*.17,1.65,f+.13,w*.45-.19,.98,.06,glass,1);
+  for(let i=0;i<3;i++)box(w*.17+(i-1)*w*.10,1.65,f+.18,.035,1.03,.035,metal);
+  if(floors===2){
+    box(0,4.5,f+.08,w*.72,1.25,.12,trim);
+    box(0,4.5,f+.16,w*.72-.16,1.08,.06,glass,1);
+    box(0,4.5,f+.21,.07,1.09,.06,metal);
+  }
+  for(const side of [-1,1])box(side*(w/2-.075),.9,front-1.85,.15,1.8,3.7,wall);
+  const gate=w*.46,door=1.08,gateX=w*.19,doorX=-w*.29,z=front-.115;
+  const left=doorX-door/2,right=gateX+gate/2,midA=doorX+door/2,midB=gateX-gate/2;
+  for(const [a,b] of [[-w/2,left],[midA,midB],[right,w/2]])if(b-a>.03)box((a+b)/2,.95,z,b-a,1.9,.18,wall);
+  box(doorX,.96,z,door,1.92,.13,metal);
+  if(style%2===0)box(gateX,.96,z,gate,1.92,.12,metal);
+  else{
+    box(gateX,.36,z,gate,.72,.12,metal);
+    box(gateX,1.87,z,gate,.1,.12,metal);
+    for(let i=0;i<8;i++)box(gateX+gate*(i/7-.5),1.27,z,.055,1.18,.08,metal);
   }
 }

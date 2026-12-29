@@ -1,17 +1,18 @@
-import {LUZ_ROUNDABOUT,plazaPoint} from './plaza-roundabout.js?v=0.0.160';
-import {residentialFacade} from './residential.js?v=0.0.160';
-import {cornerBar,BAR_STATION,BAR_SETBACK,cornerBarFacade} from './corner-bar.js?v=0.0.160';
-import {mall,MALL_STATION,MALL_SETBACK,mallFacade} from './mall.js?v=0.0.160';
-import {canalX,CANAL_HALF_WIDTH,bankPoint,bankPath,IPES_WEST,IPES_EAST,LUZ_EXTENSION} from './canal-avenues.js?v=0.0.160';
-import {PLAZA_RISE,floresRise,luzRise} from './avenue-grades.js?v=0.0.160';
-import {EAST,NW,along,diagonalLots,skyline,highrise,tx,tz} from './diagonal.js?v=0.0.160';
-import {cathedral,CATHEDRAL_STATION,cathedralFacade} from './cathedral.js?v=0.0.160';
-import {AXIS,LENGTH,ENSEADAS_STATION,addGardens,shops,distributeShops} from './boulevard.js?v=0.0.160';
+import {LUZ_ROUNDABOUT,plazaPoint} from './plaza-roundabout.js?v=0.0.161';
+import {residentialFacade} from './residential.js?v=0.0.161';
+import {cornerBar,BAR_STATION,BAR_SETBACK,cornerBarFacade} from './corner-bar.js?v=0.0.161';
+import {mall,MALL_STATION,MALL_SETBACK,mallFacade} from './mall.js?v=0.0.161';
+import {canalX,CANAL_HALF_WIDTH,bankPoint,bankPath,IPES_WEST,IPES_EAST,LUZ_EXTENSION} from './canal-avenues.js?v=0.0.161';
+import {PLAZA_RISE,floresRise,luzRise} from './avenue-grades.js?v=0.0.161';
+import {EAST,NW,along,diagonalLots,skyline,highrise,tx,tz} from './diagonal.js?v=0.0.161';
+import {cathedral,CATHEDRAL_STATION,cathedralFacade} from './cathedral.js?v=0.0.161';
+import {AXIS,LENGTH,ENSEADAS_STATION,addGardens,shops,distributeShops} from './boulevard.js?v=0.0.161';
 // Metres. Positive Z faces the sea, negative Z is the building frontage.
 export const END=800,LEVEL=3.55,PROMENADE=9;
 export const places=[
   ['south','Orla Oeste',-710],['center','Praia Central',0],['east','Orla Leste',750]
 ].map(([id,name,x])=>({id,name,x,z:5,yaw:Math.PI/2}));
+places.push({id:'bairro',name:'Vila das Enseadas',x:-580,z:-110.2,yaw:Math.PI/2});
 places.push({id:'enseadas',name:'Rua das Enseadas',x:-350,z:-ENSEADAS_STATION,yaw:Math.PI/2});
 places.push({id:'flores',name:'Avenida das Flores',x:AXIS+7.5,z:-34,yaw:0});
 places.push({id:'luz',name:'Praça da Luz',x:AXIS+7.5,z:-LENGTH+94,yaw:0});
@@ -37,7 +38,7 @@ const trims=[0x237c81,0xb55740,0x41638b,0x4c6862,0x975c42];
 export const towers=Array.from({length:24},(_,i)=>{
   const floors=[4,7,5,10,3,8,6,12,5,9,4,6][i%12];
   const width=[14,18,16,21,15][i%5],depth=12+(i*7)%5;
-  return {id:'orla-'+i,modular:true,category:'commercial',width,depth,height:4+floors*3,
+  return {id:'orla-'+i,modular:true,category:'commercial',lotMargin:.08,width,depth,height:4+floors*3,
     floors,frontYaw:0,style:i%4,wall:colors[i%8],trim:trims[i%5],
     entrances:[{x:0,z:depth/2,width:2,sill:.06,kind:'pedestrian'}]};
 });
@@ -52,8 +53,8 @@ export function frontages(){
     const model=towers[i];
     if(x+model.width>END-18)break;
     records.push({model,roadIndex:0,s:x+model.width/2+END,side:-1,
-      setback:12+model.depth/2+roll()*1.8,pad:LEVEL});
-    x+=model.width+2+roll()*3;
+      setback:11.35+model.depth/2+roll()*.10,pad:LEVEL});
+    x+=model.width+.25+roll()*.05;
   }
   // Preserve original coastal lot IDs even where the new intersection removes buildings.
   const lots=[];
@@ -70,7 +71,7 @@ export function frontages(){
       if(start+model.width>LENGTH-(side>0?89:38))break;
       lots.push({id:'flores-'+side+'-'+i,model,roadIndex:2,side,s:start+model.width/2,
         pad:LEVEL+floresRise(start+model.width/2),setback:15.55+model.depth/2,shop:(i*5+(side>0?3:0))%shops.length});
-      start+=model.width+1.55;
+      start+=model.width+.28;
       i++;
     }
   }

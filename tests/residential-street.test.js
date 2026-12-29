@@ -12,8 +12,8 @@ test('Rua das Enseadas corre atrás da Orla e liga Canal e Flores e termina na L
   assert.equal(streets.length,2);
   assert.ok(streets.every(r=>r.kind==='local'&&r.width===7.2&&r.lanes===1));
   assert.ok(streets.reduce((sum,r)=>sum+r.length,0)>1350);
-  assert.deepEqual(n.trafficJunctions.map(j=>j.roadId),['road-6','road-2','road-3']);
-  assert.equal(streets.at(-1).b,n.trafficJunctions.at(-1).nodeId);
+  assert.deepEqual(n.trafficJunctions.filter(j=>!n.nodes[j.nodeId].suburb).map(j=>j.roadId),['road-6','road-2','road-3']);
+  assert.equal(streets.at(-1).b,n.trafficJunctions.filter(j=>!n.nodes[j.nodeId].suburb).at(-1).nodeId);
   assert.equal(n.nodes[streets.at(-1).b].roads.length,1);
   assert.equal(n.nodes[1].roads.length,1);
   let wet=0;
@@ -29,7 +29,7 @@ test('Rua das Enseadas corre atrás da Orla e liga Canal e Flores e termina na L
 });
 test('NPCs podem entrar, sair, atravessar e obedecer aos sinais dos novos cruzamentos',()=>{
   const g=buildTrafficGraph(n);
-  for(const j of n.trafficJunctions){
+  for(const j of n.trafficJunctions.filter(j=>!n.nodes[j.nodeId].suburb)){
     const turns=g.turns.filter(t=>t.node===j.nodeId);
     assert.ok(turns.length>=8);
     assert.ok(g.lanes.some(l=>l.road.id===j.roadId&&l.signal?.group===j.nodeId+':main'));
