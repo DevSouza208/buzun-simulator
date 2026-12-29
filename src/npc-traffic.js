@@ -1,13 +1,13 @@
 // Pure traffic network and bounded simulator. Distances are world metres;
 // limits are authored in dashboard km/h, converted to metric m/s.
-import {pointAtRoad} from './official-roads.js?v=0.0.157';
-import {chunkAt,chunkKey} from './chunks.js?v=0.0.157';
-import {pointInConvex,intersectConvex} from './road-surface.js?v=0.0.157';
-import {rectangle} from './city-layout.js?v=0.0.157';
-import {lightAt} from './traffic.js?v=0.0.157';
-import {gameKphToWorldKph,worldKphToGameKph} from './driving.js?v=0.0.157';
+import {pointAtRoad,TRAFFIC_LIMITS} from './official-roads.js?v=0.0.158';
+import {chunkAt,chunkKey} from './chunks.js?v=0.0.158';
+import {pointInConvex,intersectConvex} from './road-surface.js?v=0.0.158';
+import {rectangle} from './city-layout.js?v=0.0.158';
+import {lightAt} from './traffic.js?v=0.0.158';
+import {gameKphToWorldKph,worldKphToGameKph} from './driving.js?v=0.0.158';
 
-import {collisionBody,bodyPosition,resolveVehicleContact} from './vehicle-collision.js?v=0.0.157';
+import {collisionBody,bodyPosition,resolveVehicleContact} from './vehicle-collision.js?v=0.0.158';
 
 const clamp=(v,a,b)=>Math.max(a,Math.min(b,v));
 const mix=(a,b,t)=>a+(b-a)*t;
@@ -15,7 +15,7 @@ const dist=(a,b)=>Math.hypot(a.x-b.x,a.z-b.z);
 const world=kph=>gameKphToWorldKph(kph)/3.6;
 const CAR_LENGTH=3.8,CAR_WIDTH=1.78,FIXED=.1;
 const SIGNAL_LEAD=.9,CHANGE_DURATION=2.4;
-export const TRAFFIC_LIMITS=Object.freeze({collector:50,avenue:60,diagonal:60,arterial:50,slip:25,local:30,neighborhood:20});
+export {TRAFFIC_LIMITS};
 export const DRIVER_PROFILES=Object.freeze([
   {name:'prudente',factor:.83,headway:1.1,accel:3,brake:5},
   {name:'comum',factor:.95,headway:.8,accel:4,brake:6},

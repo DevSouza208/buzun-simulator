@@ -1,13 +1,13 @@
-import {PROMENADE} from './orla.js?v=0.0.157';
-import {streetLighting,lampCenter} from './street-lighting.js?v=0.0.157';
-import {walkContacts} from './walk-network.js?v=0.0.157';
-import {pointInConvex} from './road-surface.js?v=0.0.157';
+import {PROMENADE} from './orla.js?v=0.0.158';
+import {streetLighting,lampCenter} from './street-lighting.js?v=0.0.158';
+import {walkContacts} from './walk-network.js?v=0.0.158';
+import {pointInConvex} from './road-surface.js?v=0.0.158';
 import * as THREE from 'https://cdn.jsdelivr.net/npm/three@0.180.0/build/three.module.js';
-import { createChunkStream,chunkAt,chunkKey } from './chunks.js?v=0.0.157';
-import { officialRoadChunk,officialDrivingHeight,officialRoadBase,PAVEMENT_LIFT } from './official-roads.js?v=0.0.157';
-import { createRoadWorker } from './road-worker-client.js?v=0.0.157';
-import { createTrafficSignals } from './traffic-signals.js?v=0.0.157';
-import { officialTerrainHeight } from './official-map.js?v=0.0.157';
+import { createChunkStream,chunkAt,chunkKey } from './chunks.js?v=0.0.158';
+import { officialRoadChunk,officialDrivingHeight,officialRoadBase,PAVEMENT_LIFT,TRAFFIC_LIMITS,ROAD_SIGN,roadSignPose } from './official-roads.js?v=0.0.158';
+import { createRoadWorker } from './road-worker-client.js?v=0.0.158';
+import { createTrafficSignals } from './traffic-signals.js?v=0.0.158';
+import { officialTerrainHeight } from './official-map.js?v=0.0.158';
 
 // The same material/geometry resources are reused by every active chunk.
 // A shared world-aligned tile keeps the wave continuous at chunk seams.
@@ -27,31 +27,47 @@ function promenadeTile(){
   tile.wrapS=THREE.RepeatWrapping;tile.colorSpace=THREE.SRGBColorSpace;
   return tile;
 }
+function signTexture(draw){
+  const canvas=document.createElement('canvas');canvas.width=canvas.height=256;
+  const ctx=canvas.getContext('2d');ctx.scale(2,2);
+  draw(ctx);
+  const texture=new THREE.CanvasTexture(canvas);
+  texture.colorSpace=THREE.SRGBColorSpace;texture.anisotropy=4;
+  return texture;
+}
 function stopSignTexture(){
-  const canvas=document.createElement('canvas');canvas.width=canvas.height=128;
-  const ctx=canvas.getContext('2d');
-  const octagon=r=>{ctx.beginPath();for(let i=0;i<8;i++){
-    const a=Math.PI/8+i*Math.PI/4,x=64+Math.cos(a)*r,y=64+Math.sin(a)*r;
-    if(i)ctx.lineTo(x,y);else ctx.moveTo(x,y);
-  }ctx.closePath();};
-  octagon(63);ctx.fillStyle='#ad211e';ctx.fill();
-  octagon(59);ctx.fillStyle='#fff7ed';ctx.fill();
-  octagon(53);ctx.fillStyle='#c12420';ctx.fill();
-  ctx.fillStyle='#fff';ctx.font='bold 33px Arial, sans-serif';ctx.textAlign='center';ctx.textBaseline='middle';ctx.fillText('PARE',64,65);
-  const texture=new THREE.CanvasTexture(canvas);texture.colorSpace=THREE.SRGBColorSpace;return texture;
+  return signTexture(ctx=>{
+    const octagon=r=>{ctx.beginPath();for(let i=0;i<8;i++){
+      const a=Math.PI/8+i*Math.PI/4,x=64+Math.cos(a)*r,y=64+Math.sin(a)*r;
+      if(i)ctx.lineTo(x,y);else ctx.moveTo(x,y);
+    }ctx.closePath();};
+    octagon(63);ctx.fillStyle='#9c191f';ctx.fill();
+    octagon(60);ctx.fillStyle='#fff';ctx.fill();
+    octagon(54);ctx.fillStyle='#ba2027';ctx.fill();
+    ctx.fillStyle='#fff';ctx.font='bold 34px Arial, sans-serif';ctx.textAlign='center';ctx.textBaseline='middle';
+    ctx.fillText('PARE',64,65,100);
+  });
 }
 function humpSignTexture(){
-  const canvas=document.createElement('canvas');canvas.width=canvas.height=128;
-  const ctx=canvas.getContext('2d');
-  const diamond=r=>{ctx.beginPath();ctx.moveTo(64,64-r);ctx.lineTo(64+r,64);
-    ctx.lineTo(64,64+r);ctx.lineTo(64-r,64);ctx.closePath();};
-  diamond(62);ctx.fillStyle='#e5ad21';ctx.fill();
-  diamond(57);ctx.strokeStyle='#181713';ctx.lineWidth=3;ctx.stroke();
-  ctx.beginPath();ctx.moveTo(27,77);ctx.lineTo(43,77);
-  ctx.bezierCurveTo(49,77,46,50,64,50);ctx.bezierCurveTo(82,50,79,77,85,77);
-  ctx.lineTo(101,77);ctx.lineTo(101,83);ctx.lineTo(27,83);ctx.closePath();
-  ctx.fillStyle='#181713';ctx.fill();
-  const texture=new THREE.CanvasTexture(canvas);texture.colorSpace=THREE.SRGBColorSpace;return texture;
+  return signTexture(ctx=>{
+    const diamond=r=>{ctx.beginPath();ctx.moveTo(64,64-r);ctx.lineTo(64+r,64);
+      ctx.lineTo(64,64+r);ctx.lineTo(64-r,64);ctx.closePath();};
+    diamond(62);ctx.fillStyle='#eab42b';ctx.fill();
+    diamond(56);ctx.strokeStyle='#181713';ctx.lineWidth=3;ctx.stroke();
+    ctx.beginPath();ctx.moveTo(27,78);ctx.lineTo(42,78);
+    ctx.bezierCurveTo(51,78,47,51,64,51);ctx.bezierCurveTo(81,51,77,78,86,78);
+    ctx.lineTo(101,78);ctx.lineTo(101,82);ctx.lineTo(27,82);ctx.closePath();
+    ctx.fillStyle='#181713';ctx.fill();
+  });
+}
+function speedSignTexture(limit){
+  return signTexture(ctx=>{
+    const circle=(r,color)=>{ctx.beginPath();ctx.arc(64,64,r,0,Math.PI*2);ctx.fillStyle=color;ctx.fill();};
+    circle(63,'#9d151b');circle(60,'#d1242b');circle(47,'#fffdf5');
+    ctx.fillStyle='#181713';ctx.textAlign='center';ctx.textBaseline='middle';
+    ctx.font='bold 47px Arial, sans-serif';ctx.fillText(String(limit),64,58,84);
+    ctx.font='bold 15px Arial, sans-serif';ctx.fillText('km/h',64,87);
+  });
 }
 export function createOfficialRoadRender(scene,network){
   const group=new THREE.Group();group.name='official-road-chunks';scene.add(group);
@@ -68,12 +84,19 @@ export function createOfficialRoadRender(scene,network){
     shader.fragmentShader=shader.fragmentShader.replace('#include <opaque_fragment>',
       '#include <opaque_fragment>\nif(totalEmissiveRadiance.r>1.)gl_FragColor.a=.7;');
   };
-  const stopTexture=stopSignTexture(),stopFace=new THREE.MeshLambertMaterial({map:stopTexture,transparent:true,alphaTest:.5});
-  const stopPlane=new THREE.PlaneGeometry(.84,.84),stopBack=new THREE.CylinderGeometry(.413,.413,.035,8).rotateX(Math.PI/2).rotateZ(Math.PI/8);
-  const humpTexture=humpSignTexture(),humpFace=new THREE.MeshLambertMaterial({map:humpTexture,transparent:true,alphaTest:.5});
+  const signBackMaterial=new THREE.MeshLambertMaterial({color:'#858c8b'});
+  const faceMaterial=map=>new THREE.MeshLambertMaterial({map,transparent:true,alphaTest:.5,emissive:'#ffffff',emissiveMap:map,emissiveIntensity:.10});
+  const stopTexture=stopSignTexture(),stopFace=faceMaterial(stopTexture);
+  const stopPlane=new THREE.PlaneGeometry(.84,.84),stopBack=new THREE.CylinderGeometry(.413,.413,ROAD_SIGN.backThickness,8).rotateX(Math.PI/2).rotateZ(Math.PI/8);
+  const humpTexture=humpSignTexture(),humpFace=faceMaterial(humpTexture);
   const humpPlane=new THREE.PlaneGeometry(.94,.94);
-  const humpBack=new THREE.BoxGeometry(.64,.64,.035).rotateZ(Math.PI/4);
-  const sharedMaterials=new Set([...Object.values(materials),metal,concrete,lampMaterial,stopFace,humpFace]),sharedGeometries=new Set([box,cylinder,stopPlane,stopBack,humpPlane,humpBack]);
+  const humpBack=new THREE.BoxGeometry(.64,.64,ROAD_SIGN.backThickness).rotateZ(Math.PI/4);
+  const speedPlane=new THREE.PlaneGeometry(.84,.84);
+  const speedBack=new THREE.CylinderGeometry(.413,.413,ROAD_SIGN.backThickness,32).rotateX(Math.PI/2);
+  const speedTextures=new Map([...new Set(Object.values(TRAFFIC_LIMITS))].map(limit=>[limit,speedSignTexture(limit)]));
+  const speedFaces=new Map([...speedTextures].map(([limit,texture])=>[limit,faceMaterial(texture)]));
+  const sharedMaterials=new Set([...Object.values(materials),metal,concrete,lampMaterial,signBackMaterial,stopFace,humpFace,...speedFaces.values()]);
+  const sharedGeometries=new Set([box,cylinder,stopPlane,stopBack,humpPlane,humpBack,speedPlane,speedBack]);
   const helper=new THREE.Object3D();
   const activeSignals=new Set();
   let time=0;
@@ -104,7 +127,7 @@ export function createOfficialRoadRender(scene,network){
     m.instanceMatrix.needsUpdate=true;m.computeBoundingSphere();m.receiveShadow=true;m.matrixAutoUpdate=false;parent.add(m);
   }
   function addProps(parent,data){
-    const poles=[],arms=[],heads=[],rails=[],fascias=[],piers=[],humpFaces=[],humpBacks=[];
+    const poles=[],arms=[],heads=[],rails=[],fascias=[],piers=[],humpFaces=[],humpBacks=[],stopFaces=[],stopBacks=[],speedBacks=[],speedItems=new Map();
     for(const p of data.lamps){
       const ground=officialDrivingHeight(p.x,p.z,network),height=6.1;
       poles.push({pos:[p.x,ground+height/2,p.z],scale:[.18,height,.18]});
@@ -132,21 +155,24 @@ export function createOfficialRoadRender(scene,network){
         if(deck-bottom>1)piers.push({pos:[x,(deck+bottom)/2,z],scale:[2.2,deck-bottom,2.2]});
       }
     }
-    for(const p of data.stops??[]){
-      const ground=officialDrivingHeight(p.x,p.z,network),yaw=Math.atan2(-p.tx,-p.tz);
-      poles.push({pos:[p.x,ground+1.2,p.z],scale:[.075,2.4,.075]});
-      const back=new THREE.Mesh(stopBack,metal);back.position.set(p.x,ground+2.35,p.z);back.rotation.y=yaw;parent.add(back);
-      const face=new THREE.Mesh(stopPlane,stopFace);face.name='stop-sign-pare';
-      face.position.set(p.x-p.tx*.022,ground+2.35,p.z-p.tz*.022);face.rotation.y=yaw;parent.add(face);
+    function addSign(p,backs,faces){
+      const ground=officialDrivingHeight(p.x,p.z,network),pose=roadSignPose(p,ground),{yaw}=pose;
+      poles.push({pos:pose.pole,scale:[ROAD_SIGN.poleDiameter,ROAD_SIGN.poleHeight,ROAD_SIGN.poleDiameter]});
+      backs.push({pos:pose.back,scale:[1,1,1],yaw});
+      faces.push({pos:pose.face,scale:[1,1,1],yaw});
     }
-    for(const p of data.humpSigns??[]){
-      const ground=officialDrivingHeight(p.x,p.z,network),yaw=Math.atan2(-p.tx,-p.tz);
-      poles.push({pos:[p.x,ground+1.2,p.z],scale:[.075,2.4,.075]});
-      humpBacks.push({pos:[p.x,ground+2.35,p.z],scale:[1,1,1],yaw});
-      humpFaces.push({pos:[p.x-p.tx*.022,ground+2.35,p.z-p.tz*.022],scale:[1,1,1],yaw});
+    for(const p of data.stops??[])addSign(p,stopBacks,stopFaces);
+    for(const p of data.humpSigns??[])addSign(p,humpBacks,humpFaces);
+    for(const p of data.speedSigns??[]){
+      if(!speedItems.has(p.limit))speedItems.set(p.limit,[]);
+      addSign(p,speedBacks,speedItems.get(p.limit));
     }
-    instances(parent,'hump-sign-backs',humpBack,metal,humpBacks);
+    instances(parent,'stop-sign-backs',stopBack,signBackMaterial,stopBacks);
+    instances(parent,'stop-sign-pare',stopPlane,stopFace,stopFaces);
+    instances(parent,'hump-sign-backs',humpBack,signBackMaterial,humpBacks);
     instances(parent,'hump-sign-faces',humpPlane,humpFace,humpFaces);
+    instances(parent,'speed-sign-backs',speedBack,signBackMaterial,speedBacks);
+    for(const [limit,items] of speedItems)instances(parent,'speed-limit-'+limit,speedPlane,speedFaces.get(limit),items);
     instances(parent,'streetlight-poles',cylinder,metal,poles);
     instances(parent,'streetlight-arms',box,metal,arms);
     instances(parent,'streetlight-heads',box,lampMaterial,heads);
@@ -203,7 +229,7 @@ export function createOfficialRoadRender(scene,network){
     setNight(amount){lighting.setNight(amount);lampMaterial.emissive.set('#ffe8b0');lampMaterial.emissiveIntensity=2.2*amount;},
     get signalTime(){return time;},
     tick(dt){if(dt>0){time+=dt;for(const s of activeSignals)s.update(dt);}},
-    dispose(){lighting.dispose();stream.clear();worker.dispose();scene.remove(group);stopTexture.dispose();humpTexture.dispose();for(const g of sharedGeometries)g.dispose();for(const m of sharedMaterials)m.dispose();},
+    dispose(){lighting.dispose();stream.clear();worker.dispose();scene.remove(group);stopTexture.dispose();humpTexture.dispose();for(const t of speedTextures.values())t.dispose();for(const g of sharedGeometries)g.dispose();for(const m of sharedMaterials)m.dispose();},
   };
 }
 
