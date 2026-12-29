@@ -95,11 +95,13 @@ export function finiteInstanceTransform(position,scale,yaw=0,pitch=0,roll=0){
 }
 
 // The stream owns residency; Three.js decides visibility for each camera.
-export function createChunkStream({create,dispose,deferred=false,prepare=null}) {
-  const active=new Map();
+export function createChunkStream({create,dispose,deferred=false,prepare=null,variant=null,refresh=null}) {
+  const active=new Map(),levels=new Map();
+  let focusX=0,focusZ=0;
   let wanted=new Map(),signature=null,inFlight=null,ready=null,epoch=0;
   let queue=[],cursor=0;
   function update(x,z,distance,heading=null,speed=0){
+    focusX=x;focusZ=z;
     const center=chunkAt(x,z),radius=normalizeRenderDistance(distance);
     const sector=Number.isFinite(heading)&&Number.isFinite(speed)&&speed>=1.5?Math.round(heading*8/Math.PI):null;
     const lead=sector===null?0:Math.min(5,Math.max(1,Math.ceil(speed*2.5/CHUNK_SIZE)));
@@ -112,17 +114,43 @@ export function createChunkStream({create,dispose,deferred=false,prepare=null}) 
     // Remove GPU objects immediately, including when the radius shrinks or
     // the player teleports. Unfinished work never installs outside the window.
     for(const [key,chunk] of active)if(!wanted.has(key)){
-      dispose(chunk);active.delete(key);
+      dispose(chunk);active.delete(key);levels.delete(key);
     }
     if(ready&&!wanted.has(ready.key))ready=null;
     if(!deferred)while(pump()){}
     return true;
   }
+  function install(key,p,data){
+    const level=variant?.(p.x,p.z,focusX,focusZ,null)??0;
+    active.set(key,create(p.x,p.z,data,level));levels.set(key,level);
+  }
+  function swap(upgrade){
+    if(!variant)return false;
+    let selected=null;
+    for(const [key,chunk] of active){
+      if(!chunk)continue;
+      const p=wanted.get(key),old=levels.get(key),level=variant(p.x,p.z,focusX,focusZ,old);
+      if(upgrade?level>=old:level<=old)continue;
+      const d=Math.hypot((p.x+.5)*CHUNK_SIZE-focusX,(p.z+.5)*CHUNK_SIZE-focusZ);
+      if(!selected||(upgrade?d<selected.d:d>selected.d))selected={key,p,chunk,level,d};
+    }
+    if(!selected)return false;
+    const {key,p,chunk,level}=selected;
+    if(refresh)refresh(chunk,level);
+    else{
+      // Install the replacement before disposing the previous LOD. Never
+      // leave a visible chunk empty while waiting for an upgrade.
+      const next=create(p.x,p.z,undefined,level);
+      active.set(key,next);dispose(chunk);
+    }
+    levels.set(key,level);return true;
+  }
   function pump(){
+    if(swap(true))return true;
     if(ready){
       const item=ready;ready=null;
       if(wanted.has(item.key)&&!active.has(item.key)){
-        active.set(item.key,create(item.x,item.z,item.data));
+        install(item.key,item,item.data);
         return true;
       }
     }
@@ -137,10 +165,10 @@ export function createChunkStream({create,dispose,deferred=false,prepare=null}) 
           console.warn('Buzun: chunk assíncrono indisponível; usando fallback.',error);
           finish(task,undefined);
         });
-      }else active.set(key,create(p.x,p.z,result));
+      }else install(key,p,result);
       return true;
     }
-    return false;
+    return swap(false);
   }
   function finish(task,data){
     if(inFlight!==task)return;
@@ -150,18 +178,19 @@ export function createChunkStream({create,dispose,deferred=false,prepare=null}) 
   function clear(){
     epoch++;inFlight=null;ready=null;
     for(const chunk of active.values())dispose(chunk);
-    active.clear();wanted.clear();queue=[];cursor=0;signature=null;
+    active.clear();levels.clear();wanted.clear();queue=[];cursor=0;signature=null;
   }
   function invalidate(x,z,radius){
     if(inFlight)epoch++;
     ready=null;cursor=0;
     for(const [key,p] of wanted){
       if(!active.has(key)||Math.abs((p.x+.5)*CHUNK_SIZE-x)>radius+CHUNK_SIZE/2||Math.abs((p.z+.5)*CHUNK_SIZE-z)>radius+CHUNK_SIZE/2)continue;
-      dispose(active.get(key));active.delete(key);
+      dispose(active.get(key));active.delete(key);levels.delete(key);
     }
   }
   return {update,pump,clear,invalidate,get size(){return active.size;},
     get targetSize(){return wanted.size;},get remaining(){return wanted.size-active.size;},
+    get lodCounts(){const counts=[0,0,0];for(const [key,level] of levels)if(active.get(key))counts[level]++;return counts;},
     get busy(){return !!inFlight;},get rendered(){return [...active.values()].filter(Boolean).length;}};
 }
 

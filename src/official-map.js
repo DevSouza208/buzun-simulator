@@ -1,9 +1,9 @@
-import {suburbElevation,hillContains} from './suburb.js?v=0.0.168';
-import {canalDistance,canalX,newAvenueDistance} from './canal-avenues.js?v=0.0.168';
-import {districtRise} from './avenue-grades.js?v=0.0.168';
-import {diagonalDistance} from './diagonal.js?v=0.0.168';
-import {AXIS,LENGTH} from './boulevard.js?v=0.0.168';
-import {places,LEVEL} from './orla.js?v=0.0.168';
+import {suburbElevation,hillContains} from './suburb.js?v=0.0.169';
+import {canalDistance,canalX,newAvenueDistance} from './canal-avenues.js?v=0.0.169';
+import {districtRise} from './avenue-grades.js?v=0.0.169';
+import {diagonalDistance} from './diagonal.js?v=0.0.169';
+import {AXIS,LENGTH} from './boulevard.js?v=0.0.169';
+import {places,LEVEL} from './orla.js?v=0.0.169';
 export const MAP_SIZE=2000,HALF_MAP=1000,SEA_LEVEL=0,HEIGHT_SAMPLE_SPACING=1;
 export const BIOMES=Object.freeze({sea:0,land:1,beach:2,rock:3,mountain:4});
 const smooth=t=>{t=Math.max(0,Math.min(1,t));return t*t*(3-2*t)};

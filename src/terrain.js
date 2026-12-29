@@ -1,5 +1,6 @@
 import * as THREE from 'https://cdn.jsdelivr.net/npm/three@0.180.0/build/three.module.js';
-import { CHUNK_SIZE, createChunkStream, sampleChunk } from './chunks.js?v=0.0.168';
+import {lodLevel,terrainLODIndices} from './lod.js?v=0.0.169';
+import { CHUNK_SIZE, createChunkStream, sampleChunk } from './chunks.js?v=0.0.169';
 
 // Grid de 1 m produzido por uma única textura repetível de 8 m.
 // Não há caixas individuais nem linhas sobrepostas nos limites dos chunks.
@@ -34,9 +35,20 @@ export function createTerrain(scene, heightAt = () => 0, {colorAt=null,waterLeve
   const vertexColor=new THREE.Color();
   const flatGeometry = new THREE.PlaneGeometry(CHUNK_SIZE, CHUNK_SIZE).rotateX(-Math.PI / 2);
 
+  function applyLOD(geometry,data,level){
+    // Reuse the full-size GPU index buffer; replacing BufferAttributes
+    // on every transition would leak old buffers until unloading.
+    const indices=terrainLODIndices(data.heights,level,waterLevel);
+    geometry.index.array.set(indices);
+    geometry.index.needsUpdate=true;
+    geometry.setDrawRange(0,indices.length);
+  }
   const stream = createChunkStream({
-    deferred:true,
-    create(cx, cz) {
+    deferred:true,variant:lodLevel,
+    refresh(chunk,level){
+      if(chunk.mesh.geometry!==flatGeometry)applyLOD(chunk.mesh.geometry,chunk.data,level);
+    },
+    create(cx, cz,_data,level=0) {
       const data = sampleChunk(cx, cz, heightAt);
       // No opaque water-covered geometry needs to be rendered.
       if(waterLevel!==null && data.heights.every(y=>y<waterLevel))return null;
@@ -87,6 +99,7 @@ export function createTerrain(scene, heightAt = () => 0, {colorAt=null,waterLeve
           }
         }
         normals.needsUpdate = true;
+        if(level!==0)applyLOD(geometry,data,level);
       }
       const mesh = new THREE.Mesh(geometry, material);
       mesh.name = 'chunk:' + cx + ',' + cz;
@@ -104,6 +117,7 @@ export function createTerrain(scene, heightAt = () => 0, {colorAt=null,waterLeve
   });
   return {
     invalidate:stream.invalidate,update: stream.update,pump:stream.pump,
+    get lodCounts(){return stream.lodCounts;},
     get size() { return stream.size; },
     get remaining(){return stream.remaining;},
     get targetSize(){return stream.targetSize;},

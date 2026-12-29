@@ -1,15 +1,16 @@
-import {screenMaterial,screensForChunk} from './light-square.js?v=0.0.168';
-import {signMaterial,shopsForChunk} from './storefronts.js?v=0.0.168';
+import {screenMaterial,screensForChunk} from './light-square.js?v=0.0.169';
+import {signMaterial,shopsForChunk} from './storefronts.js?v=0.0.169';
 import * as THREE from 'https://cdn.jsdelivr.net/npm/three@0.180.0/build/three.module.js';
-import {frondGeometry,parasolGeometry} from './seafront-materials.js?v=0.0.168';
-import {facade} from './orla.js?v=0.0.168';
-import {mall,mallSignBoards} from './mall.js?v=0.0.168';
-import {cornerBar,barSignBoards,barBuilding} from './corner-bar.js?v=0.0.168';
-import {props,keyOf} from './map-edits.js?v=0.0.168';
-import { accessGeometry } from './city-access.js?v=0.0.168';
-import { terrainHeight } from './world.js?v=0.0.168';
-import { landscapeChunk } from './official-landscape.js?v=0.0.168';
-import { createChunkStream, chunkKey, finiteInstanceTransform } from './chunks.js?v=0.0.168';
+import {frondGeometry,parasolGeometry} from './seafront-materials.js?v=0.0.169';
+import {facade} from './orla.js?v=0.0.169';
+import {mall,mallSignBoards} from './mall.js?v=0.0.169';
+import {cornerBar,barSignBoards,barBuilding} from './corner-bar.js?v=0.0.169';
+import {props,keyOf} from './map-edits.js?v=0.0.169';
+import { accessGeometry } from './city-access.js?v=0.0.169';
+import { terrainHeight } from './world.js?v=0.0.169';
+import { landscapeChunk } from './official-landscape.js?v=0.0.169';
+import {lodLevel,keepDetail} from './lod.js?v=0.0.169';
+import { createChunkStream, chunkKey, finiteInstanceTransform } from './chunks.js?v=0.0.169';
 
 // Modelos GLB são carregados uma vez por tipo; cada chunk usa instâncias
 // que compartilham geometria e materiais. A direção não depende da rede.
@@ -75,6 +76,8 @@ export function createCity(scene,index,{shadows=true,heightAt=terrainHeight,netw
   }
   const mallShell=landmarkShell(mall),barLotShell=landmarkShell(cornerBar),barShell=landmarkShell(cornerBar,barBuilding);
   const shapes={'mall-shell':mallShell,'bar-lot':barLotShell,'bar-building':barShell,gable,spire,crown:new THREE.IcosahedronGeometry(.5,0),box:unitBox,round:new THREE.CylinderGeometry(.5,.5,1,20),cone:parasolGeometry(),frond:frondGeometry()};
+  const lowRound=new THREE.CylinderGeometry(.5,.5,1,8);
+  const trunkMaterial=new THREE.MeshLambertMaterial({color:0x775a46}),treeMaterial=new THREE.MeshLambertMaterial({color:0x547c48});
   const foliage=new THREE.MeshLambertMaterial({side:THREE.DoubleSide});
   const parasol=new THREE.MeshLambertMaterial({side:THREE.DoubleSide,vertexColors:true});
   const siteMaterial=new THREE.MeshStandardMaterial({roughness:.82});
@@ -137,10 +140,11 @@ export function createCity(scene,index,{shadows=true,heightAt=terrainHeight,netw
     mesh.receiveShadow=true;parent.add(mesh);
     return mesh;
   }
-  function showModel(parent,model,lots){
+  function showModel(parent,model,lots,level){
     const placeholder=instance(parent,unitBox,fallbackMaterials[model.category],lots,l=>({
       position:[l.x,l.base+model.height/2,l.z],scale:[l.width,model.height,l.depth]
-    }));
+    }),level===0?shadows:false);
+    if(level!==0)return;
     load(model).then(parts=>{
       if(!parts||!parent.parent)return;
       if(placeholder){parent.remove(placeholder);placeholder.dispose();}
@@ -149,7 +153,20 @@ export function createCity(scene,index,{shadows=true,heightAt=terrainHeight,netw
       }));
     });
   }
-  function showLandscape(parent,items){
+  function showLandscape(parent,items,level){
+    if(level!==0){
+      // Cheap tree silhouettes instead of a giant block or a GLB download.
+      const trees=items.filter(l=>!l.model.id.includes('bench')),benches=items.filter(l=>l.model.id.includes('bench'));
+      instance(parent,unitBox,fallbackMaterials.residential,benches,l=>({
+        position:[l.x,l.y+.4,l.z],scale:[l.scale,.8,.65]
+      }),false);
+      instance(parent,lowRound,trunkMaterial,trees,l=>({
+        position:[l.x,l.y+l.scale*.27,l.z],scale:[l.scale*.07,l.scale*.54,l.scale*.07]
+      }),false);
+      instance(parent,shapes.crown,treeMaterial,trees,l=>({
+        position:[l.x,l.y+l.scale*.69,l.z],scale:[l.scale*.72,l.scale*.66,l.scale*.72]
+      }),false);return;
+    }
     const groups=new Map();
     for(const item of items){const id=item.model.id;if(!groups.has(id))groups.set(id,[]);groups.get(id).push(item);}
     for(const list of groups.values())load(list[0].model).then(parts=>{
@@ -160,8 +177,8 @@ export function createCity(scene,index,{shadows=true,heightAt=terrainHeight,netw
     });
   }
   const stream=createChunkStream({
-    deferred:true,
-    create(cx,cz){
+    deferred:true,variant:lodLevel,
+    create(cx,cz,_data,level=0){
       const lots=index.byChunk.get(chunkKey(cx,cz))??[];
       const edits=index.objects?.get(chunkKey(cx,cz))??[];
       const landscape=network&&!network.beachfront?landscapeChunk(cx,cz,index,network,heightAt).filter(o=>!index.removed?.has(keyOf(o))&&!index.coveredByEdit?.(o)):[];
@@ -172,7 +189,7 @@ export function createCity(scene,index,{shadows=true,heightAt=terrainHeight,netw
 
       const sites=index.siteChunks?.get(chunkKey(cx,cz))??[];
       if(!lots.length&&!landscape.length&&!sites.length)return null;
-      const chunk=new THREE.Group();chunk.name='city:'+cx+','+cz;group.add(chunk);
+      const chunk=new THREE.Group();chunk.name='city:'+cx+','+cz;chunk.userData.lod=level;group.add(chunk);
       const modules=[];
       for(const lot of lots)if(lot.model.modular){
         const c=Math.cos(lot.yaw),s=Math.sin(lot.yaw);
@@ -186,8 +203,8 @@ export function createCity(scene,index,{shadows=true,heightAt=terrainHeight,netw
       addLandmarkSigns(chunk,lots,mall,mallSignBoards);
       addLandmarkSigns(chunk,lots,cornerBar,barSignBoards);
       for(const [shape,geometry] of Object.entries(shapes)){
-        let parts=sites.filter(o=>o.shape===shape);
-        parts.push(...modules.filter(o=>o.shape===shape));
+        let parts=sites.filter(o=>o.shape===shape&&keepDetail(o,level));
+        parts.push(...modules.filter(o=>o.shape===shape&&keepDetail(o,level,o.lot?.model)));
         // Filter invalid coordinates before allocating the batch. Missing
         // rotations are normalized, rather than infecting every building.
         const records=[];
@@ -200,7 +217,8 @@ export function createCity(scene,index,{shadows=true,heightAt=terrainHeight,netw
         parts=records.map(r=>r.part);
         const building=shape==='box'&&modules.length&&shore;
         const material=building?shore.building:shape==='frond'||shape==='crown'?foliage:shape==='cone'?parasol:siteMaterial;
-        const mesh=new THREE.InstancedMesh(building?geometry.clone():geometry,material,parts.length);
+        const source=level>0&&shape==='round'?lowRound:geometry;
+        const mesh=new THREE.InstancedMesh(building?source.clone():source,material,parts.length);
         if(building){
           mesh.geometry.setAttribute('finishKind',new THREE.InstancedBufferAttribute(Float32Array.from(parts,o=>o.finish??0),1));
           mesh.userData.ownGeometry=true;
@@ -215,7 +233,7 @@ export function createCity(scene,index,{shadows=true,heightAt=terrainHeight,netw
         });
         mesh.instanceMatrix.needsUpdate=true;mesh.computeBoundingSphere();mesh.matrixAutoUpdate=false;
         if(parts.some(o=>o.lot))mesh.userData.items=parts.map(o=>o.lot);
-        mesh.castShadow=typeof shadows==='function'?shadows():shadows;mesh.userData.buildingShadow=true;mesh.receiveShadow=true;chunk.add(mesh);
+        mesh.castShadow=level===0&&(typeof shadows==='function'?shadows():shadows);mesh.userData.buildingShadow=level===0;mesh.receiveShadow=true;chunk.add(mesh);
       }
       const foundationTransform=l=>({
         position:[l.x,(l.base+l.bottom)/2,l.z],scale:[l.width,l.base-l.bottom,l.depth],yaw:l.yaw
@@ -239,8 +257,8 @@ export function createCity(scene,index,{shadows=true,heightAt=terrainHeight,netw
         if(!models.has(lot.model.id))models.set(lot.model.id,[]);
         models.get(lot.model.id).push(lot);
       }
-      for(const items of models.values())showModel(chunk,items[0].model,items);
-      showLandscape(chunk,landscape);
+      for(const items of models.values())showModel(chunk,items[0].model,items,level);
+      showLandscape(chunk,landscape,level);
       // World-space batches keep their native per-mesh bounds. Do not hide
       // a parent group based on the main camera: shadow, editor and
       // reflection passes each have their own camera/frustum.
@@ -259,7 +277,7 @@ export function createCity(scene,index,{shadows=true,heightAt=terrainHeight,netw
       }
     }
   });
-  return {invalidate:stream.invalidate,update:stream.update,pump:stream.pump,get remaining(){return stream.remaining;},get size(){return stream.size;},get targetSize(){return stream.targetSize;}};
+  return {invalidate:stream.invalidate,update:stream.update,pump:stream.pump,get lodCounts(){return stream.lodCounts;},get remaining(){return stream.remaining;},get size(){return stream.size;},get targetSize(){return stream.targetSize;}};
 }
 
 
