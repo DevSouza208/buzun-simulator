@@ -25,7 +25,8 @@ test('cada lombada tem aviso antes da rampa, à direita dos sentidos permitidos 
       assert.ok(chunk.humpSigns.some(q=>q.roadId===s.roadId&&q.s===s.s&&q.dir===s.dir));
     }
   }
-  assert.equal([...n.stopIndex.values()].flat().length,1);
+  assert.equal([...n.stopIndex.values()].flat().filter(s=>s.kind!=='yield').length,0);
+  assert.equal([...n.stopIndex.values()].flat().filter(s=>s.kind==='yield').length,5);
 });
 
 test('placas de velocidade correspondem aos limites dos NPCs e chegam ao chunk correto',()=>{

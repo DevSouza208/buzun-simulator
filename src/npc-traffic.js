@@ -1,13 +1,14 @@
+import {plazaArmAngle,plazaTrajectory,LUZ_ROUNDABOUT} from './plaza-roundabout.js?v=0.0.160';
 // Pure traffic network and bounded simulator. Distances are world metres;
 // limits are authored in dashboard km/h, converted to metric m/s.
-import {pointAtRoad,TRAFFIC_LIMITS} from './official-roads.js?v=0.0.159';
-import {chunkAt,chunkKey} from './chunks.js?v=0.0.159';
-import {pointInConvex,intersectConvex} from './road-surface.js?v=0.0.159';
-import {rectangle} from './city-layout.js?v=0.0.159';
-import {lightAt} from './traffic.js?v=0.0.159';
-import {gameKphToWorldKph,worldKphToGameKph} from './driving.js?v=0.0.159';
+import {pointAtRoad,TRAFFIC_LIMITS} from './official-roads.js?v=0.0.160';
+import {chunkAt,chunkKey} from './chunks.js?v=0.0.160';
+import {pointInConvex,intersectConvex} from './road-surface.js?v=0.0.160';
+import {rectangle} from './city-layout.js?v=0.0.160';
+import {lightAt} from './traffic.js?v=0.0.160';
+import {gameKphToWorldKph,worldKphToGameKph} from './driving.js?v=0.0.160';
 
-import {collisionBody,bodyPosition,resolveVehicleContact} from './vehicle-collision.js?v=0.0.159';
+import {collisionBody,bodyPosition,resolveVehicleContact} from './vehicle-collision.js?v=0.0.160';
 
 const clamp=(v,a,b)=>Math.max(a,Math.min(b,v));
 const mix=(a,b,t)=>a+(b-a)*t;
@@ -39,6 +40,24 @@ export function lanePose(lane,t){
 function asphaltAt(network,x,z){
   const c=chunkAt(x,z);
   return (network.asphalt.get(chunkKey(c.x,c.z))??[]).some(e=>pointInConvex(e.polygon,x,z));
+}
+function roundaboutConnector(network,a,b,node){
+  const from=lanePose(a,a.length),to=lanePose(b,0);
+  const armAngle=(lane)=>{
+    const atStart=lane.road.a===node.id;
+    return plazaArmAngle(pointAtRoad(lane.road,atStart?LUZ_ROUNDABOUT.approach:lane.road.length-LUZ_ROUNDABOUT.approach));
+  };
+  const index=a.road.lanes===3?a.index:a.index+1;
+  const points=plazaTrajectory(from,to,armAngle(a),armAngle(b),index,(x,z)=>asphaltAt(network,x,z));
+  if(!points)return null;
+  const limit=world(30);
+  for(const p of points)p.limit=Math.min(limit,Math.sqrt(3.8/Math.max(.003,p.curvature)));
+  for(let i=points.length-2;i>=0;i--){
+    const p=points[i],q=points[i+1];p.limit=Math.min(p.limit,Math.sqrt(q.limit**2+2*3.8*(q.s-p.s)));
+  }
+  const duration=points.slice(1).reduce((sum,p,i)=>sum+(p.s-points[i].s)/Math.max(1,(p.limit+points[i].limit)/2),0);
+  return {id:'roundabout:'+a.id+'>'+b.id,kind:'turn',node:node.id,roundabout:true,laneIndex:index,points,
+    length:points.at(-1).s,turn:0,limit,entryLimit:points[0].limit,duration,next:[{to:b,turn:0}]};
 }
 function connector(network,a,b,node,turn){
   const from=lanePose(a,a.length),to=lanePose(b,0),span=dist(from,to);
@@ -142,6 +161,17 @@ export function buildTrafficGraph(network){
     for(const a of ins){
       const approach=network.approaches.find(p=>p.nodeId===node.id&&p.road.id===a.road.id&&(p.dir==null||p.dir===a.dir));
       a.signal=approach?.groupId?{plan:plans.get(node.id),group:approach.groupId}:null;
+      if(node.roundabout){
+        for(const road of node.roads){
+          const exits=outs.filter(b=>b.road.id===road.id);
+          const desired=Math.round(a.index*(road.lanes-1)/Math.max(1,a.road.lanes-1));
+          for(const b of exits.sort((x,y)=>Math.abs(x.index-desired)-Math.abs(y.index-desired))){
+            const path=roundaboutConnector(network,a,b,node);
+            if(path){turns.push(path);a.next.push({to:path,turn:0,optional:road.id===a.road.id});break;}
+          }
+        }
+        continue;
+      }
       if(node.turnaround){
         // Prefer the wider turning radius, keeping the opposing exit lane.
         // All incoming lanes must be able to leave the temporary endpoint.
@@ -507,7 +537,7 @@ export function createTrafficSimulation(graph,{maxCars=24,random=Math.random}={}
       if(car.decision<=0||planNow){car.decision=2+random()*3;decide(car,player,signalTime);}
       updateLaneChange(car,h,player);
       const changingTo=car.change?.to??car.intent?.to;
-      car.signal=changingTo?Math.sign(changingTo.index-car.lane.index):car.lane.kind==='turn'?car.lane.turn:car.planned&&car.lane.length-car.t<Math.max(45,car.speed*3.5)?car.planned.turn:0;
+      car.signal=changingTo?Math.sign(changingTo.index-car.lane.index):car.lane.kind==='turn'?(car.lane.roundabout?(car.lane.length-car.t<Math.max(25,car.speed*3)?1:0):car.lane.turn):car.planned&&car.lane.length-car.t<Math.max(45,car.speed*3.5)?car.planned.turn:0;
       checkLight(car,signalTime,player);
       if(Number.isFinite(car.lane.stopAt)&&!car.stopSatisfied){
         const at=car.lane.stopAt-2.6;

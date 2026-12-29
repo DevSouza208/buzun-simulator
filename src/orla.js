@@ -1,11 +1,12 @@
-import {residentialFacade} from './residential.js?v=0.0.159';
-import {cornerBar,BAR_STATION,BAR_SETBACK,cornerBarFacade} from './corner-bar.js?v=0.0.159';
-import {mall,MALL_STATION,MALL_SETBACK,mallFacade} from './mall.js?v=0.0.159';
-import {canalX,CANAL_HALF_WIDTH,bankPoint,bankPath,IPES_WEST,IPES_EAST,LUZ_EXTENSION} from './canal-avenues.js?v=0.0.159';
-import {PLAZA_RISE,floresRise,luzRise} from './avenue-grades.js?v=0.0.159';
-import {EAST,NW,along,diagonalLots,skyline,highrise,tx,tz} from './diagonal.js?v=0.0.159';
-import {cathedral,CATHEDRAL_STATION,cathedralFacade} from './cathedral.js?v=0.0.159';
-import {AXIS,LENGTH,ENSEADAS_STATION,addGardens,shops,distributeShops} from './boulevard.js?v=0.0.159';
+import {LUZ_ROUNDABOUT,plazaPoint} from './plaza-roundabout.js?v=0.0.160';
+import {residentialFacade} from './residential.js?v=0.0.160';
+import {cornerBar,BAR_STATION,BAR_SETBACK,cornerBarFacade} from './corner-bar.js?v=0.0.160';
+import {mall,MALL_STATION,MALL_SETBACK,mallFacade} from './mall.js?v=0.0.160';
+import {canalX,CANAL_HALF_WIDTH,bankPoint,bankPath,IPES_WEST,IPES_EAST,LUZ_EXTENSION} from './canal-avenues.js?v=0.0.160';
+import {PLAZA_RISE,floresRise,luzRise} from './avenue-grades.js?v=0.0.160';
+import {EAST,NW,along,diagonalLots,skyline,highrise,tx,tz} from './diagonal.js?v=0.0.160';
+import {cathedral,CATHEDRAL_STATION,cathedralFacade} from './cathedral.js?v=0.0.160';
+import {AXIS,LENGTH,ENSEADAS_STATION,addGardens,shops,distributeShops} from './boulevard.js?v=0.0.160';
 // Metres. Positive Z faces the sea, negative Z is the building frontage.
 export const END=800,LEVEL=3.55,PROMENADE=9;
 export const places=[
@@ -183,17 +184,33 @@ export function siteParts(){
     }
   }
   addGardens(part,s=>LEVEL+floresRise(s));
-  // Small planted islands frame the plaza without blocking either crossing.
-  for(const s of [-56,-34,48,60]){
-    const {x,z}=along(s,-23);
-    part('round',x,z,3.8,.51,3.8,0x66737b,0,0,0,true,LEVEL+PLAZA_RISE+.17);
-    part('round',x,z,3.48,.2,3.48,0x3e815b,.5,0,0,false,LEVEL+PLAZA_RISE+.17);
-    for(let i=0;i<9;i++){
-      const a=i*Math.PI*2/9;
-      part('crown',x+Math.cos(a)*1.15,z+Math.sin(a)*1.15,.85,.57,.85,
-        i%3?0xef8292:0xffcd72,.6,0,a,false,LEVEL+PLAZA_RISE+.17);
+  // Central garden, set below the curb collar. The border is segmented
+  // for collision so no invisible square obstructs the circulating lanes.
+  const center=LUZ_ROUNDABOUT,base=null;
+  const plazaPart=(...args)=>{const p=part(...args);p.plaza=true;return p;};
+  for(let i=0;i<48;i++){
+    const angle=(i+.5)*Math.PI*2/48,p=plazaPoint(angle,22.25);
+    plazaPart('box',p.x,p.z,2.94,.28,.46,0xd6cfc1,.03,0,-angle-Math.PI/2,true,base);
+  }
+  // Trees, circular beds and a low ornamental monument.
+  for(let i=0;i<9;i++){
+    const angle=i*Math.PI*2/9,p=plazaPoint(angle,14);
+    plazaPart('round',p.x,p.z,.47,4,.47,0x8d674c,0,0,0,true,base);
+    for(let j=0;j<3;j++){
+      const a=angle+j*2.094;
+      plazaPart('crown',p.x+Math.cos(a)*1.15,p.z+Math.sin(a)*1.15,4.2,3.6,4.2,[0x4f8b48,0x75a758,0x639a54][j],3.1,0,a,false,base);
     }
   }
+  for(let i=0;i<24;i++){
+    const p=plazaPoint(i*Math.PI*2/24,18);
+    plazaPart('crown',p.x,p.z,2.65,.65,1.9,0x548748,.08,0,i,false,base);
+    const q=plazaPoint(i*Math.PI*2/24,18.2);
+    plazaPart('crown',q.x,q.z,1.3,.46,1.2,i%2?0xf0b95e:0xe87c95,.55,0,i,false,base);
+  }
+  plazaPart('round',center.x,center.z,9,.45,9,0xd4cabc,0,0,0,false,base);
+  plazaPart('round',center.x,center.z,4.6,.85,4.6,0xa2b5b4,.45,0,0,true,base);
+  plazaPart('round',center.x,center.z,1.7,3.8,1.7,0xe1ded0,1.3,0,0,true,base);
+  plazaPart('crown',center.x,center.z,2.5,2.5,2.5,0xd7b766,4.8,0,0,false,base);
   return out;
 }
 

@@ -4,7 +4,7 @@ export const ENSEADAS_STATION=59;
 export const breaks=[ENSEADAS_STATION,205,300,395,490];
 // Separate median openings for U-turns, away from pedestrian crossings.
 export const medianReturns=[155,345].map(s=>({s,half:12}));
-export const gardens=[20,...breaks.map(s=>s+9)].map((a,i)=>[a,i<breaks.length?breaks[i]-9:LENGTH-41])
+export const gardens=[20,...breaks.map(s=>s+9)].map((a,i)=>[a,i<breaks.length?breaks[i]-9:LENGTH-69])
   .flatMap(([a,b])=>{
     const opening=medianReturns.find(r=>r.s-r.half>a&&r.s+r.half<b);
     return opening?[[a,opening.s-opening.half],[opening.s+opening.half,b]]:[[a,b]];

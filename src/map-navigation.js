@@ -25,7 +25,7 @@ export function chooseTeleport({x,z,yaw=0,roads=[],valid,maxRoadOffset=5}){
       const px=a.x+dx*f,pz=a.z+dz*f,dist=Math.hypot(x-px,z-pz);
       if(dist>half+maxRoadOffset)continue;
       const tx=dx/len,tz=dz/len;
-      for(const dir of [-1,1]){
+      for(const dir of road.oneWay?[1]:[-1,1]){
         const pose={x:px-tz*offset*dir,z:pz+tx*offset*dir,yaw:Math.atan2(tx*dir,-tz*dir)};
         candidates.push({pose,d:Math.hypot(x-pose.x,z-pose.z)});
       }

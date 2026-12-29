@@ -1,18 +1,20 @@
-import {residentialModels} from './residential.js?v=0.0.159';
-import {shopTerraces} from './shop-design.js?v=0.0.159';
-import {canalDistance} from './canal-avenues.js?v=0.0.159';
-import {siteParts,frontages} from './orla.js?v=0.0.159';
-import {doorLink} from './door-links.js?v=0.0.159';
-import {alleyHeight,projection} from './paving.js?v=0.0.159';
-import {coastDistance,constrainCoast} from './official-map.js?v=0.0.159';
+import {plazaRadius} from './plaza-roundabout.js?v=0.0.160';
+import {skyline} from './diagonal.js?v=0.0.160';
+import {residentialModels} from './residential.js?v=0.0.160';
+import {shopTerraces} from './shop-design.js?v=0.0.160';
+import {canalDistance} from './canal-avenues.js?v=0.0.160';
+import {siteParts,frontages} from './orla.js?v=0.0.160';
+import {doorLink} from './door-links.js?v=0.0.160';
+import {alleyHeight,projection} from './paving.js?v=0.0.160';
+import {coastDistance,constrainCoast} from './official-map.js?v=0.0.160';
 // Fixed metric lots for the authored road network. Low-cost CPU descriptors;
 // buildings, pads and entrances are rendered only in the active chunks.
-import {ORLA_CATALOG as CITY_MODELS} from './orla-catalog.js?v=0.0.159';
-import {rectangle,indexCity} from './city-layout.js?v=0.0.159';
-import {facadeSize,localToWorld} from './city-access.js?v=0.0.159';
-import {addCurbCut,pointAtRoad,roadTerrainElevation,isOfficialPaved} from './official-roads.js?v=0.0.159';
-import {chunkAt,chunkKey,CHUNK_SIZE} from './chunks.js?v=0.0.159';
-import {intersectConvex,pointInConvex} from './road-surface.js?v=0.0.159';
+import {ORLA_CATALOG as CITY_MODELS} from './orla-catalog.js?v=0.0.160';
+import {rectangle,indexCity} from './city-layout.js?v=0.0.160';
+import {facadeSize,localToWorld} from './city-access.js?v=0.0.160';
+import {addCurbCut,pointAtRoad,roadTerrainElevation,isOfficialPaved} from './official-roads.js?v=0.0.160';
+import {chunkAt,chunkKey,CHUNK_SIZE} from './chunks.js?v=0.0.160';
+import {intersectConvex,pointInConvex} from './road-surface.js?v=0.0.160';
 
 export const LOT_RECORD_BYTES=9;
 const PAD_MARGIN=.75,PAD_BLEND=4.5;
@@ -55,7 +57,30 @@ export function beachfrontLots(network,records){
   const streetOverlap=l=>chunksForBounds(polyBounds(l.lotPolygon)).some(key=>
     (network.segments.get(key)??[]).some(e=>e.road.residentialStreet&&intersectConvex(l.lotPolygon,e.polygon).length));
   // Only the buildings physically in the way of the new street are removed.
-  const existing=lots.filter(l=>!streetOverlap(l));
+  const existing=lots.filter(l=>!streetOverlap(l)&&
+    (!network.roundabout||plazaRadius(l.x,l.z)>110||!intersectsRoad(l.lotPolygon,network)));
+  // Make the square a continuous luminous commercial district, including
+  // both sides of the previously empty Ipês approaches.
+  if(network.roundabout){
+    const near=existing.filter(l=>plazaRadius(l.x,l.z)<200);
+    for(const lot of near)if(lot.model.category==='commercial'&&lot.model.modular&&!lot.model.footprint&&plazaRadius(lot.x,lot.z)<145){
+      lot.screen=lot.screen??((Math.round(lot.s)+lot.roadIndex*3)%8);lot.plazaLighting=true;
+    }
+    const arms=network.nodes[3].roads;
+    for(const road of arms){
+      const roadIndex=network.roads.indexOf(road),start=road.a===3;
+      for(const side of [-1,1])for(let j=0;j<5;j++){
+        const d=75+j*24,s=start?d:road.length-d;
+        const model=skyline[(roadIndex*3+j+(side>0?2:0))%skyline.length];
+        const p=pointAtRoad(road,s),setback=road.width/2+road.sidewalk+2.2+model.depth/2;
+        const x=p.x-p.tz*side*setback,z=p.z+p.tx*side*setback;
+        const pad=roadTerrainElevation(x,z,network);
+        const l=makeOfficialLot(network,{roadIndex,s,side,model,modelIndex:modelIndices.get(model.id),setback,pad,shop:(roadIndex+j+4)%12,screen:(roadIndex+j+(side>0?3:0))%8},'plaza-'+road.id+'-'+side+'-'+j);
+        if(intersectsRoad(l.lotPolygon,network)||near.some(q=>intersectConvex(l.lotPolygon,q.lotPolygon).length))continue;
+        l.plazaLighting=true;existing.push(l);near.push(l);
+      }
+    }
+  }
   const occupied=new Map();
   for(const lot of existing)indexBounds(occupied,polyBounds(lot.lotPolygon),lot);
   const out=[...existing],coastalHomes=residentialModels.filter(m=>m.residentialKind!=='apartment');
@@ -194,13 +219,13 @@ export function createOfficialCityIndex(lots,network,target={}){
   network.garages=new Map();
   index.siteChunks=new Map();
   for(const part of siteParts()){
-    if(canalDistance(part.x,part.z)<2||intersectsNewAvenue(rectangle(part.x,part.z,0,part.w,part.d),network))continue;
+    if(canalDistance(part.x,part.z)<2||!part.plaza&&intersectsNewAvenue(rectangle(part.x,part.z,0,part.w,part.d),network))continue;
     const c=chunkAt(part.x,part.z),key=chunkKey(c.x,c.z);
     if(!index.siteChunks.has(key))index.siteChunks.set(key,[]);
     index.siteChunks.get(key).push(part);
     if(part.solid){
-      const polygon=rectangle(part.x,part.z,0,part.w,part.d),bounds=polyBounds(polygon);
-      indexBounds(index.collisionChunks,bounds,{...part,width:part.w,depth:part.d,yaw:0,polygon,bounds});
+      const polygon=rectangle(part.x,part.z,part.yaw??0,part.w,part.d),bounds=polyBounds(polygon);
+      indexBounds(index.collisionChunks,bounds,{...part,width:part.w,depth:part.d,yaw:part.yaw??0,polygon,bounds});
     }
   }
   // Match the exact terrace groups rendered by the storefront kit.

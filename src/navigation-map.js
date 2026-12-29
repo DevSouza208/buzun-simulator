@@ -1,10 +1,10 @@
-import {AXIS,ISLAND,gardens} from './boulevard.js?v=0.0.159';
-import {mapView,zoomMap,chooseTeleport} from './map-navigation.js?v=0.0.159';
-import {MAP_SIZE,HALF_MAP,OFFICIAL_SPAWNS} from './official-map.js?v=0.0.159';
-import {urbanBaseElevation,urbanZoneAt,ZONES} from './official-urban.js?v=0.0.159';
-import {polygonArea} from './road-surface.js?v=0.0.159';
-import {pointAtRoad} from './official-roads.js?v=0.0.159';
-import {ROADS,roadLength,sampleRoadRange} from './world.js?v=0.0.159';
+import {AXIS,ISLAND,gardens} from './boulevard.js?v=0.0.160';
+import {mapView,zoomMap,chooseTeleport} from './map-navigation.js?v=0.0.160';
+import {MAP_SIZE,HALF_MAP,OFFICIAL_SPAWNS} from './official-map.js?v=0.0.160';
+import {urbanBaseElevation,urbanZoneAt,ZONES} from './official-urban.js?v=0.0.160';
+import {polygonArea} from './road-surface.js?v=0.0.160';
+import {pointAtRoad} from './official-roads.js?v=0.0.160';
+import {ROADS,roadLength,sampleRoadRange} from './world.js?v=0.0.160';
 
 const clamp=(v,a,b)=>Math.max(a,Math.min(b,v));
 const cssSize=canvas=>{
@@ -103,6 +103,18 @@ export function bindNavigationMap({official,network,cityIndex,getPlayer,validTel
     }
     if(pavingSource!==cityIndex.paving){pavingSource=cityIndex.paving;pavingPath=polygonPath(indexedEntries(pavingSource));}
   }
+  const teleportRoads=official&&network.roundabout?[
+    ...roads.map(r=>{
+      if(r.a!==3&&r.b!==3)return r;
+      const cut=network.roundabout.trim,p=pointAtRoad(r,r.a===3?cut:r.length-cut);
+      const samples=r.a===3?[p,...r.samples.filter(q=>q.s>cut)]:[...r.samples.filter(q=>q.s<r.length-cut),p];
+      return {...r,samples};
+    }),
+    {kind:'roundabout',oneWay:true,width:12,laneWidth:4,lanes:3,samples:Array.from({length:129},(_,i)=>{
+      const a=-i*Math.PI*2/128,r=network.roundabout;
+      return {x:r.x+Math.cos(a)*30,z:r.z+Math.sin(a)*30};
+    })}
+  ]:roads;
   const roadLabels=[];
   if(official){
     const seen=new Set();
@@ -133,11 +145,16 @@ export function bindNavigationMap({official,network,cityIndex,getPlayer,validTel
       ctx.fillStyle='#86968e';ctx.fill(housingPath);
       ctx.fillStyle='#657b73';ctx.fill(buildingPath);
     }
-    if(official&&view.scale>.38){
+    if(official){
       // Actual street polygons, including curved intersections, slip lanes
       // and compact ends. One shared fill covers internal segment seams.
       ctx.lineWidth=1.4/view.scale;ctx.strokeStyle='#a8b1a7';ctx.stroke(roadAreas);
       ctx.fillStyle='#fffdf9';ctx.fill(roadAreas);
+      if(network.roundabout){
+        const r=network.roundabout;
+        ctx.beginPath();ctx.arc(r.x,r.z,r.inner-1,0,Math.PI*2);
+        ctx.fillStyle='#a4c795';ctx.fill();
+      }
     }else{
       for(const l of layers){
         const line=Math.max(l.width,1.3/view.scale);
@@ -162,7 +179,8 @@ export function bindNavigationMap({official,network,cityIndex,getPlayer,validTel
       };
       ctx.font='600 12px system-ui';
       if(!small){
-        for(const place of OFFICIAL_SPAWNS.filter(p=>['south','center','east','luz'].includes(p.id)))drawLabel(place,-10);
+        for(const place of OFFICIAL_SPAWNS.filter(p=>['south','center','east','luz'].includes(p.id)))
+          drawLabel(place.id==='luz'&&network.roundabout?{...place,x:network.roundabout.x,z:network.roundabout.z}:place,-10);
         if(view.scale>.4)for(const place of landmarks)drawLabel(place,-9,true);
         if(!landmarks.some(p=>p.name==='Catedral da Luz'))for(const p of OFFICIAL_SPAWNS.filter(p=>p.id==='catedral'))drawLabel(p,-10,true);
       }
@@ -206,7 +224,7 @@ export function bindNavigationMap({official,network,cityIndex,getPlayer,validTel
     if(official&&(Math.abs(target.x)>=HALF_MAP||Math.abs(target.z)>=HALF_MAP)){
       notice.textContent='Fora dos limites do mapa.';return;
     }
-    const pose=chooseTeleport({...target,yaw:p.yaw,roads,valid:validTeleport});
+    const pose=chooseTeleport({...target,yaw:p.yaw,roads:teleportRoads,valid:validTeleport});
     if(!pose){notice.textContent='Local inacessível. Escolha uma rua ou terreno livre.';return;}
     if(onTeleport(pose)!==false)close();
   }

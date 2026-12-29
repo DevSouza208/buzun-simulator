@@ -48,11 +48,12 @@ test('Praça da Luz conserva faixas transversais em todas as avenidas, sem trave
   const paint=[...new Set([...network.paint.values()].flat())];
   assert.ok(!paint.some(e=>e.roadId==='scramble'));
   for(const road of plaza.roads){
-    assert.ok(paint.filter(e=>e.roadId===road.id&&e.polygon.some(p=>Math.hypot(p.x-plaza.x,p.z-plaza.z)<70)).length>10);
+    assert.ok(paint.filter(e=>e.roadId===road.id&&e.polygon.some(p=>Math.hypot(p.x-plaza.x,p.z-plaza.z)<82)).length>10);
   }
   const cuts=[...new Set([...network.crossings.values()].flat())];
   assert.ok(!cuts.some(c=>c.half===4.1&&Math.hypot(c.x-plaza.x,c.z-plaza.z)<70));
-  assert.ok(network.plans.find(p=>p.id===plaza.id)?.groups.includes('plaza-pedestrians'));
+  assert.ok(!network.plans.find(p=>p.id===plaza.id));
+  assert.equal([...network.stopIndex.values()].flat().filter(s=>s.kind==='yield').length,5);
 });
 
 
@@ -144,50 +145,36 @@ test('Orla e Luz: curvas tangentes nos dois cantos e calçadão contínuo',async
   }
 });
 
-test('Praça da Luz: acesso curto junto à esquina e segundo acesso removido',async()=>{
-  const {pointAtRoad,canDriveRoadMap,officialDrivingHeight}=await import('../src/official-roads.js');
-  const {intersectConvex,pointInConvex}=await import('../src/road-surface.js');
-  const {collidesWithCity,rectangle}=await import('../src/city-layout.js');
-  const slips=network.roads.filter(r=>r.oneWay);
-  assert.equal(slips.length,1);
-  assert.deepEqual(slips.map(r=>[r.from.roadId,r.to.roadId]),[['road-9','road-2']]);
-  const stopApproaches=network.approaches.filter(a=>a.nodeId===3);
-  assert.equal(stopApproaches.length,5);
-  assert.ok(stopApproaches.every(a=>a.signal));
-  const painted=[...new Set([...network.paint.values()].flat())];
-  for(const r of slips){
-    assert.equal(r.lanes,1);assert.ok(r.width>=4);
-    assert.ok(r.length<75&&r.length>45);
-    assert.ok(Math.min(...r.samples.map(p=>Math.hypot(p.x-70,p.z+600)))<35);
-    assert.equal(network.nodes[r.a].merge.roadId,r.from.roadId);
-    assert.equal(network.nodes[r.b].merge.roadId,r.to.roadId);
-    for(const [link,p] of [[r.from,r.samples[0]],[r.to,r.samples.at(-1)]]){
-      const through=network.roads.find(road=>road.id===link.roadId),q=pointAtRoad(through,link.s);
-      assert.ok((p.tx*q.tx+p.tz*q.tz)*link.dir>.985);
-      assert.ok(Math.hypot(p.x-q.x,p.z-q.z)<through.width/2);
-    }
-    let separate=0;
-    for(let s=0;s<r.length;s+=3){
-      const p=pointAtRoad(r,s),c=chunkAt(p.x,p.z);
-      assert.ok(canDriveRoadMap({x:p.x,z:p.z,yaw:Math.atan2(p.tx,-p.tz)},undefined,network));
-      assert.ok(Number.isFinite(officialDrivingHeight(p.x,p.z,network)));
-      assert.ok(Math.hypot(p.x-70,p.z+600)>25);
-      assert.equal(collidesWithCity(index,p.x,p.z,Math.atan2(p.tx,-p.tz)),false);
-      if(!(network.asphalt.get(chunkKey(c.x,c.z))??[]).some(e=>e.roadId!==r.id&&pointInConvex(e.polygon,p.x,p.z)))separate+=3;
-    }
-    assert.ok(separate>r.length*.65);
-    assert.ok(painted.filter(e=>e.roadId===r.id).length>=12);
-    const mid=pointAtRoad(r,r.length/2),c=chunkAt(mid.x,mid.z);
-    const g=buildOfficialRoadChunk(prepareOfficialRoadChunk(c.x,c.z,network));
-    assert.ok(g.asphalt.indices.length&&g.white.indices.length);
-    assert.ok(g.asphalt.positions.every(Number.isFinite)&&g.white.positions.every(Number.isFinite));
-    for(const l of beachfrontLots(network)){
-      for(const k of new Set(r.samples.map(p=>{const c=chunkAt(p.x,p.z);return chunkKey(c.x,c.z);}))){
-        for(const e of network.segments.get(k)??[])if(e.road.id===r.id)
-          assert.equal(intersectConvex(rectangle(l.x,l.z,l.yaw,l.width+6,l.depth+6),e.polygon).length,0);
-      }
-    }
+test('Praça da Luz: três faixas circulares, canteiro, sinalização e prédios luminosos',async()=>{
+  const {officialDrivingHeight}=await import('../src/official-roads.js');
+  const {pointInConvex}=await import('../src/road-surface.js');
+  const {collidesWithCity}=await import('../src/city-layout.js');
+  const {LUZ_ROUNDABOUT,plazaPoint,plazaRadius}=await import('../src/plaza-roundabout.js');
+  const {buildTrafficGraph}=await import('../src/npc-traffic.js');
+  const asphalt=(x,z)=>{const c=chunkAt(x,z);return (network.asphalt.get(chunkKey(c.x,c.z))??[]).some(e=>pointInConvex(e.polygon,x,z));};
+  assert.equal(network.roads.filter(r=>r.oneWay).length,0);
+  assert.equal(network.nodes[3].roads.length,5);
+  assert.equal(network.roundabout.lanes,3);
+  assert.ok(!asphalt(LUZ_ROUNDABOUT.x,LUZ_ROUNDABOUT.z));
+  const chunks=new Set();
+  for(let i=0;i<72;i++)for(const r of [26,30,34]){
+    const angle=i*Math.PI/36,p=plazaPoint(angle,r),yaw=angle;
+    assert.ok(asphalt(p.x,p.z));
+    assert.ok(Number.isFinite(officialDrivingHeight(p.x,p.z,network)));
+    assert.equal(collidesWithCity(index,p.x,p.z,yaw),false);
+    const c=chunkAt(p.x,p.z);chunks.add(chunkKey(c.x,c.z));
   }
+  for(const path of buildTrafficGraph(network).turns.filter(p=>p.roundabout))
+    for(const p of path.points)assert.equal(collidesWithCity(index,p.x,p.z,Math.atan2(p.tx,-p.tz)),false);
+  for(const key of chunks){
+    const [x,z]=key.split(',').map(Number),g=buildOfficialRoadChunk(prepareOfficialRoadChunk(x,z,network));
+    assert.ok(g.asphalt.indices.length);
+    for(const k of ['asphalt','sidewalk','white','yellow'])assert.ok(g[k].positions.every(Number.isFinite));
+  }
+  const towers=beachfrontLots(network).filter(l=>l.plazaLighting);
+  assert.ok(towers.length>=20);
+  for(const r of network.nodes[3].roads)
+    assert.ok(towers.some(l=>l.id.startsWith('official-lot-plaza-'+r.id+'-')&&plazaRadius(l.x,l.z)<160));
 });
 
 test('catálogo usa IDs estáveis mesmo se o navegador carregar duas versões do módulo',async()=>{

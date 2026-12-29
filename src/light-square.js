@@ -1,4 +1,5 @@
 import * as T from 'three';
+import {LUZ_ROUNDABOUT} from './plaza-roundabout.js?v=0.0.160';
 
 // Eight original campaigns on a single static atlas. Only a clock changes at runtime.
 const campaigns=[
@@ -72,6 +73,8 @@ export function screensForChunk(chunk,lots,material,modules){
     const frame=(x,y,w,h,z,color)=>modules.push({shape:'box',x:l.x+c*x+s*(front+z),
       z:l.z-s*x+c*(front+z),w,h,d:.57,base:l.base,y:y-h/2,yaw:l.yaw,angle:0,color,lot:l});
     function panel(i,y,w,h){
+      w=Math.min(w,l.width-.65);
+      if(y+h/2>l.model.height-.4)return;
       frame(0,y,w+.56,h+.56,.85,0x12152a);
       for(const [a,b] of [[0,0],[1,0],[1,1],[0,0],[1,1],[0,1]]){
         const x=w*(a-.5),z=front+1.16;
@@ -86,7 +89,20 @@ export function screensForChunk(chunk,lots,material,modules){
     panel(l.screen,bottom+h/2,w,h);
     const upper=bottom+h+1.6;
     panel((l.screen+3)%8,upper+4.3,16,8.6);
-    if(l.screen%3===0)panel((l.screen+5)%8,upper+14,15,8);
+    if(l.screen%3===0&&upper+18<l.model.height)panel((l.screen+5)%8,upper+14,15,8);
+    if(l.plazaLighting&&l.model.height>18){
+      const dx=LUZ_ROUNDABOUT.x-l.x,dz=LUZ_ROUNDABOUT.z-l.z,side=dx*c-dz*s>=0?1:-1;
+      const i=(l.screen+1)%8,w=Math.min(14,l.depth-.8),h=w*.5,y=8+h/2;
+      const yaw=l.yaw+side*Math.PI/2;
+      const x=l.x+c*side*(l.width/2+.64),z=l.z-s*side*(l.width/2+.64);
+      modules.push({shape:'box',x,z,w:w+.5,h:h+.5,d:.38,base:l.base,y:y-h/2,yaw,angle:0,color:0x12152a,lot:l});
+      const cc=Math.cos(yaw),ss=Math.sin(yaw);
+      for(const [a,b] of [[0,0],[1,0],[1,1],[0,0],[1,1],[0,1]]){
+        const u=w*(a-.5);
+        positions.push(x+cc*u+ss*.25,l.base+y+(b-.5)*h,z-ss*u+cc*.25);
+        uv.push((i%2*512+3+506*a)/1024,1-(Math.floor(i/2)*256+3+250*(1-b))/1024);
+      }
+    }
   }
   if(!positions.length)return;
   const geometry=new T.BufferGeometry();

@@ -1,13 +1,13 @@
-import {PROMENADE} from './orla.js?v=0.0.159';
-import {streetLighting,lampCenter} from './street-lighting.js?v=0.0.159';
-import {walkContacts} from './walk-network.js?v=0.0.159';
-import {pointInConvex} from './road-surface.js?v=0.0.159';
+import {PROMENADE} from './orla.js?v=0.0.160';
+import {streetLighting,lampCenter} from './street-lighting.js?v=0.0.160';
+import {walkContacts} from './walk-network.js?v=0.0.160';
+import {pointInConvex} from './road-surface.js?v=0.0.160';
 import * as THREE from 'https://cdn.jsdelivr.net/npm/three@0.180.0/build/three.module.js';
-import { createChunkStream,chunkAt,chunkKey } from './chunks.js?v=0.0.159';
-import { officialRoadChunk,officialDrivingHeight,officialRoadBase,PAVEMENT_LIFT,TRAFFIC_LIMITS,ROAD_SIGN,roadSignPose } from './official-roads.js?v=0.0.159';
-import { createRoadWorker } from './road-worker-client.js?v=0.0.159';
-import { createTrafficSignals } from './traffic-signals.js?v=0.0.159';
-import { officialTerrainHeight } from './official-map.js?v=0.0.159';
+import { createChunkStream,chunkAt,chunkKey } from './chunks.js?v=0.0.160';
+import { officialRoadChunk,officialDrivingHeight,officialRoadBase,PAVEMENT_LIFT,TRAFFIC_LIMITS,ROAD_SIGN,roadSignPose } from './official-roads.js?v=0.0.160';
+import { createRoadWorker } from './road-worker-client.js?v=0.0.160';
+import { createTrafficSignals } from './traffic-signals.js?v=0.0.160';
+import { officialTerrainHeight } from './official-map.js?v=0.0.160';
 
 // The same material/geometry resources are reused by every active chunk.
 // A shared world-aligned tile keeps the wave continuous at chunk seams.
@@ -46,6 +46,12 @@ function stopSignTexture(){
     octagon(54);ctx.fillStyle='#ba2027';ctx.fill();
     ctx.fillStyle='#fff';ctx.font='bold 34px Arial, sans-serif';ctx.textAlign='center';ctx.textBaseline='middle';
     ctx.fillText('PARE',64,65,100);
+  });
+}
+function yieldSignTexture(){
+  return signTexture(ctx=>{
+    const triangle=(scale,color)=>{ctx.beginPath();ctx.moveTo(64-61*scale,56-35*scale);ctx.lineTo(64+61*scale,56-35*scale);ctx.lineTo(64,56+67*scale);ctx.closePath();ctx.fillStyle=color;ctx.fill();};
+    triangle(1,'#9c191f');triangle(.955,'#d5222d');triangle(.70,'#fffdf5');
   });
 }
 function humpSignTexture(){
@@ -88,6 +94,8 @@ export function createOfficialRoadRender(scene,network){
   const faceMaterial=map=>new THREE.MeshLambertMaterial({map,transparent:true,alphaTest:.5,emissive:'#ffffff',emissiveMap:map,emissiveIntensity:.10});
   const stopTexture=stopSignTexture(),stopFace=faceMaterial(stopTexture);
   const stopPlane=new THREE.PlaneGeometry(.84,.84),stopBack=new THREE.CylinderGeometry(.413,.413,ROAD_SIGN.backThickness,8).rotateX(Math.PI/2).rotateZ(Math.PI/8);
+  const yieldTexture=yieldSignTexture(),yieldFace=faceMaterial(yieldTexture);
+  const yieldPlane=new THREE.PlaneGeometry(.95,.95),yieldBack=new THREE.CylinderGeometry(.51,.51,ROAD_SIGN.backThickness,3).rotateX(Math.PI/2);
   const humpTexture=humpSignTexture(),humpFace=faceMaterial(humpTexture);
   const humpPlane=new THREE.PlaneGeometry(.94,.94);
   const humpBack=new THREE.BoxGeometry(.64,.64,ROAD_SIGN.backThickness).rotateZ(Math.PI/4);
@@ -95,8 +103,8 @@ export function createOfficialRoadRender(scene,network){
   const speedBack=new THREE.CylinderGeometry(.413,.413,ROAD_SIGN.backThickness,32).rotateX(Math.PI/2);
   const speedTextures=new Map([...new Set(Object.values(TRAFFIC_LIMITS))].map(limit=>[limit,speedSignTexture(limit)]));
   const speedFaces=new Map([...speedTextures].map(([limit,texture])=>[limit,faceMaterial(texture)]));
-  const sharedMaterials=new Set([...Object.values(materials),metal,concrete,lampMaterial,signBackMaterial,stopFace,humpFace,...speedFaces.values()]);
-  const sharedGeometries=new Set([box,cylinder,stopPlane,stopBack,humpPlane,humpBack,speedPlane,speedBack]);
+  const sharedMaterials=new Set([...Object.values(materials),metal,concrete,lampMaterial,signBackMaterial,stopFace,yieldFace,humpFace,...speedFaces.values()]);
+  const sharedGeometries=new Set([box,cylinder,stopPlane,stopBack,yieldPlane,yieldBack,humpPlane,humpBack,speedPlane,speedBack]);
   const helper=new THREE.Object3D();
   const activeSignals=new Set();
   let time=0;
@@ -127,7 +135,7 @@ export function createOfficialRoadRender(scene,network){
     m.instanceMatrix.needsUpdate=true;m.computeBoundingSphere();m.receiveShadow=true;m.matrixAutoUpdate=false;parent.add(m);
   }
   function addProps(parent,data){
-    const poles=[],arms=[],heads=[],rails=[],fascias=[],piers=[],humpFaces=[],humpBacks=[],stopFaces=[],stopBacks=[],speedBacks=[],speedItems=new Map();
+    const poles=[],arms=[],heads=[],rails=[],fascias=[],piers=[],humpFaces=[],humpBacks=[],stopFaces=[],stopBacks=[],yieldFaces=[],yieldBacks=[],speedBacks=[],speedItems=new Map();
     for(const p of data.lamps){
       const ground=officialDrivingHeight(p.x,p.z,network),height=6.1;
       poles.push({pos:[p.x,ground+height/2,p.z],scale:[.18,height,.18]});
@@ -161,7 +169,7 @@ export function createOfficialRoadRender(scene,network){
       backs.push({pos:pose.back,scale:[1,1,1],yaw});
       faces.push({pos:pose.face,scale:[1,1,1],yaw});
     }
-    for(const p of data.stops??[])addSign(p,stopBacks,stopFaces);
+    for(const p of data.stops??[])p.kind==="yield"?addSign(p,yieldBacks,yieldFaces):addSign(p,stopBacks,stopFaces);
     for(const p of data.humpSigns??[])addSign(p,humpBacks,humpFaces);
     for(const p of data.speedSigns??[]){
       if(!speedItems.has(p.limit))speedItems.set(p.limit,[]);
@@ -169,6 +177,8 @@ export function createOfficialRoadRender(scene,network){
     }
     instances(parent,'stop-sign-backs',stopBack,signBackMaterial,stopBacks);
     instances(parent,'stop-sign-pare',stopPlane,stopFace,stopFaces);
+    instances(parent,'yield-sign-backs',yieldBack,signBackMaterial,yieldBacks);
+    instances(parent,'yield-sign-faces',yieldPlane,yieldFace,yieldFaces);
     instances(parent,'hump-sign-backs',humpBack,signBackMaterial,humpBacks);
     instances(parent,'hump-sign-faces',humpPlane,humpFace,humpFaces);
     instances(parent,'speed-sign-backs',speedBack,signBackMaterial,speedBacks);
@@ -229,7 +239,7 @@ export function createOfficialRoadRender(scene,network){
     setNight(amount){lighting.setNight(amount);lampMaterial.emissive.set('#ffe8b0');lampMaterial.emissiveIntensity=2.2*amount;},
     get signalTime(){return time;},
     tick(dt){if(dt>0){time+=dt;for(const s of activeSignals)s.update(dt);}},
-    dispose(){lighting.dispose();stream.clear();worker.dispose();scene.remove(group);stopTexture.dispose();humpTexture.dispose();for(const t of speedTextures.values())t.dispose();for(const g of sharedGeometries)g.dispose();for(const m of sharedMaterials)m.dispose();},
+    dispose(){lighting.dispose();stream.clear();worker.dispose();scene.remove(group);stopTexture.dispose();yieldTexture.dispose();humpTexture.dispose();for(const t of speedTextures.values())t.dispose();for(const g of sharedGeometries)g.dispose();for(const m of sharedMaterials)m.dispose();},
   };
 }
 
