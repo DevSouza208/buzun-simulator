@@ -1,16 +1,16 @@
-import {screenMaterial,screensForChunk} from './light-square.js?v=0.0.171';
-import {signMaterial,shopsForChunk} from './storefronts.js?v=0.0.171';
+import {screenMaterial,screensForChunk} from './light-square.js?v=0.0.172';
+import {signMaterial,shopsForChunk} from './storefronts.js?v=0.0.172';
 import * as THREE from 'https://cdn.jsdelivr.net/npm/three@0.180.0/build/three.module.js';
-import {frondGeometry,parasolGeometry} from './seafront-materials.js?v=0.0.171';
-import {facade} from './orla.js?v=0.0.171';
-import {mall,mallSignBoards} from './mall.js?v=0.0.171';
-import {cornerBar,barSignBoards,barBuilding} from './corner-bar.js?v=0.0.171';
-import {props,keyOf} from './map-edits.js?v=0.0.171';
-import { accessGeometry } from './city-access.js?v=0.0.171';
-import { terrainHeight } from './world.js?v=0.0.171';
-import { landscapeChunk } from './official-landscape.js?v=0.0.171';
-import {lodLevel,keepDetail} from './lod.js?v=0.0.171';
-import { createChunkStream, chunkKey, finiteInstanceTransform } from './chunks.js?v=0.0.171';
+import {frondGeometry,parasolGeometry} from './seafront-materials.js?v=0.0.172';
+import {facade} from './orla.js?v=0.0.172';
+import {mall,mallSignBoards} from './mall.js?v=0.0.172';
+import {cornerBar,barSignBoards,barBuilding} from './corner-bar.js?v=0.0.172';
+import {props,keyOf} from './map-edits.js?v=0.0.172';
+import { accessGeometry } from './city-access.js?v=0.0.172';
+import { terrainHeight } from './world.js?v=0.0.172';
+import { landscapeChunk } from './official-landscape.js?v=0.0.172';
+import {lodLevel,keepDetail} from './lod.js?v=0.0.172';
+import { createChunkStream, chunkKey, finiteInstanceTransform } from './chunks.js?v=0.0.172';
 
 // Modelos GLB são carregados uma vez por tipo; cada chunk usa instâncias
 // que compartilham geometria e materiais. A direção não depende da rede.
@@ -103,11 +103,13 @@ export function createCity(scene,index,{shadows=true,heightAt=terrainHeight,netw
           if(!object.isMesh)return;
           const geometry=object.geometry.clone().applyMatrix4(object.matrixWorld);
           geometry.translate(-center.x,-bbox.min.y,-center.z);
-          const convert=mat=>new THREE.MeshLambertMaterial({
+          const convert=mat=>{
+            if(mat.map)mat.map.userData.streamWorld=true;
+            return new THREE.MeshLambertMaterial({
             color:mat.color?.clone()??0xffffff,map:mat.map??null,side:mat.side,
             transparent:mat.transparent,opacity:mat.opacity,alphaTest:mat.alphaTest,
             vertexColors:mat.vertexColors
-          });
+          });};
           parts.push({geometry,material:Array.isArray(object.material)?object.material.map(convert):convert(object.material)});
         });
         if(!parts.length)throw new Error('Modelo sem malhas');
