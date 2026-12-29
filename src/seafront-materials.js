@@ -1,5 +1,5 @@
-import {shadeHeader,shadeUniforms} from './shading.js?v=0.0.166';
-import {urban} from './urban-texture.js?v=0.0.166';
+import {shadeHeader,shadeUniforms} from './shading.js?v=0.0.167';
+import {urban} from './urban-texture.js?v=0.0.167';
 import * as T from 'three';
 
 // One tile shared by all chunks. RG = height gradients, B = cavity AO, A = height.

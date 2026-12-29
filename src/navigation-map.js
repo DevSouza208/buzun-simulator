@@ -1,10 +1,10 @@
-import {AXIS,ISLAND,gardens} from './boulevard.js?v=0.0.166';
-import {mapView,zoomMap,chooseTeleport} from './map-navigation.js?v=0.0.166';
-import {MAP_SIZE,HALF_MAP,OFFICIAL_SPAWNS} from './official-map.js?v=0.0.166';
-import {urbanBaseElevation,urbanZoneAt,ZONES} from './official-urban.js?v=0.0.166';
-import {polygonArea} from './road-surface.js?v=0.0.166';
-import {pointAtRoad} from './official-roads.js?v=0.0.166';
-import {ROADS,roadLength,sampleRoadRange} from './world.js?v=0.0.166';
+import {AXIS,ISLAND,gardens} from './boulevard.js?v=0.0.167';
+import {mapView,zoomMap,chooseTeleport} from './map-navigation.js?v=0.0.167';
+import {MAP_SIZE,HALF_MAP,OFFICIAL_SPAWNS} from './official-map.js?v=0.0.167';
+import {urbanBaseElevation,urbanZoneAt,ZONES} from './official-urban.js?v=0.0.167';
+import {polygonArea} from './road-surface.js?v=0.0.167';
+import {pointAtRoad} from './official-roads.js?v=0.0.167';
+import {ROADS,roadLength,sampleRoadRange} from './world.js?v=0.0.167';
 
 const clamp=(v,a,b)=>Math.max(a,Math.min(b,v));
 const cssSize=canvas=>{

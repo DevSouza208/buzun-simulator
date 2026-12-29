@@ -127,3 +127,17 @@ test('a few random yards have permanent trees between the pedestrian and garage 
   const regenerated=beachfrontLots(net).filter(l=>l.model.yardTree);
   assert.deepEqual(regenerated.map(l=>[l.id,l.model.yardTree]),trees.map(l=>[l.id,l.model.yardTree]));
 });
+
+test('corner facades have street-facing windows, while shared party walls remain plain',()=>{
+  const corners=lots.filter(l=>l.model.streetSides);
+  assert.ok(corners.length>=20&&corners.length<60);
+  for(const l of corners){
+    const parts=[];residentialFacade(l.model,(...args)=>parts.push(args));
+    for(const {side,windows} of l.model.streetSides){
+      assert.ok(windows.length>0);
+      assert.ok(parts.some(p=>Math.sign(p[0])===side&&Math.abs(p[0])>l.width/2&&p[7]===1));
+    }
+  }
+  assert.ok(index.streetPockets.filter(p=>p.kind==='bench').length<20);
+  assert.ok(index.streetPockets.some(p=>p.kind==='wallgarden'));
+});

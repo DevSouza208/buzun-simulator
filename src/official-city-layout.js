@@ -1,20 +1,20 @@
-import {plazaRadius,plazaPoint} from './plaza-roundabout.js?v=0.0.166';
-import {skyline} from './diagonal.js?v=0.0.166';
-import {suburbanModels,yardTreeFor} from './residential.js?v=0.0.166';
-import {shopTerraces} from './shop-design.js?v=0.0.166';
-import {canalDistance} from './canal-avenues.js?v=0.0.166';
-import {siteParts,frontages,towers} from './orla.js?v=0.0.166';
-import {doorLink} from './door-links.js?v=0.0.166';
-import {alleyHeight,projection} from './paving.js?v=0.0.166';
-import {coastDistance,constrainCoast} from './official-map.js?v=0.0.166';
+import {plazaRadius,plazaPoint} from './plaza-roundabout.js?v=0.0.167';
+import {skyline} from './diagonal.js?v=0.0.167';
+import {suburbanModels,yardTreeFor} from './residential.js?v=0.0.167';
+import {shopTerraces} from './shop-design.js?v=0.0.167';
+import {canalDistance} from './canal-avenues.js?v=0.0.167';
+import {siteParts,frontages,towers} from './orla.js?v=0.0.167';
+import {doorLink} from './door-links.js?v=0.0.167';
+import {alleyHeight,projection} from './paving.js?v=0.0.167';
+import {coastDistance,constrainCoast} from './official-map.js?v=0.0.167';
 // Fixed metric lots for the authored road network. Low-cost CPU descriptors;
 // buildings, pads and entrances are rendered only in the active chunks.
-import {ORLA_CATALOG as CITY_MODELS} from './orla-catalog.js?v=0.0.166';
-import {rectangle,indexCity} from './city-layout.js?v=0.0.166';
-import {facadeSize,localToWorld} from './city-access.js?v=0.0.166';
-import {addCurbCut,officialDrivingHeight,pointAtRoad,roadTerrainElevation,isOfficialPaved} from './official-roads.js?v=0.0.166';
-import {chunkAt,chunkKey,CHUNK_SIZE} from './chunks.js?v=0.0.166';
-import {intersectConvex,pointInConvex} from './road-surface.js?v=0.0.166';
+import {ORLA_CATALOG as CITY_MODELS} from './orla-catalog.js?v=0.0.167';
+import {rectangle,indexCity} from './city-layout.js?v=0.0.167';
+import {facadeSize,localToWorld} from './city-access.js?v=0.0.167';
+import {addCurbCut,officialDrivingHeight,pointAtRoad,roadTerrainElevation,isOfficialPaved} from './official-roads.js?v=0.0.167';
+import {chunkAt,chunkKey,CHUNK_SIZE} from './chunks.js?v=0.0.167';
+import {intersectConvex,pointInConvex} from './road-surface.js?v=0.0.167';
 
 export const LOT_RECORD_BYTES=9;
 const PAD_MARGIN=.75,PAD_BLEND=4.5;
@@ -170,6 +170,37 @@ export function beachfrontLots(network,records){
         i++;
       }
     }
+  }
+  // Only walls with an actual view of a public street receive windows.
+  // Geminated houses keep their shared, windowless party walls.
+  for(const lot of out){
+    if(!lot.model.suburban)continue;
+    const body=lot.depth-3.8,streetSides=[];
+    if(body<3)continue;
+    for(const side of [-1,1]){
+      const stations=body>=8?[-1.8-body*.31,-1.8,-1.8+body*.31]:[-1.8];
+      const windows=[];
+      for(const z of stations){
+        const reach=8;
+        const mid=localToWorld(lot,side*(lot.width/2+reach/2),z);
+        const ray=rectangle(mid.x,mid.z,lot.yaw,reach,1.45);
+        // Finish the ray at the first edge of a sidewalk; no window looking
+        // directly into another dwelling or a shared boundary.
+        let distance=null;
+        for(let d=.25;d<=reach;d+=.25){
+          const p=localToWorld(lot,side*(lot.width/2+d),z);
+          if(isOfficialPaved(p.x,p.z,network)){distance=d;break;}
+        }
+        if(distance==null||distance<.26)continue;
+        const clear=localToWorld(lot,side*(lot.width/2+distance/2),z);
+        const view=rectangle(clear.x,clear.z,lot.yaw,distance,1.45);
+        const neighbors=chunksForBounds(polyBounds(ray)).flatMap(k=>occupied.get(k)??[]);
+        if(neighbors.some(n=>n!==lot&&intersectConvex(n.lotPolygon,view).length))continue;
+        windows.push(z);
+      }
+      if(windows.length)streetSides.push({side,windows});
+    }
+    if(streetSides.length)lot.model={...lot.model,streetSides};
   }
   return out;
 }
@@ -363,7 +394,7 @@ export function streetPockets(lots,network,index){
   const intersects=(a,b)=>intersectConvex(a,b).length>0;
   const roads=[...network.roads].sort((a,b)=>Number(!!b.suburb)-Number(!!a.suburb));
   // Larger pockets first; narrower verges are planted afterwards.
-  const kits=[['cart',5.8,4.0,14],['garden',5.6,3.7,9],['tree',3.3,2.7,8],['bench',2.7,1.65,7],['flowers',2.5,1.05,5]];
+  const kits=[['cart',5.8,4.0,14],['garden',5.6,3.7,14],['tree',3.3,2.7,8],['bench',3.6,2.5,24],['flowers',3.4,1.05,5]];
   for(const [kind,w,d,spacing] of kits)for(const road of roads)for(const side of [-1,1]){
     if(!road.suburb&&!road.residentialStreet&&road.kind==='local')continue;
     const edge=road.width/2+road.sidewalk;
@@ -385,6 +416,7 @@ export function streetPockets(lots,network,index){
       if(query(index.collisionChunks,envelope).some(o=>intersects(o.polygon,envelope)))continue;
       if(query(index.accessChunks,envelope).some(l=>index.accessFor(l).some(a=>a.polygons.some(q=>intersects(q,envelope)))))continue;
       if(kind==='cart'&&carts.some(q=>Math.hypot(q.x-x,q.z-z)<55))continue;
+      if(kind==='bench'&&pockets.some(q=>['cart','bench','garden'].includes(q.kind)&&Math.hypot(q.x-x,q.z-z)<25))continue;
       // Keep sight lines at intersecting streets clear: low planting only
       // within 8 metres of an unrelated road / junction sidewalk.
       if(kind!=='flowers'&&intersectsRoad(rectangle(x,z,yaw,w+5,d),network))continue;
@@ -404,15 +436,27 @@ export function streetPockets(lots,network,index){
         box('box',u,v,width,.15,depth,0xb1aa97,0,false,base);
         box('box',u,v,width-.16,.07,depth-.16,0x71a052,.15,false,base);
       };
-      const shrub=(u,v,i)=>{
-        box('crown',u,v,.66,.48,.66,[0x407d49,0x548c42,0x36754f][i%3],.12);
-        box('crown',u,v,.31,.20,.32,[0xe9bf52,0xeb8880,0xc780a6][i%3],.48);
+      const shrub=(u,v,i,flower=false,scale=1)=>{
+        const colors=[0x4d814b,0x5b8d47,0x367550,0x78964b];
+        box('crown',u,v,.69*scale,.54*scale,.65*scale,colors[i%4],.025);
+        box('crown',u+.13*scale,v-.09*scale,.42*scale,.36*scale,.44*scale,colors[(i+1)%4],.21*scale);
+        if(flower)box('crown',u-.10*scale,v+.08*scale,.30*scale,.20*scale,.31*scale,[0xe9bf52,0xeb8880,0xc780a6][i%3],.48*scale);
+      };
+      const natural=(u,v,width,depth)=>{
+        // Use short earth/grass patches instead of identical raised trays.
+        const n=Math.ceil(width/1.1);
+        for(let k=0;k<n;k++){
+          const dx=u+(k+.5-n/2)*width/n;
+          box('box',dx,v,width/n+.025,.08,depth*(.86+.10*Math.sin(k*2+pockets.length)),[0x73904d,0x78964f,0x688b49][(k+pockets.length)%3],-.045);
+        }
       };
       const tree=(u,v)=>{
-        box('round',u,v,.25,2.65,.25,0x8f6244,0,true);
-        box('crown',u,v,2.2,1.85,2.2,0x437e48,2.22);
-        box('crown',u-.36,v+.12,1.55,1.4,1.55,0x75a84c,2.92);
-        box('crown',u+.42,v-.24,1.35,1.45,1.4,0x347556,2.74);
+        const i=pockets.length%4,scale=[.88,1,1.04,.96][i],h=[2.45,2.95,3.25,2.7][i];
+        const greens=[[0x437e48,0x75a84c,0x347556],[0x356b4c,0x5c914e,0x6d9c53],[0x537943,0x85a94b,0x658e50],[0x387e60,0x5c9e55,0x417a45]][i];
+        box('round',u,v,.25,h+.4,.25,0x8f6244,0,true);
+        box('crown',u,v,2.45*scale,2.05*scale,2.3*scale,greens[0],h-.38);
+        box('crown',u-.48*scale,v+.12,1.7*scale,1.8*scale,1.65*scale,greens[1],h+.43);
+        box('crown',u+.50*scale,v-.24,1.5*scale,1.65*scale,1.6*scale,greens[2],h+.24);
       };
       const bench=(u,v)=>{
         for(const t of [-.64,.64])box('box',u+t,v,.17,.44,.48,0x65615a,0);
@@ -421,17 +465,19 @@ export function streetPockets(lots,network,index){
         for(const y of [.64,.88])box('box',u,v+.265,1.80,.17,.10,0xa57d54,y);
       };
       if(kind==='flowers'){
-        bed(0,0,w-.08,d-.08);for(let j=0;j<3;j++)shrub((j-1)*.73,0,j+pockets.length);
+        natural(0,0,w-.08,d-.08);
+        for(let j=0;j<4;j++)shrub((j-1.5)*.76,.12*Math.sin(j*2+pockets.length),j+pockets.length,(j+pockets.length)%5===0,[.65,.92,.78,1][(j+pockets.length)%4]);
       }else if(kind==='tree'){
-        bed(0,0,w-.1,d-.1);tree(0,0);shrub(-1.08,0,pockets.length);shrub(1.08,0,pockets.length+1);
+        natural(0,0,w-.1,d-.1);tree(0,0);shrub(-1.08,.25,pockets.length,false,.9);shrub(1.08,-.25,pockets.length+1,true,.78);
       }else if(kind==='bench'){
-        box('box',0,0,w-.08,.16,d-.08,0xbcb8ab,-.05);bench(0,.24);
+        box('box',0,-.25,w-.10,.13,d-1.0,0xbcb8ab,-.045);bench(0,.08);
+        natural(0,.85,w-.10,.66);for(let j=0;j<4;j++)shrub((j-1.5)*.80,.85,j+pockets.length,j===2,.72);
       }else{
         box('box',0,0,w-.12,.18,d-.12,0xbcb8ab,-.06);
         if(kind==='garden'){
           bed(-1.36,.40,2.6,2.7);tree(-1.35,.40);shrub(-2.12,-.48,pockets.length);
           bed(1.26,1.12,2.7,.92);shrub(.55,1.12,0);shrub(1.25,1.12,1);shrub(1.95,1.12,2);
-          bench(1.3,.15);
+          bench(1.3,.15);box('round',2.2,-.70,.37,.66,.37,0x52615a,0,true);box('round',2.2,-.70,.43,.09,.43,0x343e38,.65);
         }else{
           // Compact Brazilian hot-dog cart: stainless counter, wheels,
           // condiment bottles, warmer, and a striped umbrella.
@@ -454,6 +500,28 @@ export function streetPockets(lots,network,index){
           bench(1.45,.66);
           bed(1.4,1.47,2.48,.7);shrub(.78,1.47,0);shrub(1.55,1.47,2);
         }
+      }
+    }
+  }
+  // Plant beside exposed corner masonry, not in the middle of the lawn.
+  // Low hedges tie the houses to the landscape without closing sight lines.
+  for(const lot of lots)for(const {side,windows} of lot.model.streetSides??[]){
+    for(const v of windows){
+      const center=localToWorld(lot,side*(lot.width/2+.48),v);
+      const yaw=lot.yaw+Math.PI/2,w=2.45,d=.74;
+      const poly=rectangle(center.x,center.z,yaw,w,d);
+      if(intersectsRoad(poly,network)||query(nearbyLots,poly).some(l=>intersects(l.lotPolygon,poly))||
+        query(reserved,poly).some(q=>intersects(q.polygon,poly))||
+        query(index.collisionChunks,poly).some(q=>intersects(q.polygon,poly))||
+        query(index.accessChunks,poly).some(l=>index.accessFor(l).some(a=>a.polygons.some(q=>intersects(q,poly)))))continue;
+      if(!poly.every(p=>coastDistance(p.x,p.z)>2.5&&canalDistance(p.x,p.z)>2.4))continue;
+      const pocket={id:'pocket-'+pockets.length,kind:'wallgarden',roadId:lot.roadId,...center,yaw,w,d,polygon:poly};
+      pockets.push(pocket);indexBounds(reserved,polyBounds(poly),pocket);
+      for(let j=0;j<4;j++){
+        const p=localToWorld(pocket,(j-1.5)*.56,0),base=ground(p);
+        out.push({shape:'crown',...p,w:.70,h:[.40,.53,.65,.45][(j+pockets.length)%4],d:.64,
+          color:[0x407c45,0x578545,0x67994d,0x37764e][(j+pockets.length)%4],y:.015,yaw,angle:0,solid:false,
+          base,pocket:pocket.id,kind:pocket.kind,roadId:lot.roadId});
       }
     }
   }

@@ -115,7 +115,33 @@ function suburbanFacade(m,box){
     box(0,y,f+.16,w*.72-.16,1.08,.06,glass,1);
     box(0,y,f+.21,.07,1.09,.06,metal);
   }
-  for(const side of [-1,1])box(side*(w/2-.075),.9,front-1.85,.15,1.8,3.7,wall);
+  // Corner houses have a secondary street facade instead of a giant
+  // featureless side wall. Do not model openings in shared masonry.
+  for(const {side,windows} of m.streetSides??[]){
+    const edge=side*w/2;
+    const shade=(color,k)=>((Math.round((color>>16&255)*k)<<16)|(Math.round((color>>8&255)*k)<<8)|Math.round((color&255)*k));
+    box(edge,.20,bz,.065,.40,body,shade(wall,.78));
+    box(edge,h-.13,bz,.09,.26,body,shade(wall,.90));
+    for(let floor=0;floor<floors;floor++){
+      for(let i=0;i<windows.length;i++){
+        const z=windows[i],y=floor*2.9+1.62,span=Math.min(1.38,body*.35)*(i%2?.84:1);
+        box(edge+side*.035,y,z,.12,1.18,span,trim);
+        box(edge+side*.10,y,z,.06,.96,span-.17,glass,1);
+        box(edge+side*.135,y,z,.05,.96,.065,trim);
+        box(edge+side*.12,y-.65,z,.25,.105,span+.1,0xd6cbb8);
+        if((style+i)%3===0)for(const dz of [-.25,.25])box(edge+side*.16,y,z+dz,.045,1.04,.035,metal);
+      }
+    }
+    if(windows.length>=2){
+      const z=windows[0]+.88;
+      box(edge+side*.11,.94,z,.19,.32,.28,0xbebeb2);
+      box(edge+side*.10,1.9,z,.07,1.6,.065,0x8a8b81);
+    }
+  }
+  for(const side of [-1,1]){
+    box(side*(w/2-.075),.9,front-1.85,.15,1.8,3.7,wall);
+    box(side*(w/2-.08),1.80,front-1.85,.19,.10,3.7,trim);
+  }
   const gate=w*.46,door=Math.min(1.08,w*.24),gateX=w*.19,doorX=-w*.29,z=front-.115;
   const left=doorX-door/2,right=gateX+gate/2,midA=doorX+door/2,midB=gateX-gate/2;
   for(const [a,b] of [[-w/2,left],[midA,midB],[right,w/2]])if(b-a>.03)box((a+b)/2,.95,z,b-a,1.9,.18,wall);
