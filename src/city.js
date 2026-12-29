@@ -1,16 +1,16 @@
-import {screenMaterial,screensForChunk} from './light-square.js?v=0.0.169';
-import {signMaterial,shopsForChunk} from './storefronts.js?v=0.0.169';
+import {screenMaterial,screensForChunk} from './light-square.js?v=0.0.170';
+import {signMaterial,shopsForChunk} from './storefronts.js?v=0.0.170';
 import * as THREE from 'https://cdn.jsdelivr.net/npm/three@0.180.0/build/three.module.js';
-import {frondGeometry,parasolGeometry} from './seafront-materials.js?v=0.0.169';
-import {facade} from './orla.js?v=0.0.169';
-import {mall,mallSignBoards} from './mall.js?v=0.0.169';
-import {cornerBar,barSignBoards,barBuilding} from './corner-bar.js?v=0.0.169';
-import {props,keyOf} from './map-edits.js?v=0.0.169';
-import { accessGeometry } from './city-access.js?v=0.0.169';
-import { terrainHeight } from './world.js?v=0.0.169';
-import { landscapeChunk } from './official-landscape.js?v=0.0.169';
-import {lodLevel,keepDetail} from './lod.js?v=0.0.169';
-import { createChunkStream, chunkKey, finiteInstanceTransform } from './chunks.js?v=0.0.169';
+import {frondGeometry,parasolGeometry} from './seafront-materials.js?v=0.0.170';
+import {facade} from './orla.js?v=0.0.170';
+import {mall,mallSignBoards} from './mall.js?v=0.0.170';
+import {cornerBar,barSignBoards,barBuilding} from './corner-bar.js?v=0.0.170';
+import {props,keyOf} from './map-edits.js?v=0.0.170';
+import { accessGeometry } from './city-access.js?v=0.0.170';
+import { terrainHeight } from './world.js?v=0.0.170';
+import { landscapeChunk } from './official-landscape.js?v=0.0.170';
+import {lodLevel,keepDetail} from './lod.js?v=0.0.170';
+import { createChunkStream, chunkKey, finiteInstanceTransform } from './chunks.js?v=0.0.170';
 
 // Modelos GLB são carregados uma vez por tipo; cada chunk usa instâncias
 // que compartilham geometria e materiais. A direção não depende da rede.
@@ -138,6 +138,7 @@ export function createCity(scene,index,{shadows=true,heightAt=terrainHeight,netw
     mesh.castShadow=typeof castShadow==='function'?castShadow():castShadow;
     if(typeof castShadow==='function')mesh.userData.buildingShadow=true;
     mesh.receiveShadow=true;parent.add(mesh);
+    parent.userData.cullRevision=(parent.userData.cullRevision??0)+1;
     return mesh;
   }
   function showModel(parent,model,lots,level){
@@ -147,7 +148,7 @@ export function createCity(scene,index,{shadows=true,heightAt=terrainHeight,netw
     if(level!==0)return;
     load(model).then(parts=>{
       if(!parts||!parent.parent)return;
-      if(placeholder){parent.remove(placeholder);placeholder.dispose();}
+      if(placeholder){parent.remove(placeholder);placeholder.dispose();parent.userData.cullRevision=(parent.userData.cullRevision??0)+1;}
       for(const part of parts)instance(parent,part.geometry,part.material,lots,l=>({
         position:[l.x,l.base,l.z],scale:[model.scale,model.scale,model.scale],yaw:(l.yaw??0)+(model.frontYaw??0)
       }));
@@ -259,9 +260,8 @@ export function createCity(scene,index,{shadows=true,heightAt=terrainHeight,netw
       }
       for(const items of models.values())showModel(chunk,items[0].model,items,level);
       showLandscape(chunk,landscape,level);
-      // World-space batches keep their native per-mesh bounds. Do not hide
-      // a parent group based on the main camera: shadow, editor and
-      // reflection passes each have their own camera/frustum.
+      // Native per-mesh bounds refine the coarse per-pass chunk culling.
+      // The render wrapper restores each root before another camera uses it.
       chunk.matrixAutoUpdate=false;
       for(const child of chunk.children){child.updateMatrix();child.matrixAutoUpdate=false;}
       return chunk;

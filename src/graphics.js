@@ -1,7 +1,7 @@
-import {shadeVehicle} from './shading.js?v=0.0.169';
-import {urban,updateUrban} from './urban-texture.js?v=0.0.169';
+import {shadeVehicle} from './shading.js?v=0.0.170';
+import {urban,updateUrban} from './urban-texture.js?v=0.0.170';
 import * as T from 'three';
-import { createFinish } from './finish.js?v=0.0.169';
+import { createFinish } from './finish.js?v=0.0.170';
 
 const options=[
   ['traffic','Trânsito da cidade','Motoristas autônomos nas avenidas. Desative para dirigir sozinho e reduzir a carga.'],
@@ -53,8 +53,9 @@ export function bindGraphics(mobile,hdr){
 }
 
 // One shared surface shader per material, including chunks streamed after a change.
-export function createGraphics(renderer,scene,camera,sun,sky,config,hdr,lighting){
-  const finish=createFinish(renderer,camera,hdr);
+export function createGraphics(renderer,scene,camera,sun,sky,config,hdr,lighting,culling=null){
+  const renderWorld=(world,view,pass)=>culling?culling.render(world,view,pass):renderer.render(world,view);
+  const finish=createFinish(renderer,camera,hdr,renderWorld);
   const reflected=new T.PerspectiveCamera(),plane=new T.Plane(),normal=new T.Vector3();
   const point=new T.Vector3(),dir=new T.Vector3(),clip=new T.Vector4(),q=new T.Vector4();
   const dims=new T.Vector2();
@@ -92,7 +93,7 @@ export function createGraphics(renderer,scene,camera,sun,sky,config,hdr,lighting
       renderer.shadowMap.autoUpdate=false;
       sky.dome.position.copy(reflected.position);
       renderer.setRenderTarget(mirror);
-      renderer.render(scene,reflected);
+      renderWorld(scene,reflected,'reflection');
     }finally{
       renderer.setRenderTarget(null);
       renderer.shadowMap.autoUpdate=auto;

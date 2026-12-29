@@ -99,7 +99,7 @@ void main(){
   #include <colorspace_fragment>
 }`;
 
-export function createFinish(renderer,camera,hdr){
+export function createFinish(renderer,camera,hdr,renderWorld=(world,view)=>renderer.render(world,view)){
   const scene=new T.Scene(),ortho=new T.OrthographicCamera(-1,1,1,-1,0,1);
   const size=new T.Vector2(),vp=new T.Matrix4(),lastCar=new T.Matrix4(),invCar=new T.Matrix4();
   const values={image:null,depthMap:null,pixel:new T.Vector2(),lightUV:new T.Vector2(),
@@ -117,7 +117,7 @@ export function createFinish(renderer,camera,hdr){
     draw(world,c,sun,car,post,paused){
       if(!post){
         if(target){target.dispose();target=null;last=0;u.image.value=u.depthMap.value=null}
-        renderer.render(world,camera);return;
+        renderWorld(world,camera);return;
       }
       renderer.getDrawingBufferSize(size);
       if(!target||target.width!==size.x||target.height!==size.y){
@@ -128,7 +128,7 @@ export function createFinish(renderer,camera,hdr){
         values.pixel.set(1/size.x,1/size.y);last=0;
       }
       renderer.setRenderTarget(target);
-      try{renderer.render(world,camera)}finally{renderer.setRenderTarget(null)}
+      try{renderWorld(world,camera)}finally{renderer.setRenderTarget(null)}
       vp.multiplyMatrices(camera.projectionMatrix,camera.matrixWorldInverse);
       values.inverseVP.copy(vp).invert();
       values.lightDir.subVectors(sun.position,sun.target.position).normalize();
