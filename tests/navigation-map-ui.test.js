@@ -38,3 +38,19 @@ test('minimapa abre a tela cheia; arrastar não teleporta e tocar fecha após de
     for(const [k,v] of Object.entries(original)){if(v===undefined)delete globalThis[k];else globalThis[k]=v;}
   }
 });
+
+import {officialMapFit,cartographicColor} from '../src/navigation-map.js';
+import {mapView} from '../src/map-navigation.js';
+import {ZONES} from '../src/official-urban.js';
+test('cartographic fit prioritizes city and keeps player visible at different aspect ratios',()=>{
+  for(const [w,h] of [[1800,760],[360,780],[800,800]]){
+    const p={x:0,z:0},state=officialMapFit(w,h,p);
+    const view=mapView(w,h,state.x,state.z,state.span);
+    for(const q of [[-902,-1000],[902,54],[p.x,p.z]]){
+      const screen=view.toScreen(...q);
+      assert.ok(screen.x>=0&&screen.x<=w&&screen.y>=0&&screen.y<=h);
+    }
+  }
+  assert.deepEqual(cartographicColor(ZONES.water,0),[181,215,229]);
+  assert.notDeepEqual(cartographicColor(ZONES.residential,2),cartographicColor(ZONES.external,2));
+});

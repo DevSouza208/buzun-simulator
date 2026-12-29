@@ -67,3 +67,33 @@ test('corner infill joins only the facing interval, preserving lawns and buildin
     assert.equal(closeCornerGaps(strip,[near],[walk(side*1.25)]).length,0);
   }
 });
+
+import {getOfficialNetwork} from '../src/official-roads.js';
+import {beachfrontLots,createOfficialCityIndex} from '../src/official-city-layout.js';
+import {commercialFrontage,entranceStrip} from '../src/walk-network.js';
+import {localToWorld} from '../src/city-access.js';
+import {pointInConvex} from '../src/road-surface.js';
+test('commercial frontage reaches the full facade while homes retain their yards',()=>{
+  const network=getOfficialNetwork(),lots=beachfrontLots(network),index=createOfficialCityIndex(lots,network);
+  let commercial=0,connected=0,houses=0;
+  for(const lot of lots){
+    const eligible=lot.model.modular&&lot.model.category==='commercial'&&!lot.model.footprint;
+    if(eligible)commercial++;
+    if(lot.model.residentialKind)houses++;
+    for(const link of index.accessFor(lot)){
+      const strip=entranceStrip(link);
+      if(!strip)continue;
+      const apron=commercialFrontage(lot,link,strip,network,index);
+      if(!eligible){assert.equal(apron,null);continue;}
+      if(!apron)continue;
+      connected++;
+      for(const x of [-lot.width*.45,lot.width*.45]){
+        const p=localToWorld(lot,x,lot.depth/2+.03);
+        assert.ok(pointInConvex(apron.polygon,p.x,p.z));
+      }
+      assert.ok(apron.length>0&&apron.run>0);
+    }
+  }
+  assert.ok(commercial>100&&houses>50);
+  assert.ok(connected>=commercial*.97);
+});

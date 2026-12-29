@@ -1,9 +1,11 @@
-import {chunkKey,CHUNK_SIZE as N} from './chunks.js?v=0.0.158';
-import {intersectConvex,subtractConvex,polygonArea,pointInConvex} from './road-surface.js?v=0.0.158';
-import {rectangle} from './city-layout.js?v=0.0.158';
-import {alleyHeight,projection} from './paving.js?v=0.0.158';
-import {CURB,curbHeight} from './curbs.js?v=0.0.158';
-import {isOfficialPaved,PAVEMENT_LIFT,officialRoadBase,cutsAt} from './official-roads.js?v=0.0.158';
+import {chunkKey,CHUNK_SIZE as N} from './chunks.js?v=0.0.159';
+import {intersectConvex,subtractConvex,polygonArea,pointInConvex} from './road-surface.js?v=0.0.159';
+import {localToWorld} from './city-access.js?v=0.0.159';
+import {coastDistance} from './official-map.js?v=0.0.159';
+import {rectangle} from './city-layout.js?v=0.0.159';
+import {alleyHeight,projection} from './paving.js?v=0.0.159';
+import {CURB,curbHeight} from './curbs.js?v=0.0.159';
+import {isOfficialPaved,PAVEMENT_LIFT,officialRoadBase,cutsAt} from './official-roads.js?v=0.0.159';
 
 const clamp=(v,lo,hi)=>Math.max(lo,Math.min(hi,v));
 const middle=([a,b])=>({x:(a.x+b.x)/2,y:(a.y+b.y)/2,z:(a.z+b.z)/2});
@@ -21,6 +23,38 @@ export function entranceStrip(link){
   const polygon=[...threshold,end[1],end[0]];
   if(polygonArea(polygon)<0)polygon.reverse();
   return {polygon,a,b,dx,dz,length,width:Math.hypot(start[0].x-start[1].x,start[0].z-start[1].z)};
+}
+
+// Extend the public sidewalk to the entire commercial facade, without
+// moving buildings, changing the street or paving residential gardens.
+export function commercialFrontage(lot,link,strip,network,index){
+  if(!network.beachfront||lot.manual||!lot.model?.modular||
+    lot.model.category!=='commercial'||lot.model.footprint||
+    link.door.rear||link.destination!=='street')return null;
+  const front=lot.depth/2-.04,half=lot.width/2+.5;
+  const nx=Math.sin(lot.yaw),nz=Math.cos(lot.yaw);
+  const a={...localToWorld(lot,0,front),y:strip.a.y};
+  const length=(strip.b.x-a.x)*nx+(strip.b.z-a.z)*nz;
+  if(length<.05||length>30)return null;
+  const b={...localToWorld(lot,0,front+length),y:strip.b.y};
+  const at=(u,v)=>localToWorld(lot,u,front+v);
+  const polygon=[at(-half,0),at(half,0),at(half,length),at(-half,length)];
+  if(polygonArea(polygon)<0)polygon.reverse();
+  const contains=(map,p)=>map?.get(chunkKey(Math.floor(p.x/N),Math.floor(p.z/N)))?.some(e=>pointInConvex(e.polygon,p.x,p.z));
+  // The entire outer edge must meet the existing pedestrian surface.
+  for(let i=0;i<=Math.ceil(2*half);i++){
+    const p=at(-half+2*half*i/Math.ceil(2*half),length);
+    if(!contains(network.sidewalk,p)||contains(network.asphalt,p)||coastDistance(p.x,p.z)<1)return null;
+  }
+  const minX=Math.floor(Math.min(...polygon.map(p=>p.x))/N),maxX=Math.floor(Math.max(...polygon.map(p=>p.x))/N);
+  const minZ=Math.floor(Math.min(...polygon.map(p=>p.z))/N),maxZ=Math.floor(Math.max(...polygon.map(p=>p.z))/N);
+  for(let cx=minX;cx<=maxX;cx++)for(let cz=minZ;cz<=maxZ;cz++){
+    const key=chunkKey(cx,cz);
+    if(network.asphalt.get(key)?.some(e=>intersectConvex(polygon,e.polygon).length))return null;
+    if(index.accessChunks.get(key)?.some(other=>other!==lot&&intersectConvex(polygon,other.polygon).length))return null;
+  }
+  return {polygon,a,b,dx:nx*length,dz:nz*length,length,width:half*2,
+    run:Math.max(.05,length-.15),frontage:true};
 }
 
 // At acute corners a strip of grass can be trapped between two walks.
@@ -95,6 +129,8 @@ export function attachWalks(network,index,terrain,elevation=terrain){
           }
         }
         strips.push(strip);
+        const frontage=commercialFrontage(lot,link,strip,network,index);
+        if(frontage)strips.push(frontage);
       }
     }
     if(nearby.size>=256)nearby.delete(nearby.keys().next().value);
@@ -225,7 +261,7 @@ export function attachWalks(network,index,terrain,elevation=terrain){
       const obstacles=[...blocked];
       for(const strip of local){
         add(generated,strip);
-        for(const patch of closeCornerGaps(strip,streetsNear,obstacles))add(generated,patch);
+        for(const patch of strip.frontage?[]:closeCornerGaps(strip,streetsNear,obstacles))add(generated,patch);
       }
     }
     const sidewalk=erase(generated,index.erasers?.get(key)??[]);

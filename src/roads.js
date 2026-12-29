@@ -1,10 +1,10 @@
 import * as THREE from 'https://cdn.jsdelivr.net/npm/three@0.180.0/build/three.module.js';
-import { ROADS, ROAD_FOOTPRINT, ROAD_LIFT, terrainHeight, roadFootprints, roadMarkingFootprints } from './world.js?v=0.0.158';
-import { SIDEWALK_WIDTH } from './city-layout.js?v=0.0.158';
-import { createTrafficLayout } from './traffic.js?v=0.0.158';
-import { createTrafficSignals } from './traffic-signals.js?v=0.0.158';
-import { indexFootprints, surfaceTiles, meshFromTiles } from './road-surface.js?v=0.0.158';
-import { createChunkStream,chunkAt,chunkKey } from './chunks.js?v=0.0.158';
+import { ROADS, ROAD_FOOTPRINT, ROAD_LIFT, terrainHeight, roadFootprints, roadMarkingFootprints } from './world.js?v=0.0.159';
+import { SIDEWALK_WIDTH } from './city-layout.js?v=0.0.159';
+import { createTrafficLayout } from './traffic.js?v=0.0.159';
+import { createTrafficSignals } from './traffic-signals.js?v=0.0.159';
+import { indexFootprints, surfaceTiles, meshFromTiles } from './road-surface.js?v=0.0.159';
+import { createChunkStream,chunkAt,chunkKey } from './chunks.js?v=0.0.159';
 
 // Test map keeps the same road geometry and timings, partitioned into
 // the same 32m window as the official map rather than one permanent mesh.
