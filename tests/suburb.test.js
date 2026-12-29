@@ -74,3 +74,19 @@ test('padaria fecha o lote vazio na esquina oeste da Orla com Flores',()=>{
   assert.ok(lots.every(q=>q===bakery||!intersectConvex(q.lotPolygon,bakery.lotPolygon).length));
   assert.equal(index.accessFor(bakery).length,1);
 });
+
+test('service corridors are screened at the street without obstructing roads or existing lot access',()=>{
+  const walls=index.closures.filter(p=>p.solid);
+  assert.ok(walls.length>=15);
+  for(const side of [-1,1]){
+    const corner=walls.find(p=>p.roadId==='road-2'&&Math.sign(p.x-70)===side&&p.z<-27&&p.z>-35);
+    assert.ok(corner&&corner.w>4&&corner.h>=2.6);
+  }
+  for(const p of walls){
+    const solid=[...index.collisionChunks.values()].flat().find(q=>q.closure&&q.x===p.x&&q.z===p.z&&q.solid);
+    assert.ok(solid);
+    assert.equal(intersectsRoad(solid.polygon,net),false);
+    assert.ok(index.closures.some(q=>!q.solid&&q.roadId===p.roadId&&Math.hypot(q.x-p.x,q.z-p.z)<.25));
+  }
+  assert.ok(index.closures.some(p=>p.threshold));
+});

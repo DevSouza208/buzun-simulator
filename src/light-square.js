@@ -1,5 +1,5 @@
 import * as T from 'three';
-import {LUZ_ROUNDABOUT} from './plaza-roundabout.js?v=0.0.163';
+import {LUZ_ROUNDABOUT} from './plaza-roundabout.js?v=0.0.164';
 
 // Eight original campaigns on a single static atlas. Only a clock changes at runtime.
 const campaigns=[

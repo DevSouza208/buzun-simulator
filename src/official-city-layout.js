@@ -1,20 +1,20 @@
-import {plazaRadius,plazaPoint} from './plaza-roundabout.js?v=0.0.163';
-import {skyline} from './diagonal.js?v=0.0.163';
-import {suburbanModels} from './residential.js?v=0.0.163';
-import {shopTerraces} from './shop-design.js?v=0.0.163';
-import {canalDistance} from './canal-avenues.js?v=0.0.163';
-import {siteParts,frontages,towers} from './orla.js?v=0.0.163';
-import {doorLink} from './door-links.js?v=0.0.163';
-import {alleyHeight,projection} from './paving.js?v=0.0.163';
-import {coastDistance,constrainCoast} from './official-map.js?v=0.0.163';
+import {plazaRadius,plazaPoint} from './plaza-roundabout.js?v=0.0.164';
+import {skyline} from './diagonal.js?v=0.0.164';
+import {suburbanModels} from './residential.js?v=0.0.164';
+import {shopTerraces} from './shop-design.js?v=0.0.164';
+import {canalDistance} from './canal-avenues.js?v=0.0.164';
+import {siteParts,frontages,towers} from './orla.js?v=0.0.164';
+import {doorLink} from './door-links.js?v=0.0.164';
+import {alleyHeight,projection} from './paving.js?v=0.0.164';
+import {coastDistance,constrainCoast} from './official-map.js?v=0.0.164';
 // Fixed metric lots for the authored road network. Low-cost CPU descriptors;
 // buildings, pads and entrances are rendered only in the active chunks.
-import {ORLA_CATALOG as CITY_MODELS} from './orla-catalog.js?v=0.0.163';
-import {rectangle,indexCity} from './city-layout.js?v=0.0.163';
-import {facadeSize,localToWorld} from './city-access.js?v=0.0.163';
-import {addCurbCut,officialDrivingHeight,pointAtRoad,roadTerrainElevation,isOfficialPaved} from './official-roads.js?v=0.0.163';
-import {chunkAt,chunkKey,CHUNK_SIZE} from './chunks.js?v=0.0.163';
-import {intersectConvex,pointInConvex} from './road-surface.js?v=0.0.163';
+import {ORLA_CATALOG as CITY_MODELS} from './orla-catalog.js?v=0.0.164';
+import {rectangle,indexCity} from './city-layout.js?v=0.0.164';
+import {facadeSize,localToWorld} from './city-access.js?v=0.0.164';
+import {addCurbCut,officialDrivingHeight,pointAtRoad,roadTerrainElevation,isOfficialPaved} from './official-roads.js?v=0.0.164';
+import {chunkAt,chunkKey,CHUNK_SIZE} from './chunks.js?v=0.0.164';
+import {intersectConvex,pointInConvex} from './road-surface.js?v=0.0.164';
 
 export const LOT_RECORD_BYTES=9;
 const PAD_MARGIN=.75,PAD_BLEND=4.5;
@@ -279,6 +279,79 @@ export function officialCityTerrainHeight(x,z,index,network,support=true){
   if(u+v<=1)return a+u*(b-a)+v*(c-a);
   const d=y(ix+1,iz+1);return d+(1-u)*(c-d)+(1-v)*(b-d);
 }
+// Close the exposed ends of back gardens and service corridors, without
+// changing the interior setbacks or generating a wall across a driveway.
+export function blockClosures(lots,network,index){
+  const occupied=new Map(),out=[],walls=[];
+  for(const lot of lots)indexBounds(occupied,lot.bounds,lot);
+  const nearby=poly=>[...new Set(chunksForBounds(polyBounds(poly)).flatMap(k=>occupied.get(k)??[]))];
+  const at=(road,s,offset)=>{const p=pointAtRoad(road,s);return {x:p.x-p.tz*offset,z:p.z+p.tx*offset};};
+  const lotAt=p=>{const c=chunkAt(p.x,p.z);return (occupied.get(chunkKey(c.x,c.z))??[]).find(l=>pointInConvex(l.polygon,p.x,p.z));};
+  const ground=p=>officialCityTerrainHeight(p.x,p.z,index,network,false);
+  for(const road of network.roads)for(const side of [-1,1]){
+    const edge=road.width/2+road.sidewalk,closed=[];
+    for(const extra of [.65,1.4,2.5,3.75,5,7]){
+      const offset=side*(edge+extra);
+      let previous=null,endOfLot=0;
+      for(let s=.25;s<road.length;s+=.5){
+        const current=lotAt(at(road,s,offset));
+        if(!current)continue;
+        const start=endOfLot,end=s,span=end-start;
+        if(previous&&previous!==current&&span>=2&&span<=24&&
+           !closed.some(([a,b])=>start<b+.7&&end>a-.7)){
+          // Locate the two building edges accurately instead of leaving visible
+          // holes between the masonry and a neighboring building.
+          let lo=start,hi=start+.5;
+          for(let i=0;i<10;i++){const m=(lo+hi)/2;if(lotAt(at(road,m,offset))===previous)lo=m;else hi=m;}
+          const a=at(road,lo-.035,offset);
+          lo=end-.5;hi=end;
+          for(let i=0;i<10;i++){const m=(lo+hi)/2;if(lotAt(at(road,m,offset))===current)hi=m;else lo=m;}
+          const b=at(road,hi+.035,offset),w=Math.hypot(b.x-a.x,b.z-a.z);
+          const x=(a.x+b.x)/2,z=(a.z+b.z)/2,yaw=Math.atan2(a.z-b.z,b.x-a.x);
+          const poly=rectangle(x,z,yaw,w,.24),near=nearby(poly);
+          const middle=rectangle(x,z,yaw,Math.max(.1,w-.35),.24);
+          const safe=w>1.4&&Math.abs(w-span)<1.5&&
+            !intersectsRoad(poly,network)&&poly.every(p=>canalDistance(p.x,p.z)>2&&coastDistance(p.x,p.z)>2)&&
+            !near.some(l=>intersectConvex(l.polygon,middle).length)&&
+            !walls.some(p=>intersectConvex(p,poly).length)&&
+            !nearby(rectangle(x,z,yaw,w+25,25)).some(l=>index.accessFor(l).some(access=>
+              access.polygons.some(p=>intersectConvex(p,poly).length)))&&
+            !chunksForBounds(polyBounds(poly)).some(k=>(index.collisionChunks.get(k)??[]).some(p=>
+              p.solid&&intersectConvex(p.polygon,middle).length));
+          const floor=ground({x,z}),grade=Math.max(Math.abs(ground(a)-floor),Math.abs(ground(b)-floor));
+          if(safe&&grade<1.05){
+            closed.push([start,end]);walls.push(poly);
+            const color=previous.model.wall??0xd0c2ae,gate=0x414c4c,base=floor-grade-.12,h=2.65+grade;
+            const piece=(u,v,width,height,depth,col,y,solid=false)=>{
+              const p=localToWorld({x,z,yaw},u,v);
+              out.push({shape:'box',...p,w:width,h:height,d:depth,color:col,y,yaw,angle:0,solid,base,closure:true,roadId:road.id});
+            };
+            piece(0,0,w,h,.24,color,0,true);
+            piece(0,0,w,.14,.35,0x938777,h-.08);
+            const gw=Math.min(w-.4,w>4?3.25:1.1);
+            // Face the road, regardless of which side of the centerline.
+            const front=-side;
+            piece(0,front*.145,gw,2.25,.06,gate,grade+.12);
+            for(let j=1;j<Math.ceil(gw/.34);j++)piece(-gw/2+j*gw/Math.ceil(gw/.34),front*.18,.035,2.12,.035,0x58615d,grade+.18);
+            for(const u of [-w/2+.15,w/2-.15])piece(u,0,.30,h+.05,.34,0xb4a58f,0);
+            // Paved service threshold towards the sidewalk, in small pieces
+            // following the terrain so it does not float on sloping streets.
+            const mid=(start+end)/2;
+            for(let d=extra-.38;d>.08;d-=.55){
+              const p=at(road,mid,side*(edge+Math.max(.28,d))),width=Math.min(w-.2,gw+.45);
+              const footprint=rectangle(p.x,p.z,yaw,width,.57);
+              if(intersectsRoad(footprint,network)||nearby(footprint).some(l=>intersectConvex(l.polygon,footprint).length))continue;
+              out.push({shape:'box',...p,w:width,h:.13,d:.57,color:0xc1bdb0,y:-.02,yaw,angle:0,solid:false,base:ground(p),closure:true,threshold:true,roadId:road.id});
+            }
+          }
+        }
+        previous=current;endOfLot=s;
+      }
+    }
+  }
+  return out;
+}
+
 export function createOfficialCityIndex(lots,network,target={}){
   const index=Object.assign(target,indexCity(lots)),padChunks=new Map(),cache=new Map();
   index.padChunks=padChunks;
@@ -337,6 +410,19 @@ export function createOfficialCityIndex(lots,network,target={}){
     if(cache.size>=600)cache.delete(cache.keys().next().value);
     cache.set(lot.id,accesses);return accesses;
   };
+  // Compute against the original door links, then register solids so driving
+  // collisions and visible walls use the exact same geometry.
+  index.closures=network.beachfront?blockClosures(lots,network,index):[];
+  for(const part of index.closures){
+    const c=chunkAt(part.x,part.z),key=chunkKey(c.x,c.z);
+    if(!index.siteChunks.has(key))index.siteChunks.set(key,[]);
+    index.siteChunks.get(key).push(part);
+    if(part.solid){
+      const polygon=rectangle(part.x,part.z,part.yaw,part.w,part.d),bounds=polyBounds(polygon);
+      indexBounds(index.collisionChunks,bounds,{...part,width:part.w,depth:part.d,polygon,bounds});
+    }
+  }
+  cache.clear();
   index.alleyAt=(x,z)=>{
     const c=chunkAt(x,z),parts=index.paving?.get(chunkKey(c.x,c.z));
     return parts?.some(p=>pointInConvex(p.polygon,x,z))?alleyHeight(parts,x,z,terrain):-Infinity;
