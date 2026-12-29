@@ -1,20 +1,20 @@
-import {plazaRadius,plazaPoint} from './plaza-roundabout.js?v=0.0.164';
-import {skyline} from './diagonal.js?v=0.0.164';
-import {suburbanModels} from './residential.js?v=0.0.164';
-import {shopTerraces} from './shop-design.js?v=0.0.164';
-import {canalDistance} from './canal-avenues.js?v=0.0.164';
-import {siteParts,frontages,towers} from './orla.js?v=0.0.164';
-import {doorLink} from './door-links.js?v=0.0.164';
-import {alleyHeight,projection} from './paving.js?v=0.0.164';
-import {coastDistance,constrainCoast} from './official-map.js?v=0.0.164';
+import {plazaRadius,plazaPoint} from './plaza-roundabout.js?v=0.0.165';
+import {skyline} from './diagonal.js?v=0.0.165';
+import {suburbanModels} from './residential.js?v=0.0.165';
+import {shopTerraces} from './shop-design.js?v=0.0.165';
+import {canalDistance} from './canal-avenues.js?v=0.0.165';
+import {siteParts,frontages,towers} from './orla.js?v=0.0.165';
+import {doorLink} from './door-links.js?v=0.0.165';
+import {alleyHeight,projection} from './paving.js?v=0.0.165';
+import {coastDistance,constrainCoast} from './official-map.js?v=0.0.165';
 // Fixed metric lots for the authored road network. Low-cost CPU descriptors;
 // buildings, pads and entrances are rendered only in the active chunks.
-import {ORLA_CATALOG as CITY_MODELS} from './orla-catalog.js?v=0.0.164';
-import {rectangle,indexCity} from './city-layout.js?v=0.0.164';
-import {facadeSize,localToWorld} from './city-access.js?v=0.0.164';
-import {addCurbCut,officialDrivingHeight,pointAtRoad,roadTerrainElevation,isOfficialPaved} from './official-roads.js?v=0.0.164';
-import {chunkAt,chunkKey,CHUNK_SIZE} from './chunks.js?v=0.0.164';
-import {intersectConvex,pointInConvex} from './road-surface.js?v=0.0.164';
+import {ORLA_CATALOG as CITY_MODELS} from './orla-catalog.js?v=0.0.165';
+import {rectangle,indexCity} from './city-layout.js?v=0.0.165';
+import {facadeSize,localToWorld} from './city-access.js?v=0.0.165';
+import {addCurbCut,officialDrivingHeight,pointAtRoad,roadTerrainElevation,isOfficialPaved} from './official-roads.js?v=0.0.165';
+import {chunkAt,chunkKey,CHUNK_SIZE} from './chunks.js?v=0.0.165';
+import {intersectConvex,pointInConvex} from './road-surface.js?v=0.0.165';
 
 export const LOT_RECORD_BYTES=9;
 const PAD_MARGIN=.75,PAD_BLEND=4.5;
@@ -352,6 +352,113 @@ export function blockClosures(lots,network,index){
   return out;
 }
 
+// Small public spaces in unused roadside pockets. Every kit fits in a
+// checked rectangular envelope; no new lots, roads, or traffic logic.
+export function streetPockets(lots,network,index){
+  const out=[],pockets=[],reserved=new Map(),nearbyLots=new Map(),carts=[];
+  const ground=p=>officialCityTerrainHeight(p.x,p.z,index,network,false);
+  for(const l of lots)indexBounds(nearbyLots,l.bounds,l);
+  const query=(map,poly)=>[...new Set(chunksForBounds(polyBounds(poly)).flatMap(k=>map.get(k)??[]))];
+  const intersects=(a,b)=>intersectConvex(a,b).length>0;
+  const roads=[...network.roads].sort((a,b)=>Number(!!b.suburb)-Number(!!a.suburb));
+  // Larger pockets first; narrower verges are planted afterwards.
+  const kits=[['cart',5.8,4.0,14],['garden',5.6,3.7,9],['tree',3.3,2.7,8],['bench',2.7,1.65,7],['flowers',2.5,1.05,5]];
+  for(const [kind,w,d,spacing] of kits)for(const road of roads)for(const side of [-1,1]){
+    if(!road.suburb&&!road.residentialStreet&&road.kind==='local')continue;
+    const edge=road.width/2+road.sidewalk;
+    const start=kind==='flowers'?3:6;
+    let last=-Infinity;
+    for(let s=start;s<road.length-start;s+=2){
+      if(s-last<spacing)continue;
+      const p=pointAtRoad(road,s),yaw=Math.atan2(-p.tz,p.tx)+(side<0?Math.PI:0),
+        setback=edge+d/2+.24,x=p.x-p.tz*side*setback,z=p.z+p.tx*side*setback;
+      const poly=rectangle(x,z,yaw,w,d);
+      // The whole usable area stays outside the existing sidewalk and a
+      // clear margin from houses, entrances, and the retaining walls.
+      const envelope=rectangle(x,z,yaw,w+.32,d+.32);
+      if(!envelope.every(q=>canalDistance(q.x,q.z)>2.4&&coastDistance(q.x,q.z)>2.5)||intersectsRoad(envelope,network))continue;
+      if(query(reserved,rectangle(x,z,yaw,w+2.4,d+2.4)).some(q=>intersects(q.polygon,rectangle(x,z,yaw,w+2.4,d+2.4))))continue;
+      const nearby=query(nearbyLots,rectangle(x,z,yaw,w+22,d+22));
+      if(!nearby.some(l=>Math.hypot(x-l.x,z-l.z)<Math.max(l.width,l.depth)/2+11))continue;
+      if(nearby.some(l=>intersects(l.lotPolygon,envelope)))continue;
+      if(query(index.collisionChunks,envelope).some(o=>intersects(o.polygon,envelope)))continue;
+      if(query(index.accessChunks,envelope).some(l=>index.accessFor(l).some(a=>a.polygons.some(q=>intersects(q,envelope)))))continue;
+      if(kind==='cart'&&carts.some(q=>Math.hypot(q.x-x,q.z-z)<55))continue;
+      // Keep sight lines at intersecting streets clear: low planting only
+      // within 8 metres of an unrelated road / junction sidewalk.
+      if(kind!=='flowers'&&intersectsRoad(rectangle(x,z,yaw,w+5,d),network))continue;
+      const heights=[ground({x,z}),...poly.map(ground)],low=Math.min(...heights),high=Math.max(...heights);
+      if(high-low>(kind==='flowers'?.65:.42))continue;
+      const pocket={id:'pocket-'+pockets.length,kind,roadId:road.id,x,z,yaw,w,d,polygon:poly};
+      pockets.push(pocket);indexBounds(reserved,polyBounds(poly),pocket);last=s;
+      if(kind==='cart')carts.push(pocket);
+      const box=(shape,u,v,width,height,depth,color,y,solid=false,base=null,extraYaw=0)=>{
+        const q=localToWorld(pocket,u,v);
+        out.push({shape,...q,w:width,h:height,d:depth,color,y,yaw:yaw+extraYaw,angle:0,solid,
+          base:base??ground(q),pocket:pocket.id,kind,roadId:road.id});
+      };
+      // Narrow grass-filled concrete edging and colorful flower clusters.
+      const bed=(u,v,width,depth)=>{
+        const q=localToWorld(pocket,u,v),base=ground(q)-.035;
+        box('box',u,v,width,.15,depth,0xb1aa97,0,false,base);
+        box('box',u,v,width-.16,.07,depth-.16,0x71a052,.15,false,base);
+      };
+      const shrub=(u,v,i)=>{
+        box('crown',u,v,.66,.48,.66,[0x407d49,0x548c42,0x36754f][i%3],.12);
+        box('crown',u,v,.31,.20,.32,[0xe9bf52,0xeb8880,0xc780a6][i%3],.48);
+      };
+      const tree=(u,v)=>{
+        box('round',u,v,.25,2.65,.25,0x8f6244,0,true);
+        box('crown',u,v,2.2,1.85,2.2,0x437e48,2.22);
+        box('crown',u-.36,v+.12,1.55,1.4,1.55,0x75a84c,2.92);
+        box('crown',u+.42,v-.24,1.35,1.45,1.4,0x347556,2.74);
+      };
+      const bench=(u,v)=>{
+        for(const t of [-.64,.64])box('box',u+t,v,.17,.44,.48,0x65615a,0);
+        box('box',u,v,1.8,.12,.58,0x9c734d,.44,true);
+        for(const t of [-.68,.68])box('box',u+t,v+.25,.09,.52,.09,0x4c514a,.52);
+        for(const y of [.64,.88])box('box',u,v+.265,1.80,.17,.10,0xa57d54,y);
+      };
+      if(kind==='flowers'){
+        bed(0,0,w-.08,d-.08);for(let j=0;j<3;j++)shrub((j-1)*.73,0,j+pockets.length);
+      }else if(kind==='tree'){
+        bed(0,0,w-.1,d-.1);tree(0,0);shrub(-1.08,0,pockets.length);shrub(1.08,0,pockets.length+1);
+      }else if(kind==='bench'){
+        box('box',0,0,w-.08,.16,d-.08,0xbcb8ab,-.05);bench(0,.24);
+      }else{
+        box('box',0,0,w-.12,.18,d-.12,0xbcb8ab,-.06);
+        if(kind==='garden'){
+          bed(-1.36,.40,2.6,2.7);tree(-1.35,.40);shrub(-2.12,-.48,pockets.length);
+          bed(1.26,1.12,2.7,.92);shrub(.55,1.12,0);shrub(1.25,1.12,1);shrub(1.95,1.12,2);
+          bench(1.3,.15);
+        }else{
+          // Compact Brazilian hot-dog cart: stainless counter, wheels,
+          // condiment bottles, warmer, and a striped umbrella.
+          const u=-1.0,v=.48,c=0xf4c34f;
+          box('box',u,v,1.85,.92,.85,c,.16,true);
+          box('box',u,v,1.96,.10,.96,0xbec8c8,1.06);
+          for(const t of [-.62,.62]){
+            box('round',u+t,v-.44,.44,.13,.44,0x383d40,.16);out.at(-1).pitch=Math.PI/2;
+            box('round',u+t,v-.52,.19,.05,.19,0xb5baba,.2);out.at(-1).pitch=Math.PI/2;
+          }
+          // A little hot-dog emblem on the customer-facing side.
+          box('box',u,v-.448,.89,.38,.04,0xf1e1bc,.53);
+          box('box',u,v-.475,.72,.19,.035,0xd99b51,.62);
+          box('box',u,v-.501,.58,.08,.035,0xa94e34,.68);
+          box('box',u-.4,v+.08,.83,.36,.62,0xd2dddd,1.16);
+          box('box',u-.4,v-.245,.79,.26,.05,0x789da4,1.21);
+          for(let j=0;j<3;j++)box('round',u+.25+j*.18,v-.15,.10,.23,.10,[0xc94035,0xffd456,0xf1eee1][j],1.16);
+          box('round',u+.20,v,.07,2.14,.07,0x9caa9f,.44);
+          box('cone',u+.2,v,2.7,.57,2.7,0xd84636,2.43);
+          bench(1.45,.66);
+          bed(1.4,1.47,2.48,.7);shrub(.78,1.47,0);shrub(1.55,1.47,2);
+        }
+      }
+    }
+  }
+  return {pockets,parts:out};
+}
+
 export function createOfficialCityIndex(lots,network,target={}){
   const index=Object.assign(target,indexCity(lots)),padChunks=new Map(),cache=new Map();
   index.padChunks=padChunks;
@@ -414,6 +521,18 @@ export function createOfficialCityIndex(lots,network,target={}){
   // collisions and visible walls use the exact same geometry.
   index.closures=network.beachfront?blockClosures(lots,network,index):[];
   for(const part of index.closures){
+    const c=chunkAt(part.x,part.z),key=chunkKey(c.x,c.z);
+    if(!index.siteChunks.has(key))index.siteChunks.set(key,[]);
+    index.siteChunks.get(key).push(part);
+    if(part.solid){
+      const polygon=rectangle(part.x,part.z,part.yaw,part.w,part.d),bounds=polyBounds(polygon);
+      indexBounds(index.collisionChunks,bounds,{...part,width:part.w,depth:part.d,polygon,bounds});
+    }
+  }
+  cache.clear();
+  const decoration=network.beachfront?streetPockets(lots,network,index):{pockets:[],parts:[]};
+  index.streetPockets=decoration.pockets;
+  for(const part of decoration.parts){
     const c=chunkAt(part.x,part.z),key=chunkKey(c.x,c.z);
     if(!index.siteChunks.has(key))index.siteChunks.set(key,[]);
     index.siteChunks.get(key).push(part);

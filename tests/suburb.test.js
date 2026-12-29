@@ -90,3 +90,24 @@ test('service corridors are screened at the street without obstructing roads or 
   }
   assert.ok(index.closures.some(p=>p.threshold));
 });
+
+test('street pockets bring greenery, seating and snack carts without taking public footways',()=>{
+  const pockets=index.streetPockets;
+  assert.ok(pockets.length>150&&pockets.length<500);
+  const parts=[...index.siteChunks.values()].flat().filter(p=>p.pocket);
+  for(const kind of ['cart','garden','tree','bench','flowers'])assert.ok(pockets.some(p=>p.kind===kind));
+  for(const road of net.roads.filter(r=>r.name==='Rua das Oliveiras')){
+    assert.ok(pockets.filter(p=>p.roadId===road.id).length>=4);
+  }
+  for(const p of pockets){
+    assert.equal(intersectsRoad(p.polygon,net),false);
+    assert.ok(!lots.some(l=>intersectConvex(l.lotPolygon,p.polygon).length));
+    assert.ok(parts.some(q=>q.pocket===p.id));
+  }
+  for(const p of parts.filter(p=>p.solid)){
+    const solid=[...index.collisionChunks.values()].flat().find(q=>q.pocket===p.pocket&&q.x===p.x&&q.z===p.z&&q.solid);
+    assert.ok(solid);
+    assert.equal(intersectsRoad(solid.polygon,net),false);
+  }
+  for(const p of pockets.filter(p=>p.kind==='cart'))assert.ok(parts.some(q=>q.pocket===p.id&&q.shape==='cone'));
+});
