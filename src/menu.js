@@ -69,15 +69,25 @@ export function bindMainMenu({onOpen,onClose,canOpen}){
   const scope=()=>[...document.querySelectorAll('dialog[open]')].at(-1)||(open?overlay:document.querySelector('#urban-editor:not([hidden])'));
   const items=root=>root?[...root.querySelectorAll(selector)].filter(e=>!e.matches(':disabled,[aria-disabled=true]')&&!e.closest('[hidden],[inert]')&&e.getClientRects().length&&getComputedStyle(e).visibility==='visible'): [];
   let marked=null;
+  let garageCard=null;
+  const garageCards=()=>items(document.getElementById('garage-list')).filter(e=>e.matches('.vehicle-card'));
+  const garageTabs=()=>items(document.getElementById('garage-filter'));
   function focus(el){
     if(!el)return;
     if(marked)marked.style.removeProperty('outline');
-    marked=el;el.focus({preventScroll:true});if(!el.closest('#main-menu'))el.style.outline='2px solid #d2f58c';
+    marked=el;el.focus({preventScroll:true});if(!el.closest('#main-menu,#garage-dialog'))el.style.outline='2px solid #d2f58c';
     el.scrollIntoView({block:'nearest',inline:'nearest'});
   }
   for(const tile of tiles)tile.addEventListener('pointermove',()=>{if(open&&document.activeElement!==tile)focus(tile);});
   function moveFocus(dx,dy){
-    const list=items(scope()),current=document.activeElement;
+    const root=scope(),current=document.activeElement;
+    let list=items(root);
+    if(root?.id==='garage-dialog'){
+      if(current.id==='garage-select')return;
+      const cards=garageCards(),tabs=garageTabs();
+      if(tabs.includes(current)){if(dy>0){focus(cards[0]);return}list=tabs;}
+      else{list=cards;if(dy<0&&cards.includes(current)&&Math.abs(current.offsetTop-cards[0].offsetTop)<4){focus(tabs.find(t=>t.getAttribute('aria-pressed')==='true')||tabs[0]);return}}
+    }
     if(!list.includes(current)){focus(list[0]);return}
     const r=current.getBoundingClientRect(),x=r.left+r.width/2,y=r.top+r.height/2;
     const candidates=list.filter(e=>e!==current).map(e=>{
@@ -120,20 +130,22 @@ export function bindMainMenu({onOpen,onClose,canOpen}){
       if(root!==previousScope){
         adjusting=null;lastDir='';previousScope=root;
         if(marked){marked.style.removeProperty('outline');marked=null}
-        if(root){const list=items(root);focus(list.includes(document.activeElement)?document.activeElement:list[0]);}
+        if(root){const list=items(root);if(root.id==='garage-dialog'){garageCard=null;focus(garageCards().find(c=>c.getAttribute('aria-pressed')==='true')||garageCards()[0]);}else focus(list.includes(document.activeElement)?document.activeElement:list[0]);}
       }else if(edge(9)){if(root)back(root);else show();}
       else if(root){
         const list=items(root);
-        if(!list.includes(document.activeElement))focus(list[0]);
+        if(!list.includes(document.activeElement)||root.id==='garage-dialog'&&document.activeElement.id==='garage-close')focus(root.id==='garage-dialog'?garageCards()[0]:list[0]);
         const el=document.activeElement;
-        if(edge(1)){if(adjusting)adjusting=null;else back(root);}
+        if(edge(1)){if(root.id==='garage-dialog'&&el.id==='garage-select'&&garageCard){focus(garageCard);garageCard=null;}else if(adjusting)adjusting=null;else back(root);}
         else if(edge(0)&&list.includes(el)){
-          if(el.matches('input[type=range],select'))adjusting=adjusting===el?null:el;
+          if(root.id==='garage-dialog'&&el.matches('.vehicle-card')){garageCard=el;el.click();focus(document.getElementById('garage-select'));}
+          else if(root.id==='garage-dialog'&&garageTabs().includes(el)){el.click();focus(garageCards()[0]);}
+          else if(el.matches('input[type=range],select'))adjusting=adjusting===el?null:el;
           else if(el.matches('input:not([type=checkbox]):not([type=radio]),textarea'))el.focus();
           else el.click();
         }else if(edge(4)||edge(5)){
-          const tabs=list.filter(e=>e.matches('[role=tab]'));
-          if(tabs.length){const i=tabs.findIndex(e=>e.getAttribute('aria-selected')==='true');const t=tabs[(i+(edge(5)?1:-1)+tabs.length)%tabs.length];t.click();focus(t);}
+          const tabs=root.id==='garage-dialog'?garageTabs():list.filter(e=>e.matches('[role=tab]'));
+          if(tabs.length){const i=tabs.findIndex(e=>e.getAttribute('aria-selected')==='true');const t=tabs[(i+(edge(5)?1:-1)+tabs.length)%tabs.length];t.click();focus(root.id==='garage-dialog'?garageCards()[0]:t);}
         }else{
           const ax=pad.axes[0]??0,ay=pad.axes[1]??0;
           const dx=pressed(14)?-1:pressed(15)?1:Math.abs(ax)>.65&&Math.abs(ax)>=Math.abs(ay)?Math.sign(ax):0;
