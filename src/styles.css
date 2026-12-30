@@ -852,3 +852,8 @@ body.menu-open .dashboard,body.menu-open .map-hud,body.menu-open .touch,body.men
 #main-menu .menu-tile:focus{outline:2px solid #d2f58c;outline-offset:-2px;background:#304a3a}
 #main-menu .menu-tile.confirm:not(:focus){outline:none}
 #main-menu .menu-tile.confirm:focus{outline-color:#ffb37a;background:#5a3325}
+
+/* Compact garage grid and unified controller focus. */
+@media(min-width:901px){#garage-dialog .garage-list{grid-template-columns:repeat(4,minmax(0,1fr));gap:8px}#garage-dialog .vehicle-card{padding:7px;min-width:0}#garage-dialog .vehicle-thumb{aspect-ratio:220/125}}
+#garage-dialog .vehicle-card[aria-pressed=true]:not(:focus){border-color:#ffffff15;box-shadow:none}
+#garage-dialog .vehicle-card:focus,#garage-dialog #garage-select:focus,#garage-dialog .garage-filter button:focus{outline:2px solid #d2f58c;outline-offset:-2px}
