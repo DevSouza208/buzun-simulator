@@ -19,3 +19,10 @@
 - 89 lotes voltados para as novas travessas no primeiro levantamento, casas dos dois lados, calçadas e acessos ajustados às cotas da rua de origem.
 - Muros escalonados nos intervalos de fachada inclinados que passam nas verificações de espaço e acesso.
 - A imagem fornecida não contém a coordenada precisa do veículo: o miolo próximo às Andorinhas foi tratado junto aos demais. Ainda falta conferir visualmente cada fundo de quadra e fechar bolsões restantes; não transformar toda área verde planejada em rua.
+
+## 0.0.179 — Travessas brasileiras e casas em desnível
+- Quatro travessas prolongadas, com perfil ascendente suave; Travessa do Ipê mantém seu traçado e a Quadra do Mirante mantém lote, posição, cota e geometria. A Viela das Goiabeiras ramifica da travessa existente, totalizando seis vias de miolo.
+- Pontas retas, sem bolsões circulares nem setas de retorno. Casas voltadas ao final de cinco travessas. NPCs permanecem nas ruas conectadas: as travessas estreitas ficam acessíveis ao jogador, que pode manobrar de ré.
+- Lotes estreitos e rasos onde há pouco espaço; casas em desnível com piso inferior parcialmente enterrado, janelas atrás, fundação e terreno cortado na face de jusante. Duas casas transversais têm entradas em duas ruas e cotas diferentes (Rua do Cruzeiro e Travessa das Mangueiras).
+- Levantamento preliminar: 208 lotes nas travessas, contra 89 na versão anterior; 191 casas em desnível na região. A quadra permanece inalterada por solicitação do usuário.
+- Conferir em jogo as vistas exatas, as rampas, os patamares e os pequenos bolsões remanescentes. As fotos não registram as coordenadas precisas; a intervenção segue as regiões indicadas no minimapa.

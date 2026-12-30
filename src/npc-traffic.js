@@ -1,14 +1,14 @@
-import {plazaArmAngle,plazaTrajectory,LUZ_ROUNDABOUT} from './plaza-roundabout.js?v=0.0.178';
+import {plazaArmAngle,plazaTrajectory,LUZ_ROUNDABOUT} from './plaza-roundabout.js?v=0.0.179';
 // Pure traffic network and bounded simulator. Distances are world metres;
 // limits are authored in dashboard km/h, converted to metric m/s.
-import {pointAtRoad,TRAFFIC_LIMITS} from './official-roads.js?v=0.0.178';
-import {chunkAt,chunkKey} from './chunks.js?v=0.0.178';
-import {pointInConvex,intersectConvex} from './road-surface.js?v=0.0.178';
-import {rectangle} from './city-layout.js?v=0.0.178';
-import {lightAt} from './traffic.js?v=0.0.178';
-import {gameKphToWorldKph,worldKphToGameKph} from './driving.js?v=0.0.178';
+import {pointAtRoad,TRAFFIC_LIMITS} from './official-roads.js?v=0.0.179';
+import {chunkAt,chunkKey} from './chunks.js?v=0.0.179';
+import {pointInConvex,intersectConvex} from './road-surface.js?v=0.0.179';
+import {rectangle} from './city-layout.js?v=0.0.179';
+import {lightAt} from './traffic.js?v=0.0.179';
+import {gameKphToWorldKph,worldKphToGameKph} from './driving.js?v=0.0.179';
 
-import {collisionBody,bodyPosition,resolveVehicleContact} from './vehicle-collision.js?v=0.0.178';
+import {collisionBody,bodyPosition,resolveVehicleContact} from './vehicle-collision.js?v=0.0.179';
 
 const clamp=(v,a,b)=>Math.max(a,Math.min(b,v));
 const mix=(a,b,t)=>a+(b-a)*t;
@@ -107,7 +107,7 @@ export function buildTrafficGraph(network){
     splits.get(r.roadId).push(...r.stations.map(a=>a.s));
   }
   function add(map,key,item){if(!map.has(key))map.set(key,[]);map.get(key).push(item);}
-  const trafficRoads=network.roads.flatMap(r=>{
+  const trafficRoads=network.roads.filter(r=>!r.hillInfill).flatMap(r=>{
     const junctions=(network.trafficJunctions??[]).filter(j=>j.roadId===r.id).sort((a,b)=>a.s-b.s);
     if(!junctions.length)return [r];
     const pieces=[];let a=r.a,start=r.markStart;

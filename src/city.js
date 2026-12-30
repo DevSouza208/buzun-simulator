@@ -1,17 +1,17 @@
-import {miranteLandmarks} from './mirante-landmarks.js?v=0.0.178';
-import {screenMaterial,screensForChunk} from './light-square.js?v=0.0.178';
-import {signMaterial,shopsForChunk} from './storefronts.js?v=0.0.178';
+import {miranteLandmarks} from './mirante-landmarks.js?v=0.0.179';
+import {screenMaterial,screensForChunk} from './light-square.js?v=0.0.179';
+import {signMaterial,shopsForChunk} from './storefronts.js?v=0.0.179';
 import * as THREE from 'https://cdn.jsdelivr.net/npm/three@0.180.0/build/three.module.js';
-import {frondGeometry,parasolGeometry} from './seafront-materials.js?v=0.0.178';
-import {facade} from './orla.js?v=0.0.178';
-import {mall,mallSignBoards} from './mall.js?v=0.0.178';
-import {cornerBar,barSignBoards,barBuilding} from './corner-bar.js?v=0.0.178';
-import {props,keyOf} from './map-edits.js?v=0.0.178';
-import { accessGeometry } from './city-access.js?v=0.0.178';
-import { terrainHeight } from './world.js?v=0.0.178';
-import { landscapeChunk } from './official-landscape.js?v=0.0.178';
-import {lodLevel,keepDetail} from './lod.js?v=0.0.178';
-import { createChunkStream, chunkKey, finiteInstanceTransform } from './chunks.js?v=0.0.178';
+import {frondGeometry,parasolGeometry} from './seafront-materials.js?v=0.0.179';
+import {facade} from './orla.js?v=0.0.179';
+import {mall,mallSignBoards} from './mall.js?v=0.0.179';
+import {cornerBar,barSignBoards,barBuilding} from './corner-bar.js?v=0.0.179';
+import {props,keyOf} from './map-edits.js?v=0.0.179';
+import { accessGeometry } from './city-access.js?v=0.0.179';
+import { terrainHeight } from './world.js?v=0.0.179';
+import { landscapeChunk } from './official-landscape.js?v=0.0.179';
+import {lodLevel,keepDetail} from './lod.js?v=0.0.179';
+import { createChunkStream, chunkKey, finiteInstanceTransform } from './chunks.js?v=0.0.179';
 
 // Modelos GLB são carregados uma vez por tipo; cada chunk usa instâncias
 // que compartilham geometria e materiais. A direção não depende da rede.
@@ -245,7 +245,7 @@ export function createCity(scene,index,{shadows=true,heightAt=terrainHeight,netw
         mesh.castShadow=level===0&&(typeof shadows==='function'?shadows():shadows);mesh.userData.buildingShadow=level===0;mesh.receiveShadow=true;chunk.add(mesh);
       }
       const foundationTransform=l=>({
-        position:[l.x,(l.base+l.bottom)/2,l.z],scale:[l.width,l.base-l.bottom,l.depth],yaw:l.yaw
+        position:[l.x,((l.base-(l.model.splitLevel??0))+l.bottom)/2,l.z],scale:[l.width,l.base-(l.model.splitLevel??0)-l.bottom,l.depth],yaw:l.yaw
       });
       const regularFoundations=lots.filter(l=>l.model.id!==mall.id&&l.model.id!==cornerBar.id),mallFoundations=lots.filter(l=>l.model.id===mall.id),barFoundations=lots.filter(l=>l.model.id===cornerBar.id);
       if(regularFoundations.length)instance(chunk,unitBox,foundationMaterial,regularFoundations,foundationTransform,false);

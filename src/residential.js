@@ -163,6 +163,25 @@ function hillsideFacade(m,box){
   const yard=style%4===0?.55:1.55,body=d-yard,bz=-yard/2,f=bz+body/2,front=d/2,h=floors*2.9;
   const concrete=0x898982,metal=0x515754,glass=0x405761;
   box(0,h/2,bz,w-.035,h,body-.04,wall);
+  const rear=-d/2;
+  if(m.splitLevel){
+    const lower=m.splitLevel;
+    box(0,-lower/2,bz,w-.035,lower,body-.04,wall);
+    if(m.throughHouse){
+      box(0,-lower+1.04,rear-.045,.95,2.08,.085,metal);
+      box(w*.30,-lower+1.68,rear-.075,w*.24,.88,.05,glass,1);
+    }else{
+      box(0,-.78,rear-.015,w*.58,.85,.10,concrete);
+      box(0,-.78,rear-.075,w*.58-.12,.68,.04,glass,1);
+    }
+  }
+  // Back elevation: high windows on every visible floor, no blind row of boxes.
+  for(let floor=0;floor<floors;floor++){
+    const y=floor*2.9+1.82,span=w*.56;
+    box(0,y,rear-.015,span,1.02,.10,concrete);
+    box(0,y,rear-.075,span-.13,.86,.045,glass,1);
+    box(0,y,rear-.102,.045,.88,.035,metal);
+  }
   box(0,.05,front-yard/2,w-.03,.10,yard,concrete);
   if(style%3===0)box(0,h+.46,bz,w-.03,.92,body,roof,0,0,'gable');
   else{
@@ -196,3 +215,4 @@ function hillsideFacade(m,box){
     box(w*.29,h+.43,bz-body*.27,.68,.50,.68,0x395b86,0,0,'round');
   }
 }
+

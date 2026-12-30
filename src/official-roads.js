@@ -1,18 +1,18 @@
-import {SUBURB} from './suburb.js?v=0.0.178';
-import {LUZ_ROUNDABOUT,ringParts,plazaRadius} from './plaza-roundabout.js?v=0.0.178';
-import {canalDistance} from './canal-avenues.js?v=0.0.178';
-import {EAST} from './diagonal.js?v=0.0.178';
-import {AXIS,LENGTH,ISLAND,LANE,WALK,ENSEADAS_STATION,breaks,gardens,medianReturns} from './boulevard.js?v=0.0.178';
+import {SUBURB} from './suburb.js?v=0.0.179';
+import {LUZ_ROUNDABOUT,ringParts,plazaRadius} from './plaza-roundabout.js?v=0.0.179';
+import {canalDistance} from './canal-avenues.js?v=0.0.179';
+import {EAST} from './diagonal.js?v=0.0.179';
+import {AXIS,LENGTH,ISLAND,LANE,WALK,ENSEADAS_STATION,breaks,gardens,medianReturns} from './boulevard.js?v=0.0.179';
 // Boulevard and beachfront promenade.
 // Independent of WebGL. The index contains only vector geometry, never
 // millions of world cells; fine triangulation is generated per active chunk.
-import {curbHeight,curbWalls} from './curbs.js?v=0.0.178';
-import {coastalGraph,PROMENADE,END} from './orla.js?v=0.0.178';
-import { CHUNK_SIZE, chunkAt,chunkKey } from './chunks.js?v=0.0.178';
-import { MAP_SIZE, HALF_MAP, SEA_LEVEL, OFFICIAL_SPAWNS, officialElevation, officialTerrainHeight, constrainCoast, coastDistance, isOfficialLand, canDriveOfficial, stopAtOfficialBoundary } from './official-map.js?v=0.0.178';
+import {curbHeight,curbWalls} from './curbs.js?v=0.0.179';
+import {coastalGraph,PROMENADE,END} from './orla.js?v=0.0.179';
+import { CHUNK_SIZE, chunkAt,chunkKey } from './chunks.js?v=0.0.179';
+import { MAP_SIZE, HALF_MAP, SEA_LEVEL, OFFICIAL_SPAWNS, officialElevation, officialTerrainHeight, constrainCoast, coastDistance, isOfficialLand, canDriveOfficial, stopAtOfficialBoundary } from './official-map.js?v=0.0.179';
 
-import { urbanBaseElevation,officialDistrictAt } from './official-urban.js?v=0.0.178';
-import { ribbonPolygons,isCovered,pointInConvex,indexFootprints,surfaceTiles,meshFromTiles,intersectConvex,polygonArea,subtractConvex } from './road-surface.js?v=0.0.178';
+import { urbanBaseElevation,officialDistrictAt } from './official-urban.js?v=0.0.179';
+import { ribbonPolygons,isCovered,pointInConvex,indexFootprints,surfaceTiles,meshFromTiles,intersectConvex,polygonArea,subtractConvex } from './road-surface.js?v=0.0.179';
 
 export const ROAD_TYPES=Object.freeze({
   diagonal:{width:21,lanes:3,laneWidth:3.5,sidewalk:7},
@@ -639,11 +639,12 @@ function addJardimFlores(nodes,roads){
 // elevations remain intact, including the Jardim das Flores graph.
 function addMiranteInfill(nodes,roads){
   const spurs=[
-    ['road-38',34,'Travessa das Goiabeiras',[[-469,-249],[-490,-249],[-511,-246]],-1],
-    ['road-41',35,'Travessa da Capela',[[-551,-298],[-531,-302],[-508,-305]],1],
+    ['road-38',34,'Travessa das Goiabeiras',[[-469,-249],[-490,-249],[-511,-246],[-539,-242],[-565,-240]],2],
+    ['road-41',35,'Travessa da Capela',[[-551,-298],[-531,-302],[-508,-305],[-486,-303],[-462,-301]],2],
     ['road-39',30,'Travessa do Ipê',[[-301,-234],[-321,-231],[-338,-230]],-1],
-    ['road-43',35,'Travessa do Alto',[[-273,-287],[-290,-284],[-311,-282]],1],
-    ['road-40',32,'Travessa das Mangueiras',[[-86,-249],[-111,-253],[-143,-250]],1]
+    ['road-43',35,'Travessa do Alto',[[-273,-287],[-290,-284],[-311,-282],[-340,-286],[-370,-291],[-397,-295]],3],
+    ['road-40',32,'Travessa das Mangueiras',[[-86,-249],[-111,-253],[-143,-250],[-169,-247],[-193,-245],[-217,-244]],3],
+    ['mirante-infill-0',52,'Viela das Goiabeiras',[[-523,-256],[-545,-258],[-566,-258]],1.5]
   ];
   for(const [index,[id,s,name,via,rise]] of spurs.entries()){
     const parent=roads.find(r=>r.id===id),p=pointAtRoad(parent,s);
@@ -739,16 +740,6 @@ export function createOfficialNetwork(){
       continue;
     }
     if(!node.roads.length)continue;
-    if(node.culdesac){
-      // A small turning head, reserved as a real paved footprint. The
-      // sidewalk surrounds the maneuver area and houses cannot occupy it.
-      for(const [index,radius,id] of [[asphalt,6.5,'node-'+node.id],[sidewalk,7.9,'sidewalk']]){
-        const polygon=Array.from({length:32},(_,i)=>({x:node.x+Math.cos(i*Math.PI/16)*radius,z:node.z+Math.sin(i*Math.PI/16)*radius}));
-        if(polygonArea(polygon)<0)polygon.reverse();
-        put(index,{roadId:id,polygon});
-      }
-      continue;
-    }
     // Terminal return: straight compact cap instead of a circular bulb.
     const road=node.roads[0],start=road.a===node.id,p=start?road.samples[0]:road.samples.at(-1);
     const sign=start?-1:1,tx=p.tx*sign,tz=p.tz*sign;
@@ -820,6 +811,7 @@ export function createOfficialNetwork(){
     const station=atStart?approach:road.length-approach;
     if(atStart)road.markStart=Math.max(road.markStart,station);
     else road.markEnd=Math.min(road.markEnd,station);
+    if(node.culdesac)continue; // reverse manually in a narrow residential dead end
     node.turnaround=true;
     turnarounds.push({nodeId:node.id,roadId:road.id,station,atStart});
   }

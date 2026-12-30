@@ -26,10 +26,10 @@ test('compact urban homes meet sidewalks and do not overlap roads or other lots'
   assert.ok(homes.length>400);
   for(const l of homes){
     assert.ok(!intersectsRoad(l.lotPolygon,net));
-    assert.equal(index.accessFor(l).length,1);
+    assert.equal(index.accessFor(l).length,l.model.throughHouse?2:1);
     const r=net.roads[l.roadIndex],p=pointAtRoad(r,l.s);
     const gap=Math.hypot(p.x-l.x,p.z-l.z)-l.depth/2-r.width/2-r.sidewalk;
-    assert.ok(Math.abs(gap-.18)<.03);
+    assert.ok(Math.abs(gap-(l.model.terminalHouse?3+.18-r.width/2:.18))<.03);
   }
   for(let i=0;i<lots.length;i++)for(let j=i+1;j<lots.length;j++)
     assert.equal(intersectConvex(lots[i].lotPolygon,lots[j].lotPolygon).length,0);
@@ -151,7 +151,7 @@ test('corner facades have street-facing windows, while shared party walls remain
 test('Morro do Mirante has a connected, narrow, curved street network and stepped affordable homes',()=>{
   const roads=net.roads.filter(r=>r.hill),homes=lots.filter(l=>l.model.hill);
   assert.equal(roads.filter(r=>!r.hillInfill).length,19);
-  assert.equal(roads.filter(r=>r.hillInfill).length,5);
+  assert.equal(roads.filter(r=>r.hillInfill).length,6);
   assert.ok(roads.every(r=>r.width===4.6&&r.sidewalk===1.4&&r.lanes===1));
   assert.ok(roads.filter(r=>!r.hillInfill).every(r=>r.length>Math.hypot(r.samples[0].x-r.samples.at(-1).x,r.samples[0].z-r.samples.at(-1).z)+.5));
   assert.ok(roads.every(r=>Math.abs(r.samples.at(-1).y-r.samples[0].y)/r.length<.13));
@@ -159,7 +159,7 @@ test('Morro do Mirante has a connected, narrow, curved street network and steppe
   assert.equal(entries.length,2);
   for(const road of roads)for(const [id,p] of [[road.a,road.samples[0]],[road.b,road.samples.at(-1)]])
     assert.ok(Math.abs(p.y-net.nodes[id].y)<1e-8);
-  assert.ok(homes.length>600&&homes.every(l=>l.width<=6.2&&l.depth<=10.5&&l.bottom<l.pad-2));
+  assert.ok(homes.length>600&&homes.every(l=>(l.model.terminalHouse||l.model.throughHouse||l.width<=6.2&&l.depth<=10.5)&&l.bottom<l.pad-2));
   assert.ok(new Set(homes.map(l=>l.model.floors)).size===3);
   assert.ok(Math.max(...homes.map(l=>l.pad))-Math.min(...homes.map(l=>l.pad))>18);
   for(const l of homes){
@@ -273,20 +273,38 @@ test('Ipês has a denser mixed-use commercial approach without occupying the roa
   }
 });
 
-test('Mirante infill creates inhabited dead-end streets, joined and maneuverable',()=>{
+test('Mirante infill creates inhabited narrow dead-end streets with straight ends',()=>{
   const roads=net.roads.filter(r=>r.hillInfill),graph=buildTrafficGraph(net);
-  assert.equal(roads.length,5);
+  assert.equal(roads.length,6);
   for(const r of roads){
     const start=net.nodes[r.a],end=net.nodes[r.b];
-    assert.ok(start.residentialJunction?.road.hill&&end.culdesac&&end.turnaround);
+    assert.ok(start.residentialJunction?.road.hill&&end.culdesac&&!end.turnaround);
     assert.ok(net.trafficJunctions.some(j=>j.nodeId===r.a));
     const homes=lots.filter(l=>l.roadId===r.id);
-    for(const side of [-1,1])assert.ok(homes.filter(l=>l.side===side).length>=5);
+    for(const side of [-1,1])assert.ok(homes.filter(l=>l.side===side).length>=3);
     for(const l of homes)assert.ok(index.accessFor(l).length&&!intersectsRoad(l.lotPolygon,net));
     const lanes=graph.lanes.filter(l=>l.road.id===r.id);
-    assert.equal(lanes.length,2);assert.ok(lanes.every(l=>l.next.length));
-    assert.ok(lanes.find(l=>l.dir===1).next.some(n=>n.to.uturn));
+    assert.equal(lanes.length,0); // NPCs stay on connected roads; player reverses.
+    const caps=[...new Set([...net.asphalt.values()].flat())].filter(e=>e.roadId==='node-'+end.id);
+    assert.ok(caps.length&&caps.every(e=>e.polygon.length===4));
+    assert.ok(![...net.paint.values()].flat().some(e=>e.roadId==='turnaround:'+r.id));
     assert.ok(!collidesWithCity(index,end.x,end.z,0));
   }
   assert.ok(index.closures.some(p=>p.solid&&p.stepped));
+});
+
+test('Mirante preserves court and fills slopes with split-level and terminal houses',()=>{
+  const court=lots.find(l=>l.model.landmark==='court');
+  assert.ok(Math.abs(court.x+374.06424895858635)<1e-8&&Math.abs(court.z+245.70636726313927)<1e-8&&Math.abs(court.pad-22.065)<1e-8);
+  assert.ok(lots.filter(l=>l.model.terminalHouse).length>=4);
+  const split=lots.filter(l=>l.model.splitLevel);
+  assert.ok(split.length>40);
+  const through=lots.filter(l=>l.model.throughHouse);
+  assert.ok(through.some(l=>l.x<-440));
+  assert.ok(through.every(l=>index.accessFor(l).length===2));
+  assert.ok(lots.some(l=>l.model.hill&&l.depth<=5.2));
+  for(const l of split){
+    const parts=[];residentialFacade(l.model,(...args)=>parts.push(args));
+    assert.ok(parts.some(p=>p[1]<0&&p[6]===0x405761));
+  }
 });

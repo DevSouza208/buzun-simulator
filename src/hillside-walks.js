@@ -1,9 +1,9 @@
 // Hillside frontage: a level landing at each house, independent of the
 // continuous street-side curb. Geometry stays in the existing road chunk.
-import {chunkKey,CHUNK_SIZE as N} from './chunks.js?v=0.0.178';
-import {localToWorld} from './city-access.js?v=0.0.178';
-import {rectangle} from './city-layout.js?v=0.0.178';
-import {ribbonPolygons,subtractConvex,intersectConvex,pointInConvex} from './road-surface.js?v=0.0.178';
+import {chunkKey,CHUNK_SIZE as N} from './chunks.js?v=0.0.179';
+import {localToWorld} from './city-access.js?v=0.0.179';
+import {rectangle} from './city-layout.js?v=0.0.179';
+import {ribbonPolygons,subtractConvex,intersectConvex,pointInConvex} from './road-surface.js?v=0.0.179';
 
 export const HILL_CURB_BAND=.65;
 const bounds=p=>({l:Math.min(...p.map(q=>q.x)),r:Math.max(...p.map(q=>q.x)),b:Math.min(...p.map(q=>q.z)),t:Math.max(...p.map(q=>q.z))});
@@ -45,8 +45,8 @@ export function hillsideWalks(network,index){
       // agree about the owner even where curved frontages meet.
       const candidates=[...neighbors].filter(l=>l.model?.hill&&!l.manual).sort((a,b)=>a.id.localeCompare(b.id));
       const region={l:cx*N-2,r:(cx+1)*N+2,b:cz*N-2,t:(cz+1)*N+2};
-      for(const lot of candidates){
-        const center=localToWorld(lot,0,lot.depth/2+.79);
+      for(const lot of candidates)for(const side of lot.model.throughHouse?[1,-1]:[1]){
+        const center=localToWorld(lot,0,side*(lot.depth/2+.79));
         const polygon=rectangle(center.x,center.z,lot.yaw,lot.width-.025,1.66);
         const b=bounds(polygon);
         if(!overlaps(b,region))continue;
@@ -56,7 +56,7 @@ export function hillsideWalks(network,index){
           parts=parts.flatMap(p=>subtractConvex(p,mask.p));
           if(!parts.length)break;
         }
-        for(const p of parts)result.push({polygon:p,roadId:'hill-landing',level:lot.base+.015,bounds:bounds(p),lotId:lot.id});
+        for(const p of parts)result.push({polygon:p,roadId:'hill-landing',level:lot.base+.015-(side<0?lot.model.splitLevel:0),bounds:bounds(p),lotId:lot.id});
       }
     }
     if(cache.size>=256)cache.delete(cache.keys().next().value);
