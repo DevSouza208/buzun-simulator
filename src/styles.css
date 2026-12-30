@@ -845,3 +845,10 @@ body.menu-open .dashboard,body.menu-open .map-hud,body.menu-open .touch,body.men
 #radio-dialog .radio-cover{aspect-ratio:1;max-height:140px}
 #radio-dialog .radio-source{grid-template-columns:repeat(3,minmax(0,1fr))}
 }
+
+/* One shared focus indicator for mouse, keyboard and controller. */
+#main-menu .menu-tile.hero{border-color:#ffffff12}
+#main-menu .menu-tile:hover:not(:focus),#main-menu .menu-tile.hero:hover:not(:focus){outline:none;background:linear-gradient(135deg,#293e34,#1c2d26)}
+#main-menu .menu-tile:focus{outline:2px solid #d2f58c;outline-offset:-2px;background:#304a3a}
+#main-menu .menu-tile.confirm:not(:focus){outline:none}
+#main-menu .menu-tile.confirm:focus{outline-color:#ffb37a;background:#5a3325}
