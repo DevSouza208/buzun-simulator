@@ -1,17 +1,17 @@
-import {miranteLandmarks} from './mirante-landmarks.js?v=0.0.177';
-import {screenMaterial,screensForChunk} from './light-square.js?v=0.0.177';
-import {signMaterial,shopsForChunk} from './storefronts.js?v=0.0.177';
+import {miranteLandmarks} from './mirante-landmarks.js?v=0.0.178';
+import {screenMaterial,screensForChunk} from './light-square.js?v=0.0.178';
+import {signMaterial,shopsForChunk} from './storefronts.js?v=0.0.178';
 import * as THREE from 'https://cdn.jsdelivr.net/npm/three@0.180.0/build/three.module.js';
-import {frondGeometry,parasolGeometry} from './seafront-materials.js?v=0.0.177';
-import {facade} from './orla.js?v=0.0.177';
-import {mall,mallSignBoards} from './mall.js?v=0.0.177';
-import {cornerBar,barSignBoards,barBuilding} from './corner-bar.js?v=0.0.177';
-import {props,keyOf} from './map-edits.js?v=0.0.177';
-import { accessGeometry } from './city-access.js?v=0.0.177';
-import { terrainHeight } from './world.js?v=0.0.177';
-import { landscapeChunk } from './official-landscape.js?v=0.0.177';
-import {lodLevel,keepDetail} from './lod.js?v=0.0.177';
-import { createChunkStream, chunkKey, finiteInstanceTransform } from './chunks.js?v=0.0.177';
+import {frondGeometry,parasolGeometry} from './seafront-materials.js?v=0.0.178';
+import {facade} from './orla.js?v=0.0.178';
+import {mall,mallSignBoards} from './mall.js?v=0.0.178';
+import {cornerBar,barSignBoards,barBuilding} from './corner-bar.js?v=0.0.178';
+import {props,keyOf} from './map-edits.js?v=0.0.178';
+import { accessGeometry } from './city-access.js?v=0.0.178';
+import { terrainHeight } from './world.js?v=0.0.178';
+import { landscapeChunk } from './official-landscape.js?v=0.0.178';
+import {lodLevel,keepDetail} from './lod.js?v=0.0.178';
+import { createChunkStream, chunkKey, finiteInstanceTransform } from './chunks.js?v=0.0.178';
 
 // Modelos GLB são carregados uma vez por tipo; cada chunk usa instâncias
 // que compartilham geometria e materiais. A direção não depende da rede.

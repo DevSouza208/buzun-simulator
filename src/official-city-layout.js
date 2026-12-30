@@ -1,21 +1,21 @@
-import {miranteLandmarks,miranteTargets} from './mirante-landmarks.js?v=0.0.177';
-import {plazaRadius,plazaPoint} from './plaza-roundabout.js?v=0.0.177';
-import {skyline} from './diagonal.js?v=0.0.177';
-import {suburbanModels,yardTreeFor} from './residential.js?v=0.0.177';
-import {shopTerraces} from './shop-design.js?v=0.0.177';
-import {canalDistance} from './canal-avenues.js?v=0.0.177';
-import {siteParts,frontages,towers} from './orla.js?v=0.0.177';
-import {doorLink} from './door-links.js?v=0.0.177';
-import {alleyHeight,projection} from './paving.js?v=0.0.177';
-import {coastDistance,constrainCoast} from './official-map.js?v=0.0.177';
+import {miranteLandmarks,miranteTargets} from './mirante-landmarks.js?v=0.0.178';
+import {plazaRadius,plazaPoint} from './plaza-roundabout.js?v=0.0.178';
+import {skyline} from './diagonal.js?v=0.0.178';
+import {suburbanModels,yardTreeFor} from './residential.js?v=0.0.178';
+import {shopTerraces} from './shop-design.js?v=0.0.178';
+import {canalDistance} from './canal-avenues.js?v=0.0.178';
+import {siteParts,frontages,towers} from './orla.js?v=0.0.178';
+import {doorLink} from './door-links.js?v=0.0.178';
+import {alleyHeight,projection} from './paving.js?v=0.0.178';
+import {coastDistance,constrainCoast} from './official-map.js?v=0.0.178';
 // Fixed metric lots for the authored road network. Low-cost CPU descriptors;
 // buildings, pads and entrances are rendered only in the active chunks.
-import {ORLA_CATALOG as CITY_MODELS} from './orla-catalog.js?v=0.0.177';
-import {rectangle,indexCity} from './city-layout.js?v=0.0.177';
-import {facadeSize,localToWorld} from './city-access.js?v=0.0.177';
-import {addCurbCut,officialDrivingHeight,pointAtRoad,roadTerrainElevation,isOfficialPaved} from './official-roads.js?v=0.0.177';
-import {chunkAt,chunkKey,CHUNK_SIZE} from './chunks.js?v=0.0.177';
-import {intersectConvex,pointInConvex} from './road-surface.js?v=0.0.177';
+import {ORLA_CATALOG as CITY_MODELS} from './orla-catalog.js?v=0.0.178';
+import {rectangle,indexCity} from './city-layout.js?v=0.0.178';
+import {facadeSize,localToWorld} from './city-access.js?v=0.0.178';
+import {addCurbCut,officialDrivingHeight,pointAtRoad,roadTerrainElevation,isOfficialPaved} from './official-roads.js?v=0.0.178';
+import {chunkAt,chunkKey,CHUNK_SIZE} from './chunks.js?v=0.0.178';
+import {intersectConvex,pointInConvex} from './road-surface.js?v=0.0.178';
 
 export const LOT_RECORD_BYTES=9;
 const PAD_MARGIN=.75,PAD_BLEND=4.5;
@@ -163,7 +163,7 @@ export function beachfrontLots(network,records){
   // remains contiguous and all landmarks connect to an actual sidewalk.
   for(const [i,model] of miranteLandmarks.entries()){
     const [tx,tz]=miranteTargets[i],candidates=[];
-    for(const road of network.roads.filter(r=>r.hill)){
+    for(const road of network.roads.filter(r=>r.hill&&!r.hillInfill)){
       const roadIndex=network.roads.indexOf(road),edge=road.width/2+road.sidewalk;
       for(let s=model.width/2+5;s<road.length-model.width/2-5;s+=2)for(const side of [-1,1]){
         const p=pointAtRoad(road,s),setback=edge+.65+model.depth/2;
@@ -186,7 +186,7 @@ export function beachfrontLots(network,records){
     const lot=candidates[0]?.lot;
     if(lot){out.push(lot);indexBounds(occupied,polyBounds(lot.lotPolygon),lot);}
   }
-  const streets=network.roads.filter(r=>r.residentialStreet||r.suburb||r.hill||r.phase2District);
+  const streets=network.roads.filter(r=>r.residentialStreet||r.suburb||r.hill||r.phase2District).sort((a,b)=>Number(!!b.hillInfill)-Number(!!a.hillInfill));
   for(const road of streets){
     const roadIndex=network.roads.indexOf(road);
     for(const side of [-1,1]){
@@ -392,7 +392,7 @@ export function blockClosures(lots,network,index){
         const current=lotAt(at(road,s,offset));
         if(!current)continue;
         const start=endOfLot,end=s,span=end-start;
-        if(previous&&previous!==current&&span>=2&&span<=24&&
+        if(previous&&previous!==current&&span>=(road.hill?1:2)&&span<=24&&
            !closed.some(([a,b])=>start<b+.7&&end>a-.7)){
           // Locate the two building edges accurately instead of leaving visible
           // holes between the masonry and a neighboring building.
@@ -405,7 +405,7 @@ export function blockClosures(lots,network,index){
           const x=(a.x+b.x)/2,z=(a.z+b.z)/2,yaw=Math.atan2(a.z-b.z,b.x-a.x);
           const poly=rectangle(x,z,yaw,w,.24),near=nearby(poly);
           const middle=rectangle(x,z,yaw,Math.max(.1,w-.35),.24);
-          const safe=w>1.4&&Math.abs(w-span)<1.5&&
+          const safe=w>(road.hill?.85:1.4)&&Math.abs(w-span)<1.5&&
             !intersectsRoad(poly,network)&&poly.every(p=>canalDistance(p.x,p.z)>2&&coastDistance(p.x,p.z)>2)&&
             !near.some(l=>intersectConvex(l.polygon,middle).length)&&
             !walls.some(p=>intersectConvex(p,poly).length)&&
@@ -414,7 +414,19 @@ export function blockClosures(lots,network,index){
             !chunksForBounds(polyBounds(poly)).some(k=>(index.collisionChunks.get(k)??[]).some(p=>
               p.solid&&intersectConvex(p.polygon,middle).length));
           const floor=ground({x,z}),grade=Math.max(Math.abs(ground(a)-floor),Math.abs(ground(b)-floor));
-          if(safe&&grade<1.05){
+          if(safe&&road.hill&&(grade>=.55||w<1.4)&&grade<3.5){
+            // Stepped solid boundary walls on sloping lots. Each segment
+            // has its own foundation, so it never floats over a grassy gap.
+            closed.push([start,end]);walls.push(poly);
+            const count=Math.ceil(w/1.4),width=w/count,color=previous.model.wall??0xbfae94;
+            for(let j=0;j<count;j++){
+              const u=-w/2+(j+.5)*width,p=localToWorld({x,z,yaw},u,0);
+              const heights=[ground(p),ground(localToWorld({x,z,yaw},u-width/2,0)),ground(localToWorld({x,z,yaw},u+width/2,0))];
+              const base=Math.min(...heights)-.12,h=Math.max(...heights)-base+2.05;
+              out.push({shape:'box',...p,w:width,h,d:.24,color,y:0,yaw,angle:0,solid:true,base,closure:true,stepped:true,roadId:road.id});
+              out.push({shape:'box',...p,w:width,h:.12,d:.34,color:0x938777,y:h-.06,yaw,angle:0,solid:false,base,closure:true,stepped:true,roadId:road.id});
+            }
+          }else if(safe&&grade<1.05){
             closed.push([start,end]);walls.push(poly);
             const color=previous.model.wall??0xd0c2ae,gate=0x414c4c,base=floor-grade-.12,h=2.65+grade;
             const piece=(u,v,width,height,depth,col,y,solid=false)=>{

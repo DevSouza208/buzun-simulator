@@ -13,3 +13,9 @@
 2. Encosta do Mirante: morros populares interligados a bairros existentes, curvas, vielas e pontos referenciais.
 3. Vila dos Ipês, Vila do Canal, Vila da Catedral, Centro da Luz, Alto da Enseada — por setores, sem grade perfeita; misturar perfis sociais e preservar acessos.
 4. Só depois do preenchimento, ampliar contorno e área campal; não importar todo o conceito de uma vez.
+
+## 0.0.178 — Encaixe dos miolos do Morro do Mirante
+- Cinco travessas sem saída, cerca de 321 m de vias, com T não semaforizado e área de manobra pavimentada: Goiabeiras, Capela, Ipê, Alto e Mangueiras.
+- 89 lotes voltados para as novas travessas no primeiro levantamento, casas dos dois lados, calçadas e acessos ajustados às cotas da rua de origem.
+- Muros escalonados nos intervalos de fachada inclinados que passam nas verificações de espaço e acesso.
+- A imagem fornecida não contém a coordenada precisa do veículo: o miolo próximo às Andorinhas foi tratado junto aos demais. Ainda falta conferir visualmente cada fundo de quadra e fechar bolsões restantes; não transformar toda área verde planejada em rua.

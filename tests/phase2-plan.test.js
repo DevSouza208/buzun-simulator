@@ -17,9 +17,9 @@ test('approved concept persists 261 street segments, 2922 proposed lots and dist
   assert.equal(PHASE2_FRONTAGE.fillResidualFrontageWithWall,true);
   assert.equal(PHASE2_FRONTAGE.allowCurvedLots,true);
 });
-test('only validated Jardim streets enter the graph; all seven entrances are paved',()=>{
+test('validated expansion streets enter the graph; all seven entrances are paved',()=>{
   const net=getOfficialNetwork(),lots=beachfrontLots(net),index=createOfficialCityIndex(lots,net);
-  assert.equal(net.roads.filter(r=>!r.phase2District).length,46);
+  assert.equal(net.roads.filter(r=>!r.phase2District&&!r.hillInfill).length,46);
   const added=net.roads.filter(r=>r.phase2District==='jardim-flores');
   assert.equal(added.length,34);
   assert.ok(net.roads.every(r=>!r.id.startsWith('phase2-road-')));

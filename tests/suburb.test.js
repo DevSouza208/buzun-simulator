@@ -150,9 +150,10 @@ test('corner facades have street-facing windows, while shared party walls remain
 
 test('Morro do Mirante has a connected, narrow, curved street network and stepped affordable homes',()=>{
   const roads=net.roads.filter(r=>r.hill),homes=lots.filter(l=>l.model.hill);
-  assert.equal(roads.length,19);
+  assert.equal(roads.filter(r=>!r.hillInfill).length,19);
+  assert.equal(roads.filter(r=>r.hillInfill).length,5);
   assert.ok(roads.every(r=>r.width===4.6&&r.sidewalk===1.4&&r.lanes===1));
-  assert.ok(roads.every(r=>r.length>Math.hypot(r.samples[0].x-r.samples.at(-1).x,r.samples[0].z-r.samples.at(-1).z)+.5));
+  assert.ok(roads.filter(r=>!r.hillInfill).every(r=>r.length>Math.hypot(r.samples[0].x-r.samples.at(-1).x,r.samples[0].z-r.samples.at(-1).z)+.5));
   assert.ok(roads.every(r=>Math.abs(r.samples.at(-1).y-r.samples[0].y)/r.length<.13));
   const entries=roads.filter(r=>net.nodes[r.a].suburb||net.nodes[r.b].suburb);
   assert.equal(entries.length,2);
@@ -270,4 +271,22 @@ test('Ipês has a denser mixed-use commercial approach without occupying the roa
     assert.ok(!intersectsRoad(lot.lotPolygon,net));
     assert.ok(lot.model.floors>=2&&lot.model.floors<=5);
   }
+});
+
+test('Mirante infill creates inhabited dead-end streets, joined and maneuverable',()=>{
+  const roads=net.roads.filter(r=>r.hillInfill),graph=buildTrafficGraph(net);
+  assert.equal(roads.length,5);
+  for(const r of roads){
+    const start=net.nodes[r.a],end=net.nodes[r.b];
+    assert.ok(start.residentialJunction?.road.hill&&end.culdesac&&end.turnaround);
+    assert.ok(net.trafficJunctions.some(j=>j.nodeId===r.a));
+    const homes=lots.filter(l=>l.roadId===r.id);
+    for(const side of [-1,1])assert.ok(homes.filter(l=>l.side===side).length>=5);
+    for(const l of homes)assert.ok(index.accessFor(l).length&&!intersectsRoad(l.lotPolygon,net));
+    const lanes=graph.lanes.filter(l=>l.road.id===r.id);
+    assert.equal(lanes.length,2);assert.ok(lanes.every(l=>l.next.length));
+    assert.ok(lanes.find(l=>l.dir===1).next.some(n=>n.to.uturn));
+    assert.ok(!collidesWithCity(index,end.x,end.z,0));
+  }
+  assert.ok(index.closures.some(p=>p.solid&&p.stepped));
 });

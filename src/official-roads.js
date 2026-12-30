@@ -1,18 +1,18 @@
-import {SUBURB} from './suburb.js?v=0.0.177';
-import {LUZ_ROUNDABOUT,ringParts,plazaRadius} from './plaza-roundabout.js?v=0.0.177';
-import {canalDistance} from './canal-avenues.js?v=0.0.177';
-import {EAST} from './diagonal.js?v=0.0.177';
-import {AXIS,LENGTH,ISLAND,LANE,WALK,ENSEADAS_STATION,breaks,gardens,medianReturns} from './boulevard.js?v=0.0.177';
+import {SUBURB} from './suburb.js?v=0.0.178';
+import {LUZ_ROUNDABOUT,ringParts,plazaRadius} from './plaza-roundabout.js?v=0.0.178';
+import {canalDistance} from './canal-avenues.js?v=0.0.178';
+import {EAST} from './diagonal.js?v=0.0.178';
+import {AXIS,LENGTH,ISLAND,LANE,WALK,ENSEADAS_STATION,breaks,gardens,medianReturns} from './boulevard.js?v=0.0.178';
 // Boulevard and beachfront promenade.
 // Independent of WebGL. The index contains only vector geometry, never
 // millions of world cells; fine triangulation is generated per active chunk.
-import {curbHeight,curbWalls} from './curbs.js?v=0.0.177';
-import {coastalGraph,PROMENADE,END} from './orla.js?v=0.0.177';
-import { CHUNK_SIZE, chunkAt,chunkKey } from './chunks.js?v=0.0.177';
-import { MAP_SIZE, HALF_MAP, SEA_LEVEL, OFFICIAL_SPAWNS, officialElevation, officialTerrainHeight, constrainCoast, coastDistance, isOfficialLand, canDriveOfficial, stopAtOfficialBoundary } from './official-map.js?v=0.0.177';
+import {curbHeight,curbWalls} from './curbs.js?v=0.0.178';
+import {coastalGraph,PROMENADE,END} from './orla.js?v=0.0.178';
+import { CHUNK_SIZE, chunkAt,chunkKey } from './chunks.js?v=0.0.178';
+import { MAP_SIZE, HALF_MAP, SEA_LEVEL, OFFICIAL_SPAWNS, officialElevation, officialTerrainHeight, constrainCoast, coastDistance, isOfficialLand, canDriveOfficial, stopAtOfficialBoundary } from './official-map.js?v=0.0.178';
 
-import { urbanBaseElevation,officialDistrictAt } from './official-urban.js?v=0.0.177';
-import { ribbonPolygons,isCovered,pointInConvex,indexFootprints,surfaceTiles,meshFromTiles,intersectConvex,polygonArea,subtractConvex } from './road-surface.js?v=0.0.177';
+import { urbanBaseElevation,officialDistrictAt } from './official-urban.js?v=0.0.178';
+import { ribbonPolygons,isCovered,pointInConvex,indexFootprints,surfaceTiles,meshFromTiles,intersectConvex,polygonArea,subtractConvex } from './road-surface.js?v=0.0.178';
 
 export const ROAD_TYPES=Object.freeze({
   diagonal:{width:21,lanes:3,laneWidth:3.5,sidewalk:7},
@@ -634,6 +634,32 @@ function addJardimFlores(nodes,roads){
   }
 }
 
+// Short residential spurs reuse the wide block interiors instead of leaving
+// exposed strips of grass behind the hillside rows. Original street IDs and
+// elevations remain intact, including the Jardim das Flores graph.
+function addMiranteInfill(nodes,roads){
+  const spurs=[
+    ['road-38',34,'Travessa das Goiabeiras',[[-469,-249],[-490,-249],[-511,-246]],-1],
+    ['road-41',35,'Travessa da Capela',[[-551,-298],[-531,-302],[-508,-305]],1],
+    ['road-39',30,'Travessa do Ipê',[[-301,-234],[-321,-231],[-338,-230]],-1],
+    ['road-43',35,'Travessa do Alto',[[-273,-287],[-290,-284],[-311,-282]],1],
+    ['road-40',32,'Travessa das Mangueiras',[[-86,-249],[-111,-253],[-143,-250]],1]
+  ];
+  for(const [index,[id,s,name,via,rise]] of spurs.entries()){
+    const parent=roads.find(r=>r.id===id),p=pointAtRoad(parent,s);
+    const i=parent.samples.findIndex(q=>q.s>=s),u=parent.samples[i-1],v=parent.samples[i];
+    const y=u.y+(v.y-u.y)*(s-u.s)/(v.s-u.s);
+    const a={id:nodes.length,x:p.x,z:p.z,y,roads:[],radius:4.2,hill:true,hillInfill:true,residentialJunction:{road:parent,s}};
+    const [x,z]=via.at(-1),b={id:nodes.length+1,x,z,y:y+rise,roads:[],radius:3.3,hill:true,hillInfill:true,culdesac:true};
+    nodes.push(a,b);
+    const samples=smoothSamples([a,...via.slice(0,-1).map(([x,z])=>({x,z})),b]),length=samples.at(-1).s;
+    for(const q of samples){const t=q.s/length;q.y=y+rise*t*t*(3-2*t);}
+    const road={id:'mirante-infill-'+index,a:a.id,b:b.id,kind:'neighborhood',name,hill:true,hillInfill:true,
+      ...ROAD_TYPES.neighborhood,samples,length,markStart:0,markEnd:length};
+    roads.push(road);a.roads.push(road);b.roads.push(road);
+  }
+}
+
 export function createOfficialBasePaths(){
   const {nodes,edges}=coastalGraph();
   const roads=edges.map((e,i)=>{
@@ -650,6 +676,7 @@ export function createOfficialBasePaths(){
   addSuburb(nodes,roads);
   addHillside(nodes,roads);
   addJardimFlores(nodes,roads);
+  addMiranteInfill(nodes,roads);
   return {nodes,roads};
 }
 export function createOfficialNetwork(){
@@ -712,6 +739,16 @@ export function createOfficialNetwork(){
       continue;
     }
     if(!node.roads.length)continue;
+    if(node.culdesac){
+      // A small turning head, reserved as a real paved footprint. The
+      // sidewalk surrounds the maneuver area and houses cannot occupy it.
+      for(const [index,radius,id] of [[asphalt,6.5,'node-'+node.id],[sidewalk,7.9,'sidewalk']]){
+        const polygon=Array.from({length:32},(_,i)=>({x:node.x+Math.cos(i*Math.PI/16)*radius,z:node.z+Math.sin(i*Math.PI/16)*radius}));
+        if(polygonArea(polygon)<0)polygon.reverse();
+        put(index,{roadId:id,polygon});
+      }
+      continue;
+    }
     // Terminal return: straight compact cap instead of a circular bulb.
     const road=node.roads[0],start=road.a===node.id,p=start?road.samples[0]:road.samples.at(-1);
     const sign=start?-1:1,tx=p.tx*sign,tz=p.tz*sign;
@@ -779,7 +816,7 @@ export function createOfficialNetwork(){
   for(const node of nodes){
     if(node.merge||node.residentialJunction||node.roads.length!==1)continue;
     const road=node.roads[0];if(road.oneWay)continue;
-    const atStart=road.a===node.id,approach=Math.min(13,road.length*.30);
+    const atStart=road.a===node.id,approach=Math.min(node.culdesac?5:13,road.length*.30);
     const station=atStart?approach:road.length-approach;
     if(atStart)road.markStart=Math.max(road.markStart,station);
     else road.markEnd=Math.min(road.markEnd,station);
@@ -942,6 +979,16 @@ export function createOfficialNetwork(){
   const trafficJunctions=[];
   for(const node of nodes.filter(n=>n.residentialJunction)){
     const {road:main,s}=node.residentialJunction;
+    if(node.hillInfill){
+      // Unsignalized residential T junctions; traffic lane stations
+      // lie outside the radius of the corner fan, without avenue markings.
+      let gap=6;
+      while(gap<13&&![1,-1].every(dir=>checkClear(asphalt,main,s-dir*gap)))gap++;
+      (main.junctionGaps??=[]).push([s-gap,s+gap]);
+      trafficJunctions.push({nodeId:node.id,roadId:main.id,s,gap});
+      for(const road of node.roads){let d=6;while(d<13&&!checkClear(asphalt,road,d))d++;road.markStart=d;}
+      continue;
+    }
     const minor=node.suburb||!!node.phase2District&&main.kind==='local';
     let gap=Math.max(minor?10:13,main.width/2+4);
     // Keep the entire zebra beyond the actual corner geometry, including
