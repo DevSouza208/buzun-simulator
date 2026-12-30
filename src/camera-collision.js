@@ -1,7 +1,7 @@
 // A câmera não depende da malha visível: o índice de sólidos continua
 // disponível mesmo quando LOD, frustum ou streaming retiram a fachada.
-import {CHUNK_SIZE,chunkKey} from './chunks.js?v=0.0.183';
-import {rectangle} from './city-layout.js?v=0.0.183';
+import {CHUNK_SIZE,chunkKey} from './chunks.js?v=0.0.184';
+import {rectangle} from './city-layout.js?v=0.0.184';
 
 // Segmento contra prisma convexo expandido pelo raio da câmera.
 // O plano lateral é normalizado para a folga ser expressa em metros.

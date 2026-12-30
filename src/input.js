@@ -1,7 +1,7 @@
-import {digitalSteeringRequest} from './driving.js?v=0.0.183';
-import { createDriveTimeline } from './frame-timing.js?v=0.0.183';
-import { createWheelState, normalizeControls, pointerAngle } from './wheel.js?v=0.0.183';
-import { normalizeSticks, ACTIONS, normalizeBindings, findBinding, gamepadValue, actionValue, activeGamepad, analogPedal } from './bindings.js?v=0.0.183';
+import {digitalSteeringRequest} from './driving.js?v=0.0.184';
+import { createDriveTimeline } from './frame-timing.js?v=0.0.184';
+import { createWheelState, normalizeControls, pointerAngle } from './wheel.js?v=0.0.184';
+import { normalizeSticks, ACTIONS, normalizeBindings, findBinding, gamepadValue, actionValue, activeGamepad, analogPedal } from './bindings.js?v=0.0.184';
 const heldActions=new Set(ACTIONS.filter(action=>action.held).map(action=>action.id));
 const tapActions=ACTIONS.filter(action=>!action.held);
 const clamp = value => Math.max(-1, Math.min(1, value));

@@ -360,3 +360,25 @@ test('hillside terrain cannot break through the asphalt on curved edges',async()
     }
   }
 });
+test('street-facing hillside closure follows curb grade and protects building access',async()=>{
+  const {officialDrivingHeight}=await import('../src/official-roads.js');
+  const parts=index.closures.filter(p=>p.solid&&p.streetFrontage);
+  assert.ok(parts.length>200);
+  assert.ok(parts.some(p=>p.h>3));
+  assert.ok(parts.some(p=>p.roadId==='road-46'));
+  assert.ok(parts.some(p=>p.roadId==='road-43'));
+  let connected=0;
+  for(const p of parts){
+    const r=net.roads.find(r=>r.id===p.roadId),q=pointAtRoad(r,p.station),d=p.side*(r.width/2+r.sidewalk-.20);
+    const walk=officialDrivingHeight(q.x-q.tz*d,q.z+q.tx*d,net);
+    assert.ok(p.base+p.h>=walk+1.74);
+    assert.ok(p.base<walk);
+    const solid=index.collisionChunks.get(chunkKey(Math.floor(p.x/CHUNK_SIZE),Math.floor(p.z/CHUNK_SIZE))).find(v=>v.streetFrontage&&v.x===p.x&&v.z===p.z);
+    assert.ok(solid&&!intersectsRoad(solid.polygon,net));
+    assert.ok(parts.every(v=>v===p||v.roadId!==p.roadId||v.side!==p.side||v.station!==p.station));
+    if(parts.some(v=>v.roadId===p.roadId&&v.side===p.side&&v.station>p.station&&v.station-p.station<.86&&Math.hypot(v.x-p.x,v.z-p.z)<1.1))connected++;
+  }
+  assert.ok(connected>100,'continuous adjacent sections: '+connected);
+  assert.ok(lots.filter(l=>l.model.compactInfill).length>=4);
+  assert.ok(index.miranteTrees.some(t=>t.roadId&&t.species==='amoreira'),'upper street tree pockets');
+});

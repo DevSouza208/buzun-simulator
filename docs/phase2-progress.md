@@ -54,3 +54,9 @@
 - Teclas/setas com toque curto para correções pequenas e pressão mantida para esterço crescente; controles analógicos preservam toda a faixa de comando. Teste do anel com raio de 30 m a 30 e 40 km/h.
 - FOV cresce discretamente desde as velocidades urbanas, inclusive em câmera suave; motor automático troca marcha um pouco antes e reduz a intensidade da carga em baixa velocidade. 
 - Calibração experimental proposta pelo usuário: confirmar sensação de velocidade, manobras e controle no navegador; a escala do velocímetro deixa de ser estritamente métrica 1:1.
+
+## 0.0.184 — Fachadas contínuas e ocupação fina do Mirante
+- Nova passagem de muros orientada pela vista da rua: amostra ambos os lados das vias do morro, procura a primeira edificação visível e fecha frestas confirmadas junto à calçada, acompanhando a curva e a cota local. Em trechos de desnível, o muro parte do terreno inferior e alcança pelo menos 1,75 m acima da calçada superior; preserva a casa que já tem acesso pela rua inferior.
+- Segunda verificação de pequenos terrenos edificáveis após os encaixes existentes: seis casas compactas, com planta recortada e acesso real pela rua. Não substitui lotes existentes nem modifica a quadra.
+- Recantos selecionados na Rua do Mirante recebem árvores de copa larga inspiradas em amoreiras, sem invadir pista, calçada, casas ou acessos. Os jardins e a vegetação já planejados junto à quadra permanecem protegidos.
+- Validação por geometria e acessos; as imagens não fornecem coordenadas exatas, portanto falta verificar as seis vistas no jogo. Regra para as próximas expansões: fechar pelo alinhamento da rua, e não por pontos isolados entre fundos de lotes.
