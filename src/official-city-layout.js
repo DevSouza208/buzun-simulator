@@ -1,21 +1,21 @@
-import {miranteLandmarks,miranteTargets} from './mirante-landmarks.js?v=0.0.174';
-import {plazaRadius,plazaPoint} from './plaza-roundabout.js?v=0.0.174';
-import {skyline} from './diagonal.js?v=0.0.174';
-import {suburbanModels,yardTreeFor} from './residential.js?v=0.0.174';
-import {shopTerraces} from './shop-design.js?v=0.0.174';
-import {canalDistance} from './canal-avenues.js?v=0.0.174';
-import {siteParts,frontages,towers} from './orla.js?v=0.0.174';
-import {doorLink} from './door-links.js?v=0.0.174';
-import {alleyHeight,projection} from './paving.js?v=0.0.174';
-import {coastDistance,constrainCoast} from './official-map.js?v=0.0.174';
+import {miranteLandmarks,miranteTargets} from './mirante-landmarks.js?v=0.0.175';
+import {plazaRadius,plazaPoint} from './plaza-roundabout.js?v=0.0.175';
+import {skyline} from './diagonal.js?v=0.0.175';
+import {suburbanModels,yardTreeFor} from './residential.js?v=0.0.175';
+import {shopTerraces} from './shop-design.js?v=0.0.175';
+import {canalDistance} from './canal-avenues.js?v=0.0.175';
+import {siteParts,frontages,towers} from './orla.js?v=0.0.175';
+import {doorLink} from './door-links.js?v=0.0.175';
+import {alleyHeight,projection} from './paving.js?v=0.0.175';
+import {coastDistance,constrainCoast} from './official-map.js?v=0.0.175';
 // Fixed metric lots for the authored road network. Low-cost CPU descriptors;
 // buildings, pads and entrances are rendered only in the active chunks.
-import {ORLA_CATALOG as CITY_MODELS} from './orla-catalog.js?v=0.0.174';
-import {rectangle,indexCity} from './city-layout.js?v=0.0.174';
-import {facadeSize,localToWorld} from './city-access.js?v=0.0.174';
-import {addCurbCut,officialDrivingHeight,pointAtRoad,roadTerrainElevation,isOfficialPaved} from './official-roads.js?v=0.0.174';
-import {chunkAt,chunkKey,CHUNK_SIZE} from './chunks.js?v=0.0.174';
-import {intersectConvex,pointInConvex} from './road-surface.js?v=0.0.174';
+import {ORLA_CATALOG as CITY_MODELS} from './orla-catalog.js?v=0.0.175';
+import {rectangle,indexCity} from './city-layout.js?v=0.0.175';
+import {facadeSize,localToWorld} from './city-access.js?v=0.0.175';
+import {addCurbCut,officialDrivingHeight,pointAtRoad,roadTerrainElevation,isOfficialPaved} from './official-roads.js?v=0.0.175';
+import {chunkAt,chunkKey,CHUNK_SIZE} from './chunks.js?v=0.0.175';
+import {intersectConvex,pointInConvex} from './road-surface.js?v=0.0.175';
 
 export const LOT_RECORD_BYTES=9;
 const PAD_MARGIN=.75,PAD_BLEND=4.5;
@@ -276,11 +276,11 @@ export function makeOfficialLot(network,record,id){
     pad,base:pad+.12,bottom:pad-(road.hill?2.5:road.kind==='collector'?.12:.58),bounds:polyBounds(polygon),padBounds,accessBounds,accesses:[]};
   if(model.collisionRects||model.collisionFootprint)lot.collisionParts=(model.collisionRects??[]).map(([u,v,w,d])=>{
     const center=localToWorld(lot,u,v),polygon=rectangle(center.x,center.z,yaw,w,d);
-    return {...center,id:lot.id,yaw,width:w,depth:d,polygon,bounds:polyBounds(polygon)};
+    return {...center,id:lot.id,yaw,width:w,depth:d,polygon,bounds:polyBounds(polygon),cameraMinY:lot.base,cameraMaxY:lot.base+(model.landmark==='court'?3.7:model.landmark==='square'?4.8:1.15)};
   });
   if(model.collisionFootprint){
     const polygon=model.collisionFootprint.map(([u,v])=>localToWorld(lot,u,v));
-    lot.collisionParts.push({id:lot.id,x,z,yaw,width,depth,polygon,bounds:polyBounds(polygon)});
+    lot.collisionParts.push({id:lot.id,x,z,yaw,width,depth,polygon,bounds:polyBounds(polygon),cameraMinY:lot.bottom,cameraMaxY:lot.base+model.height});
   }
   return lot;
 }

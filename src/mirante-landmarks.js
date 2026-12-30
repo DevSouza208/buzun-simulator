@@ -93,11 +93,13 @@ export function miranteFacade(m,box){
       box(x,2.02,f+.08,.96,1.49,.07,0x597577,1);
     }
     box(0,3.55,f-.02,6.7,.75,.13,trim);
-    box(0,5.48,-d*.23,2.4,2.5,2.4,wall);
-    box(0,7.02,-d*.23,2.8,.9,2.8,trim,0,0,'spire');
-    box(0,7.92,-d*.23,.18,1.05,.18,0x544d42);
-    box(0,8.05,-d*.23,.70,.15,.18,0x544d42);
-    for(const x of [-1.21,1.21])box(x,5.9,-d*.23,.055,.9,.7,0x585c56);
+    const towerZ=f-1.55; // Campanário sobre a entrada, voltado para a rua.
+    box(0,5.48,towerZ,2.4,2.5,2.4,wall);
+    box(0,7.02,towerZ,2.8,.9,2.8,trim,0,0,'spire');
+    box(0,7.92,towerZ,.18,1.05,.18,0x544d42);
+    box(0,8.05,towerZ,.70,.15,.18,0x544d42);
+    for(const x of [-1.21,1.21])box(x,5.9,towerZ,.055,.9,.7,0x585c56);
+    box(0,5.98,towerZ+1.22,.72,1.0,.065,0x585c56);
     return;
   }
   const h=k==='bar'?3.8:4.15,glass=0x3e595b;
