@@ -159,7 +159,7 @@ test('Morro do Mirante has a connected, narrow, curved street network and steppe
   assert.equal(entries.length,2);
   for(const road of roads)for(const [id,p] of [[road.a,road.samples[0]],[road.b,road.samples.at(-1)]])
     assert.ok(Math.abs(p.y-net.nodes[id].y)<1e-8);
-  assert.ok(homes.length>600&&homes.every(l=>(l.model.terminalHouse||l.model.throughHouse||l.width<=6.2&&l.depth<=10.5)&&l.bottom<l.pad-2));
+  assert.ok(homes.length>600&&homes.every(l=>(l.model.terminalHouse||l.model.throughHouse||l.model.irregular||l.width<=6.2&&l.depth<=10.5)&&l.bottom<l.pad-2));
   assert.ok(new Set(homes.map(l=>l.model.floors)).size===3);
   assert.ok(Math.max(...homes.map(l=>l.pad))-Math.min(...homes.map(l=>l.pad))>18);
   for(const l of homes){
@@ -312,7 +312,7 @@ test('Mirante preserves court and fills slopes with split-level and terminal hou
 
 test('Mirante pedestrian alleys join streets and court without vehicular asphalt; woodland preserves accesses',()=>{
   const court=lots.find(l=>l.model.landmark==='court'),ways=net.pedestrianWays;
-  assert.equal(ways.length,2);
+  assert.equal(ways.length,3);
   const gate=localToWorld(court,-court.width/2+.12,-6),path=ways.find(r=>r.id==='mirante-viela-quadra');
   assert.ok(!court.collisionParts.some(p=>pointInConvex(p.polygon,gate.x,gate.z)));
   assert.ok(Math.hypot(path.samples.at(-1).x-gate.x,path.samples.at(-1).z-gate.z)<.6);
@@ -329,4 +329,15 @@ test('Mirante pedestrian alleys join streets and court without vehicular asphalt
   assert.ok(index.miranteTrees.length>=10);
   assert.ok(index.miranteTrees.some(t=>t.species==='ipe')&&index.miranteTrees.some(t=>t.species==='amoreira'));
   assert.ok(index.miranteTrees.every(t=>!intersectsRoad(t.polygon,net)));
+});
+
+test('Mirante fills irregular roadside parcels with collidable street-facing homes',()=>{
+  const fitted=lots.filter(l=>l.model.irregular);
+  assert.ok(fitted.length>=40);
+  assert.ok(fitted.filter(l=>l.polygon.length!==4).length>=20);
+  assert.ok(fitted.some(l=>l.x>-85&&l.z<-280));
+  assert.ok(fitted.every(l=>index.accessFor(l).length===1&&!intersectsRoad(l.polygon,net)));
+  assert.ok(index.closures.some(p=>p.solid&&p.terminalClosure));
+  const alley=lots.filter(l=>l.roadId==='mirante-viela-alto');
+  assert.ok(alley.length>=4&&alley.every(l=>index.accessFor(l).length));
 });

@@ -1,18 +1,18 @@
-import {SUBURB} from './suburb.js?v=0.0.180';
-import {LUZ_ROUNDABOUT,ringParts,plazaRadius} from './plaza-roundabout.js?v=0.0.180';
-import {canalDistance} from './canal-avenues.js?v=0.0.180';
-import {EAST} from './diagonal.js?v=0.0.180';
-import {AXIS,LENGTH,ISLAND,LANE,WALK,ENSEADAS_STATION,breaks,gardens,medianReturns} from './boulevard.js?v=0.0.180';
+import {SUBURB} from './suburb.js?v=0.0.181';
+import {LUZ_ROUNDABOUT,ringParts,plazaRadius} from './plaza-roundabout.js?v=0.0.181';
+import {canalDistance} from './canal-avenues.js?v=0.0.181';
+import {EAST} from './diagonal.js?v=0.0.181';
+import {AXIS,LENGTH,ISLAND,LANE,WALK,ENSEADAS_STATION,breaks,gardens,medianReturns} from './boulevard.js?v=0.0.181';
 // Boulevard and beachfront promenade.
 // Independent of WebGL. The index contains only vector geometry, never
 // millions of world cells; fine triangulation is generated per active chunk.
-import {curbHeight,curbWalls} from './curbs.js?v=0.0.180';
-import {coastalGraph,PROMENADE,END} from './orla.js?v=0.0.180';
-import { CHUNK_SIZE, chunkAt,chunkKey } from './chunks.js?v=0.0.180';
-import { MAP_SIZE, HALF_MAP, SEA_LEVEL, OFFICIAL_SPAWNS, officialElevation, officialTerrainHeight, constrainCoast, coastDistance, isOfficialLand, canDriveOfficial, stopAtOfficialBoundary } from './official-map.js?v=0.0.180';
+import {curbHeight,curbWalls} from './curbs.js?v=0.0.181';
+import {coastalGraph,PROMENADE,END} from './orla.js?v=0.0.181';
+import { CHUNK_SIZE, chunkAt,chunkKey } from './chunks.js?v=0.0.181';
+import { MAP_SIZE, HALF_MAP, SEA_LEVEL, OFFICIAL_SPAWNS, officialElevation, officialTerrainHeight, constrainCoast, coastDistance, isOfficialLand, canDriveOfficial, stopAtOfficialBoundary } from './official-map.js?v=0.0.181';
 
-import { urbanBaseElevation,officialDistrictAt } from './official-urban.js?v=0.0.180';
-import { ribbonPolygons,isCovered,pointInConvex,indexFootprints,surfaceTiles,meshFromTiles,intersectConvex,polygonArea,subtractConvex } from './road-surface.js?v=0.0.180';
+import { urbanBaseElevation,officialDistrictAt } from './official-urban.js?v=0.0.181';
+import { ribbonPolygons,isCovered,pointInConvex,indexFootprints,surfaceTiles,meshFromTiles,intersectConvex,polygonArea,subtractConvex } from './road-surface.js?v=0.0.181';
 
 export const ROAD_TYPES=Object.freeze({
   diagonal:{width:21,lanes:3,laneWidth:3.5,sidewalk:7},
@@ -1077,6 +1077,10 @@ export function createOfficialNetwork(){
       [-445.6,-240.6,17.65],[-438,-241,18.15],[-427,-239.2,18.7],[-415,-235.8,19.5],
       [-402,-232.4,20.1],[-391,-230,20.4],[-380,-227.4,20.1],[-367,-224.4,19.4],
       [-354,-222.9,18.8],[-345,-222.9,18.2],[-337.5,-227.0,18.02]
+    ]},
+    {id:'mirante-viela-alto',name:'Viela do Alto',width:1.85,homes:true,points:[
+      [-388.8,-297.4,28.04],[-391.5,-304.2,27.9],[-398.0,-308.0,27.6],
+      [-407.0,-310.5,27.2],[-417.0,-311.6,26.88]
     ]},
     {id:'mirante-viela-quadra',name:'Viela da Quadra',width:1.85,homes:false,points:[
       [-338.8,-233.15,18.1],[-344.5,-235.2,19.0],[-351,-235.9,20.1],[-357.77,-235.98,21.4],

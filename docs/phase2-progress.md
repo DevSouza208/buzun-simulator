@@ -33,3 +33,10 @@
 - Viela da Quadra: 22 m, largura 1,85 m, acesso pela direita do fim da travessa, portão lateral de 2,2 m com abertura também na colisão. A quadra preserva sua posição, cota, dimensões, pintura e entrada principal.
 - 16 árvores de copa larga em recantos não edificados, 10 inspiradas em amoreiras e 6 em ipês floridos. Troncos têm colisão; passagem, casas e acessos permanecem desobstruídos. Sem coqueiros ou pinheiros nesse conjunto.
 - Vielas têm a superfície de calçada, perfil próprio e aparecem no mapa, sem carros NPC nem teleporte veicular. A passagem é estreita, não se exige acesso de carro. Verificar aparência e continuidade no jogo; as imagens são da 0.0.178.
+
+## 0.0.181 — Ocupação de frestas e esquinas do Mirante
+- Segunda passagem de construção recorta os lotes livres pela geometria real das calçadas, lotes vizinhos e rampas de entrada. Casas de planta irregular têm volume, laje, fundação, porta, janela e colisão correspondentes à planta; a malha dos volumes é agrupada por chunk.
+- Pontas de travessas recebem muros de ligação escalonados quando há espaço comprovado, sem cortar a calçada, entradas ou a Viela da Quadra.
+- Viela do Alto, exclusiva de pedestres, liga a Travessa do Alto à Ladeira do Sol e recebe pequenas residências voltadas à passagem. Preservadas as duas vielas anteriores, a quadra e sua vegetação planejada.
+- Regra para próximos bairros: lacuna edificável vira casa; fresta sem lote utilizável vira muro; área livre ou passagem só quando planejada. Esquina acompanha o terreno e a guia, não uma grade.
+- Revisão visual das fotos ainda necessária, pois não há coordenadas exatas. Testes verificam sobreposição, rampas, colisão, continuidade viária e ocupação dos cantos; não comprovam ausência absoluta de todas as frestas.

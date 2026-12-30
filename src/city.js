@@ -1,17 +1,17 @@
-import {miranteLandmarks} from './mirante-landmarks.js?v=0.0.180';
-import {screenMaterial,screensForChunk} from './light-square.js?v=0.0.180';
-import {signMaterial,shopsForChunk} from './storefronts.js?v=0.0.180';
+import {miranteLandmarks} from './mirante-landmarks.js?v=0.0.181';
+import {screenMaterial,screensForChunk} from './light-square.js?v=0.0.181';
+import {signMaterial,shopsForChunk} from './storefronts.js?v=0.0.181';
 import * as THREE from 'https://cdn.jsdelivr.net/npm/three@0.180.0/build/three.module.js';
-import {frondGeometry,parasolGeometry} from './seafront-materials.js?v=0.0.180';
-import {facade} from './orla.js?v=0.0.180';
-import {mall,mallSignBoards} from './mall.js?v=0.0.180';
-import {cornerBar,barSignBoards,barBuilding} from './corner-bar.js?v=0.0.180';
-import {props,keyOf} from './map-edits.js?v=0.0.180';
-import { accessGeometry } from './city-access.js?v=0.0.180';
-import { terrainHeight } from './world.js?v=0.0.180';
-import { landscapeChunk } from './official-landscape.js?v=0.0.180';
-import {lodLevel,keepDetail} from './lod.js?v=0.0.180';
-import { createChunkStream, chunkKey, finiteInstanceTransform } from './chunks.js?v=0.0.180';
+import {frondGeometry,parasolGeometry} from './seafront-materials.js?v=0.0.181';
+import {facade} from './orla.js?v=0.0.181';
+import {mall,mallSignBoards} from './mall.js?v=0.0.181';
+import {cornerBar,barSignBoards,barBuilding} from './corner-bar.js?v=0.0.181';
+import {props,keyOf} from './map-edits.js?v=0.0.181';
+import { accessGeometry } from './city-access.js?v=0.0.181';
+import { terrainHeight } from './world.js?v=0.0.181';
+import { landscapeChunk } from './official-landscape.js?v=0.0.181';
+import {lodLevel,keepDetail} from './lod.js?v=0.0.181';
+import { createChunkStream, chunkKey, finiteInstanceTransform } from './chunks.js?v=0.0.181';
 
 // Modelos GLB são carregados uma vez por tipo; cada chunk usa instâncias
 // que compartilham geometria e materiais. A direção não depende da rede.
@@ -87,6 +87,7 @@ export function createCity(scene,index,{shadows=true,heightAt=terrainHeight,netw
   const parasol=new THREE.MeshLambertMaterial({side:THREE.DoubleSide,vertexColors:true});
   const siteMaterial=new THREE.MeshStandardMaterial({roughness:.82});
   const accessMaterial=new THREE.MeshLambertMaterial({color:'#b6b4a8',side:THREE.DoubleSide});
+  const fittedMaterial=new THREE.MeshStandardMaterial({vertexColors:true,roughness:.87});
   const foundationMaterial=new THREE.MeshLambertMaterial({color:'#a9aaa0'});
   const fallbackMaterials=Object.fromEntries(Object.entries({
     residential:'#ddc3a1',commercial:'#899da9',industrial:'#988e80'
@@ -247,7 +248,23 @@ export function createCity(scene,index,{shadows=true,heightAt=terrainHeight,netw
       const foundationTransform=l=>({
         position:[l.x,((l.base-(l.model.splitLevel??0))+l.bottom)/2,l.z],scale:[l.width,l.base-(l.model.splitLevel??0)-l.bottom,l.depth],yaw:l.yaw
       });
-      const regularFoundations=lots.filter(l=>l.model.id!==mall.id&&l.model.id!==cornerBar.id),mallFoundations=lots.filter(l=>l.model.id===mall.id),barFoundations=lots.filter(l=>l.model.id===cornerBar.id);
+      const regularFoundations=lots.filter(l=>!l.model.irregular&&l.model.id!==mall.id&&l.model.id!==cornerBar.id),mallFoundations=lots.filter(l=>l.model.id===mall.id),barFoundations=lots.filter(l=>l.model.id===cornerBar.id);
+      // Contoured masonry, foundation and slab share a single chunk mesh.
+      const fitted=lots.filter(l=>l.model.irregular);
+      if(fitted.length){
+        const positions=[],normals=[],colors=[];
+        for(const l of fitted)for(const [base,h,color] of [[l.bottom,l.base-l.bottom,0xa9aaa0],[l.base,l.model.floors*2.9,l.model.wall],[l.base+l.model.floors*2.9,.24,0x898982]]){
+          const g=landmarkShell(l.model);
+          g.scale(l.width,h,l.depth);g.rotateY(l.yaw);g.translate(l.x,base+h/2,l.z);
+          const pos=g.getAttribute('position'),normal=g.getAttribute('normal'),rgb=new THREE.Color(color);
+          for(let i=0;i<pos.count;i++){positions.push(pos.getX(i),pos.getY(i),pos.getZ(i));normals.push(normal.getX(i),normal.getY(i),normal.getZ(i));colors.push(rgb.r,rgb.g,rgb.b);}
+          g.dispose();
+        }
+        const geometry=new THREE.BufferGeometry();
+        for(const [key,data] of [['position',positions],['normal',normals],['color',colors]])geometry.setAttribute(key,new THREE.Float32BufferAttribute(data,3));
+        geometry.computeBoundingSphere();
+        const mesh=new THREE.Mesh(geometry,fittedMaterial);mesh.name='fitted-neighborhood-houses';mesh.castShadow=level===0&&(typeof shadows==='function'?shadows():shadows);mesh.userData.buildingShadow=level===0;mesh.receiveShadow=true;chunk.add(mesh);
+      }
       if(regularFoundations.length)instance(chunk,unitBox,foundationMaterial,regularFoundations,foundationTransform,false);
       if(mallFoundations.length)instance(chunk,mallShell,foundationMaterial,mallFoundations,foundationTransform,false);
       if(barFoundations.length)instance(chunk,barLotShell,foundationMaterial,barFoundations,foundationTransform,false);

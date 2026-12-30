@@ -14,6 +14,7 @@ export const residentialModels=Array.from({length:12},(_,i)=>{
     entrances:[{x:kind==='apartment'?0:-width*.26,z:depth/2,width:1.4,sill:.07,kind:'pedestrian'}]};
 });
 export function residentialFacade(m,box){
+  if(m.irregular)return irregularFacade(m,box);
   if(m.hill)return hillsideFacade(m,box);
   if(m.suburban)return suburbanFacade(m,box);
   const {width:w,depth:d,floors,wall,roof,trim,residentialKind:kind}=m;
@@ -216,3 +217,19 @@ function hillsideFacade(m,box){
   }
 }
 
+
+function irregularFacade(m,box){
+  const [a,b]=m.frontSpan,front=m.depth/2,door=m.entrances[0],metal=0x515754,glass=0x405761,trim=0x898982;
+  box(door.x,1.06,front+.014,door.width+.13,2.12,.075,trim);
+  box(door.x,1.04,front+.065,door.width,2.05,.055,metal);
+  box(door.x+.28,1.04,front+.10,.055,.14,.04,0xb9ad8e);
+  box(door.x,.055,front+.04,door.width+.13,.11,.16,trim);
+  for(let floor=0;floor<m.floors;floor++){
+    const left=floor?a+.17:door.x+.60,right=b-.17,x=(left+right)/2,w=right-left,y=1.72+floor*2.9;
+    if(w<.58)continue;
+    box(x,y,front+.02,w,1.10,.10,trim);
+    box(x,y,front+.08,w-.12,.93,.045,glass,1);
+    box(x,y,front+.11,.045,.95,.04,metal);
+    box(x,y-.59,front+.065,w+.06,.10,.18,trim);
+  }
+}
