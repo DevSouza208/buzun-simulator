@@ -52,8 +52,10 @@ test('Rua das Enseadas is continuously built on both sides, including the former
     for(const side of [-1,1]){
       const row=lots.filter(l=>l.roadId===road.id&&l.side===side&&l.model.residentialKind).sort((a,b)=>a.s-b.s);
       assert.ok(row.every(l=>l.model.suburban),road.id+' old isolated houses');
-      assert.ok(row.reduce((sum,l)=>sum+l.width,0)>road.length*.80,road.id+' coverage '+side);
-      const gaps=row.slice(1).map((l,i)=>l.s-l.width/2-row[i].s-row[i].width/2);
+      const added=net.trafficJunctions.filter(j=>j.roadId===road.id&&net.nodes[j.nodeId].phase2District);
+      const available=road.length-(side===-1?added.reduce((sum,j)=>sum+j.gap*2,0):0);
+      assert.ok(row.reduce((sum,l)=>sum+l.width,0)>available*.80,road.id+' coverage '+side);
+      const gaps=row.slice(1).flatMap((l,i)=>{const a=row[i].s+row[i].width/2,b=l.s-l.width/2;return added.some(j=>a<j.s+j.gap&&b>j.s-j.gap)?[]:[b-a];});
       assert.ok(gaps.filter(g=>g<.75).length>=gaps.length*.90,road.id+' gaps '+side);
     }
   }
@@ -93,7 +95,9 @@ test('service corridors are screened at the street without obstructing roads or 
 
 test('street pockets bring greenery, seating and snack carts without taking public footways',()=>{
   const pockets=index.streetPockets;
-  assert.ok(pockets.length>150&&pockets.length<500);
+  const original=pockets.filter(p=>!p.roadId?.startsWith('phase2-jardim-'));
+  assert.ok(original.length>150&&original.length<500);
+  assert.ok(pockets.length-original.length>50);
   const parts=[...index.siteChunks.values()].flat().filter(p=>p.pocket);
   for(const kind of ['cart','garden','tree','bench','flowers'])assert.ok(pockets.some(p=>p.kind===kind));
   for(const road of net.roads.filter(r=>r.name==='Rua das Oliveiras')){
@@ -130,7 +134,9 @@ test('a few random yards have permanent trees between the pedestrian and garage 
 
 test('corner facades have street-facing windows, while shared party walls remain plain',()=>{
   const corners=lots.filter(l=>l.model.streetSides);
-  assert.ok(corners.length>=20&&corners.length<60);
+  const original=corners.filter(l=>!l.roadId.startsWith('phase2-jardim-'));
+  assert.ok(original.length>=20&&original.length<60);
+  assert.ok(corners.length-original.length>10);
   for(const l of corners){
     const parts=[];residentialFacade(l.model,(...args)=>parts.push(args));
     for(const {side,windows} of l.model.streetSides){

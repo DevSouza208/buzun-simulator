@@ -1,18 +1,18 @@
-import {SUBURB} from './suburb.js?v=0.0.176';
-import {LUZ_ROUNDABOUT,ringParts,plazaRadius} from './plaza-roundabout.js?v=0.0.176';
-import {canalDistance} from './canal-avenues.js?v=0.0.176';
-import {EAST} from './diagonal.js?v=0.0.176';
-import {AXIS,LENGTH,ISLAND,LANE,WALK,ENSEADAS_STATION,breaks,gardens,medianReturns} from './boulevard.js?v=0.0.176';
+import {SUBURB} from './suburb.js?v=0.0.177';
+import {LUZ_ROUNDABOUT,ringParts,plazaRadius} from './plaza-roundabout.js?v=0.0.177';
+import {canalDistance} from './canal-avenues.js?v=0.0.177';
+import {EAST} from './diagonal.js?v=0.0.177';
+import {AXIS,LENGTH,ISLAND,LANE,WALK,ENSEADAS_STATION,breaks,gardens,medianReturns} from './boulevard.js?v=0.0.177';
 // Boulevard and beachfront promenade.
 // Independent of WebGL. The index contains only vector geometry, never
 // millions of world cells; fine triangulation is generated per active chunk.
-import {curbHeight,curbWalls} from './curbs.js?v=0.0.176';
-import {coastalGraph,PROMENADE,END} from './orla.js?v=0.0.176';
-import { CHUNK_SIZE, chunkAt,chunkKey } from './chunks.js?v=0.0.176';
-import { MAP_SIZE, HALF_MAP, SEA_LEVEL, OFFICIAL_SPAWNS, officialElevation, officialTerrainHeight, constrainCoast, coastDistance, isOfficialLand, canDriveOfficial, stopAtOfficialBoundary } from './official-map.js?v=0.0.176';
+import {curbHeight,curbWalls} from './curbs.js?v=0.0.177';
+import {coastalGraph,PROMENADE,END} from './orla.js?v=0.0.177';
+import { CHUNK_SIZE, chunkAt,chunkKey } from './chunks.js?v=0.0.177';
+import { MAP_SIZE, HALF_MAP, SEA_LEVEL, OFFICIAL_SPAWNS, officialElevation, officialTerrainHeight, constrainCoast, coastDistance, isOfficialLand, canDriveOfficial, stopAtOfficialBoundary } from './official-map.js?v=0.0.177';
 
-import { urbanBaseElevation,officialDistrictAt } from './official-urban.js?v=0.0.176';
-import { ribbonPolygons,isCovered,pointInConvex,indexFootprints,surfaceTiles,meshFromTiles,intersectConvex,polygonArea,subtractConvex } from './road-surface.js?v=0.0.176';
+import { urbanBaseElevation,officialDistrictAt } from './official-urban.js?v=0.0.177';
+import { ribbonPolygons,isCovered,pointInConvex,indexFootprints,surfaceTiles,meshFromTiles,intersectConvex,polygonArea,subtractConvex } from './road-surface.js?v=0.0.177';
 
 export const ROAD_TYPES=Object.freeze({
   diagonal:{width:21,lanes:3,laneWidth:3.5,sidewalk:7},
@@ -565,6 +565,75 @@ function addHillside(nodes,roads){
   link(base(-443),grid[0][1],'Ladeira do Sol',[[-443,-190],[-452,-208]]);
   link(base(-116),grid[0][3],'Ladeira da Vista',[[-116,-190],[-94,-208]]);
 }
+// First playable section of Phase 2: the triangular district southeast of
+// Praça da Luz. Independent curved blocks, with fixed junction elevations on
+// the three existing roads. No modification of their station numbering.
+function addJardimFlores(nodes,roads){
+  const district='jardim-flores',flores=roads.find(r=>r.id==='road-2'),
+    luz=roads.find(r=>r.id==='road-3'),enseadas=roads.find(r=>r.id==='road-14');
+  const height=(road,s)=>{
+    const i=road.samples.findIndex(p=>p.s>=s),a=road.samples[Math.max(0,i-1)],b=road.samples[Math.max(0,i)];
+    return a.y+(b.y-a.y)*(s-a.s)/(b.s-a.s||1);
+  };
+  const node=(x,z,y,connection)=>{
+    const n={id:nodes.length,x,z,y,roads:[],radius:4.6,phase2District:district};
+    if(connection)n.residentialJunction=connection;
+    nodes.push(n);return n;
+  };
+  const at=(road,s)=>{const p=pointAtRoad(road,s);return node(p.x,p.z,height(road,s),{road,s});};
+  const rows=[
+    [[131,-113],[309,-120],[520,-120]],
+    [[142,-160],[319,-174],[459,-170]],
+    [[134,-205],[277,-221],[411,-220]],
+    [[144,-270],[254,-272],[353,-270]],
+    [[130,-319],[228,-324],[299,-325]],
+    [[141,-380],[241,-380]],
+    [[133,-435],[197,-435]]
+  ];
+  const grid=rows.map(row=>row.map(([x,z])=>{
+    const left=height(flores,-z),right=height(luz,luz.length*(1+z/600)),
+      t=clamp((x-70)/(620*(1+z/600)),0,1),ref=left+(right-left)*t;
+    return node(x,z,ref*.62+gradeTarget({x,z})*.38);
+  }));
+  const links=[];
+  const link=(a,b,name,character,via=[])=>{
+    const length=Math.hypot(b.x-a.x,b.z-a.z);
+    if(!via.length&&length>32){
+      const sign=(links.length%2?1:-1),bend=Math.min(7,length*.075)*sign;
+      via=[{x:(a.x+b.x)/2-(b.z-a.z)/length*bend,z:(a.z+b.z)/2+(b.x-a.x)/length*bend}];
+    }
+    const samples=smoothSamples([a,...via,b]);
+    links.push({a,b,name,character,samples,length:samples.at(-1).s});
+  };
+  const names=['Rua das Magnólias','Rua dos Hibiscos','Rua das Camélias','Rua das Hortênsias','Rua do Alecrim','Rua dos Lírios','Rua das Quaresmeiras'];
+  const char=['misto','jardim','jardim','popular','popular','misto','popular'];
+  for(let r=0;r<grid.length;r++)for(let c=1;c<grid[r].length;c++)link(grid[r][c-1],grid[r][c],names[r],char[r]);
+  for(let r=1;r<grid.length;r++){
+    link(grid[r-1][0],grid[r][0],'Rua das Paineiras',r>3?'popular':'misto');
+    link(grid[r-1].at(-1),grid[r].at(-1),'Rua das Bromélias','misto');
+  }
+  for(const r of [1,3,4])link(grid[r-1][1],grid[r][1],r===1?'Rua do Manacá':'Rua das Violetas',char[r]);
+  for(const [i,s] of [[0,61],[1,239],[2,449]])link(at(enseadas,s),grid[0][i],['Rua das Paineiras','Rua do Manacá','Rua das Bromélias'][i],'misto');
+  link(at(flores,205),grid[2][0],names[2],'jardim');
+  link(at(flores,395),grid[5][0],names[5],'popular');
+  link(grid[1][2],at(luz,luz.length*(1-166/600)),names[1],'misto');
+  link(grid[4][2],at(luz,luz.length*(1-319/600)),names[4],'popular');
+  // Limit grades jointly while keeping every connection to an avenue exact.
+  for(let pass=0;pass<30;pass++)for(const {a,b,length} of links){
+    const d=b.y-a.y,excess=Math.abs(d)-length*.105;
+    if(excess<=0)continue;
+    const sign=Math.sign(d),fixedA=!!a.residentialJunction,fixedB=!!b.residentialJunction;
+    if(!fixedA)a.y+=sign*excess*(fixedB?1:.5);
+    if(!fixedB)b.y-=sign*excess*(fixedA?1:.5);
+  }
+  for(const [i,{a,b,name,character,samples,length}] of links.entries()){
+    for(const p of samples){const t=p.s/length,f=.65*t+.35*t*t*(3-2*t);p.y=a.y+(b.y-a.y)*f;}
+    const road={id:'phase2-jardim-'+i,a:a.id,b:b.id,kind:'local',name,phase2District:district,character,
+      ...ROAD_TYPES.local,samples,length,markStart:0,markEnd:length};
+    roads.push(road);a.roads.push(road);b.roads.push(road);
+  }
+}
+
 export function createOfficialBasePaths(){
   const {nodes,edges}=coastalGraph();
   const roads=edges.map((e,i)=>{
@@ -580,6 +649,7 @@ export function createOfficialBasePaths(){
   addResidentialStreet(nodes,roads);
   addSuburb(nodes,roads);
   addHillside(nodes,roads);
+  addJardimFlores(nodes,roads);
   return {nodes,roads};
 }
 export function createOfficialNetwork(){
@@ -824,7 +894,7 @@ export function createOfficialNetwork(){
   }
   for(const node of nodes){
     if(node.roundabout||node.residentialJunction||node.roads.length<3||node.roads.some(r=>r.kind==='neighborhood'))continue;
-    const signalized=!node.infill||node.roads.some(r=>r.kind==='avenue');
+    const signalized=(!node.infill&&!node.phase2District)||node.roads.some(r=>r.kind==='avenue');
     const atNode=[];
     for(const road of node.roads){
       const dir=road.a===node.id?1:-1;
@@ -872,7 +942,8 @@ export function createOfficialNetwork(){
   const trafficJunctions=[];
   for(const node of nodes.filter(n=>n.residentialJunction)){
     const {road:main,s}=node.residentialJunction;
-    let gap=Math.max(node.suburb?10:13,main.width/2+4);
+    const minor=node.suburb||!!node.phase2District&&main.kind==='local';
+    let gap=Math.max(minor?10:13,main.width/2+4);
     // Keep the entire zebra beyond the actual corner geometry, including
     // the long inside corner where the local road meets the diagonal.
     while(gap<40&&![1,-1].every(dir=>[0,2.5,5.1].every(d=>
@@ -880,9 +951,9 @@ export function createOfficialNetwork(){
     (main.junctionGaps??=[]).push([s-gap,s+gap]);
     trafficJunctions.push({nodeId:node.id,roadId:main.id,s,gap});
     const arms=[{road:main,dir:1,stop:s-gap,group:'main'},{road:main,dir:-1,stop:s+gap,group:'main'}];
-    for(const road of node.roads.filter(r=>r.residentialStreet||r.suburb)){
+    for(const road of node.roads.filter(r=>r.residentialStreet||r.suburb||r.phase2District)){
       const start=road.a===node.id,dir=start?-1:1;
-      let d=main.width/2+(node.suburb?6:10);
+      let d=main.width/2+(minor?6:10);
       const station=distance=>start?distance:road.length-distance;
       while(d<40&&![0,2.5,5.1].every(off=>checkClear(asphalt,road,station(d-off))))d+=1;
       const stop=station(d);
@@ -890,7 +961,7 @@ export function createOfficialNetwork(){
       arms.push({road,dir,stop,group:'local'});
     }
     const groups=['main','local'].map(g=>node.id+':'+g);
-    if(!node.suburb)plans.push({id:node.id,groups,offset:node.id*6});
+    if(!minor)plans.push({id:node.id,groups,offset:node.id*6});
     for(const {road,dir,stop,group} of arms){
       const p=pointAtRoad(road,stop),half=road.width/2,groupId=node.id+':'+group;
       const line=stop+dir*1.2,inner=road.kind==='avenue'?ISLAND+.15:.15;
@@ -903,12 +974,12 @@ export function createOfficialNetwork(){
       const cp=pointAtRoad(road,cross);
       for(const side of [-1,1])addCurbCut(crossings,across(cp,side*(half+road.sidewalk/2)),cp,1.5,road.sidewalk/2+.65);
       let signal;
-      for(let m=.7;!node.suburb&&m<road.sidewalk+1;m+=.4){
+      for(let m=.7;!minor&&m<road.sidewalk+1;m+=.4){
         const q=across(p,dir*(half+m));
         // As lentes apontam contra o sentido de circulação, para o motorista.
         if(!covered(asphalt,q.x,q.z)){signal={...q,ox:-p.tx*dir,oz:-p.tz*dir};break;}
       }
-      approaches.push({id:node.id+':'+road.id+':'+dir,nodeId:node.id,road,dir,groupId:node.suburb?null:groupId,signal});
+      approaches.push({id:node.id+':'+road.id+':'+dir,nodeId:node.id,road,dir,groupId:minor?null:groupId,signal});
       if(signal)putPoint(signalIndex,{...signal,nodeId:node.id,groupId});
     }
   }

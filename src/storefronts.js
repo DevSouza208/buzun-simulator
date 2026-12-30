@@ -1,8 +1,8 @@
-import {officialDrivingHeight} from './official-roads.js?v=0.0.176';
+import {officialDrivingHeight} from './official-roads.js?v=0.0.177';
 import * as T from 'three';
-import {shops,SHOP_ATLAS,shopTile,shopUV} from './boulevard.js?v=0.0.176';
+import {shops,SHOP_ATLAS,shopTile,shopUV} from './boulevard.js?v=0.0.177';
 
-import {shopFront,shopKind,shopStyles} from './shop-design.js?v=0.0.176';
+import {shopFront,shopKind,shopStyles} from './shop-design.js?v=0.0.177';
 
 // One atlas for the entire avenue. Each streamed block owns one strip of signs.
 export function signMaterial(){

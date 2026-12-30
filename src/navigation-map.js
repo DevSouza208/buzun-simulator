@@ -1,11 +1,11 @@
-import {AXIS,ISLAND,gardens} from './boulevard.js?v=0.0.176';
-import {mapView,zoomMap,chooseTeleport} from './map-navigation.js?v=0.0.176';
-import {MAP_SIZE,HALF_MAP,OFFICIAL_SPAWNS} from './official-map.js?v=0.0.176';
-import {urbanBaseElevation,urbanZoneAt,ZONES} from './official-urban.js?v=0.0.176';
-import {polygonArea} from './road-surface.js?v=0.0.176';
-import {getPhase2Plan,PHASE2_DISTRICTS,PHASE2_ACCESS_SPAWNS} from './phase2-plan.js?v=0.0.176';
-import {getRoadMapSpawn,pointAtRoad} from './official-roads.js?v=0.0.176';
-import {ROADS,roadLength,sampleRoadRange} from './world.js?v=0.0.176';
+import {AXIS,ISLAND,gardens} from './boulevard.js?v=0.0.177';
+import {mapView,zoomMap,chooseTeleport} from './map-navigation.js?v=0.0.177';
+import {MAP_SIZE,HALF_MAP,OFFICIAL_SPAWNS} from './official-map.js?v=0.0.177';
+import {urbanBaseElevation,urbanZoneAt,ZONES} from './official-urban.js?v=0.0.177';
+import {polygonArea} from './road-surface.js?v=0.0.177';
+import {getPhase2Plan,PHASE2_DISTRICTS,PHASE2_ACCESS_SPAWNS} from './phase2-plan.js?v=0.0.177';
+import {getRoadMapSpawn,pointAtRoad} from './official-roads.js?v=0.0.177';
+import {ROADS,roadLength,sampleRoadRange} from './world.js?v=0.0.177';
 
 const clamp=(v,a,b)=>Math.max(a,Math.min(b,v));
 const cssSize=canvas=>{
@@ -84,11 +84,15 @@ export function bindNavigationMap({official,network,cityIndex,getPlayer,validTel
   const accessPoints=official?PHASE2_ACCESS_SPAWNS.map(p=>({...p,...getRoadMapSpawn(p.id,network)})):[];
   function conceptPaths(){
     if(phasePaths)return phasePaths;
-    const plan=getPhase2Plan(),housing=polygonPath(plan.lots),parks=new Path2D();
-    for(const p of plan.parks){parks.moveTo(p.x+p.rx,p.z);parks.ellipse(p.x,p.z,p.rx,p.rz,0,0,Math.PI*2);}
+    const plan=getPhase2Plan(),built=(x,z)=>z<-59&&z>-475&&x>70&&x<690+z*620/600,
+      housing=polygonPath(plan.lots.filter(l=>!built(l.polygon.reduce((n,p)=>n+p.x,0)/4,l.polygon.reduce((n,p)=>n+p.z,0)/4))),parks=new Path2D();
+    for(const p of plan.parks.filter(p=>!built(p.x,p.z))){parks.moveTo(p.x+p.rx,p.z);parks.ellipse(p.x,p.z,p.rx,p.rz,0,0,Math.PI*2);}
     const streets=['collector','local','stub'].map(kind=>{
       const path=new Path2D();
-      for(const r of plan.roads.filter(r=>r.kind===kind))r.points.forEach((p,i)=>i?path.lineTo(p.x,p.z):path.moveTo(p.x,p.z));
+      for(const r of plan.roads.filter(r=>r.kind===kind)){
+        let connected=false;for(const p of r.points){if(built(p.x,p.z)){connected=false;continue;}
+          if(connected)path.lineTo(p.x,p.z);else path.moveTo(p.x,p.z);connected=true;}
+      }
       return {path,width:kind==='collector'?13:kind==='local'?7.2:5.2};
     });
     return phasePaths={housing,parks,streets};

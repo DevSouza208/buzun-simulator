@@ -17,10 +17,19 @@ test('approved concept persists 261 street segments, 2922 proposed lots and dist
   assert.equal(PHASE2_FRONTAGE.fillResidualFrontageWithWall,true);
   assert.equal(PHASE2_FRONTAGE.allowCurvedLots,true);
 });
-test('future streets remain out of the playable graph; all seven entrances are on existing paved roads',()=>{
+test('only validated Jardim streets enter the graph; all seven entrances are paved',()=>{
   const net=getOfficialNetwork(),lots=beachfrontLots(net),index=createOfficialCityIndex(lots,net);
-  assert.equal(net.roads.length,46);
-  assert.ok(net.roads.every(r=>!r.id.startsWith('phase2')));
+  assert.equal(net.roads.filter(r=>!r.phase2District).length,46);
+  const added=net.roads.filter(r=>r.phase2District==='jardim-flores');
+  assert.equal(added.length,34);
+  assert.ok(net.roads.every(r=>!r.id.startsWith('phase2-road-')));
+  assert.equal(net.trafficJunctions.filter(j=>net.nodes[j.nodeId].phase2District).length,7);
+  assert.ok(lots.filter(l=>l.roadId.startsWith('phase2-jardim-')).length>=500);
+  for(const r of added){
+    assert.equal(r.samples[0].y,net.nodes[r.a].y);
+    assert.equal(r.samples.at(-1).y,net.nodes[r.b].y);
+    for(let i=1;i<r.samples.length;i++)assert.ok(Math.abs(r.samples[i].y-r.samples[i-1].y)/(r.samples[i].s-r.samples[i-1].s)<.14);
+  }
   assert.equal(PHASE2_ACCESS_SPAWNS.length,7);
   for(const entry of PHASE2_ACCESS_SPAWNS){
     assert.equal(readMapSelection('?map=official&spawn='+entry.id).spawn,entry.id);
