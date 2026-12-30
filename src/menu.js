@@ -89,6 +89,23 @@ export function bindMainMenu({onOpen,onClose,canOpen}){
       else{list=cards;if(dy<0&&cards.includes(current)&&Math.abs(current.offsetTop-cards[0].offsetTop)<4){focus(tabs.find(t=>t.getAttribute('aria-pressed')==='true')||tabs[0]);return}}
     }
     if(!list.includes(current)){focus(list[0]);return}
+    if(root===overlay){
+      const routes={
+        continue:{right:'maps',down:'garage'},
+        maps:{left:'continue',down:'settings'},
+        garage:{up:'continue',right:'radio',down:'editor'},
+        radio:{up:'continue',left:'garage',right:'settings',down:'editor'},
+        settings:{up:'maps',left:'radio',down:'reset'},
+        editor:{up:'garage',right:'reset'},
+        reset:{up:'settings',left:'editor'}
+      };
+      const direction=dy?(dy>0?'down':'up'):(dx>0?'right':'left');
+      const target=routes[current.dataset.menuAction]?.[direction];
+      const next=list.find(e=>e.dataset.menuAction===target);
+      if(next){focus(next);return}
+      if(target!=='editor')return;
+      focus(list.find(e=>e.dataset.menuAction==='reset'));return;
+    }
     const r=current.getBoundingClientRect(),x=r.left+r.width/2,y=r.top+r.height/2;
     const candidates=list.filter(e=>e!==current).map(e=>{
       const b=e.getBoundingClientRect(),vx=b.left+b.width/2-x,vy=b.top+b.height/2-y;
