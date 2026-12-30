@@ -857,3 +857,12 @@ body.menu-open .dashboard,body.menu-open .map-hud,body.menu-open .touch,body.men
 @media(min-width:901px){#garage-dialog .garage-list{grid-template-columns:repeat(4,minmax(0,1fr));gap:8px}#garage-dialog .vehicle-card{padding:7px;min-width:0}#garage-dialog .vehicle-thumb{aspect-ratio:220/125}}
 #garage-dialog .vehicle-card[aria-pressed=true]:not(:focus){border-color:#ffffff15;box-shadow:none}
 #garage-dialog .vehicle-card:focus,#garage-dialog #garage-select:focus,#garage-dialog .garage-filter button:focus{outline:2px solid #d2f58c;outline-offset:-2px}
+
+/* Garage: only the focused action is illuminated. */
+#garage-dialog #garage-select{background:#26332b;color:#b8c8bd;border:1px solid #ffffff25;box-shadow:none;outline:none}
+#garage-dialog #garage-select:focus{background:#d2f58c;color:#142422;border-color:#d2f58c;outline:2px solid #d2f58c;outline-offset:2px}
+#garage-dialog .vehicle-card:focus{background:#304a3a;border-color:#d2f58c;outline:2px solid #d2f58c;outline-offset:-2px}
+#garage-dialog .vehicle-card:not(:focus):hover{background:#1b231e}
+#garage-dialog .garage-filter::before,#garage-dialog .garage-filter::after{align-self:center;color:#aab6ae;font-size:12px;border:1px solid #ffffff30;border-radius:4px;padding:3px 6px;flex-shrink:0}
+#garage-dialog .garage-filter::before{content:'L1'}
+#garage-dialog .garage-filter::after{content:'R1'}
