@@ -67,3 +67,10 @@
 - Sem semáforos, zebras ou linha de retenção na confluência; as faixas centrais continuam e o bordo externo abre somente onde a alça encontra o asfalto. Retirada também a travessia semaforizada de meio de quadra demasiado próxima da confluência. Seta e placa de preferência na alça, sem lombada nem parada obrigatória.
 - Grafo NPC permite entrada na avenida apenas no sentido correto; verifica a aproximação do veículo que já circula pela faixa direita antes da confluência. Testes verificam a continuidade, o acesso sem trânsito e a espera quando há veículo mais rápido na avenida.
 - Faltam confirmar a identificação do ponto e a aparência do encaixe no jogo, pois as fotos não contêm coordenadas precisas.
+
+## 0.0.186 — Terrenos e fachadas definidos pela rua
+- Primeira prioridade para a frente sudoeste da Avenida da Luz: reservar lotes com entrada voltada para a avenida antes de distribuir as moradias internas de Jardim das Flores. Casas, sobrados, prédios baixos e algumas vitrines de comércio ocupam o espaço disponível sem apagar os prédios existentes.
+- Nas curvas do Jardim, a fachada usa a corda da borda da calçada; os fundos acompanham os limites e são recortados contra imóveis e área pública. Os terrenos residuais também recebem encaixes menores; somente paredes realmente expostas à rua recebem janelas laterais.
+- Muros seguindo a borda da calçada também no Jardim, com acessos preservados, em vez de unir apenas os fundos das casas. A vegetação aleatória dá lugar a lotes e fechamentos; as áreas verdes planejadas e a quadra do Mirante são preservadas.
+- Passeio longitudinal do Jardim segue a cota viária, sem ondulações impostas pelas entradas; patamares locais ocupam somente a faixa externa e são recortados pelo espaço público, casas e vizinhos. Entradas dos lotes recortados recebem conexão nivelada com o passeio. Não houve alteração de malha viária ou física de direção.
+- Validação geométrica e automatizada; ainda falta percorrer as vistas das imagens no navegador e revisar visualmente as curvas mais agudas.

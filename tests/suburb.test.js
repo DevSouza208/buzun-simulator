@@ -5,7 +5,7 @@ import {getOfficialNetwork,pointAtRoad,getRoadMapSpawn} from '../src/official-ro
 import {beachfrontLots,createOfficialCityIndex,intersectsRoad} from '../src/official-city-layout.js';
 import {buildTrafficGraph} from '../src/npc-traffic.js';
 import {suburbanModels,residentialFacade} from '../src/residential.js';
-import {collidesWithCity} from '../src/city-layout.js';
+import {collidesWithCity,rectangle} from '../src/city-layout.js';
 import {intersectConvex} from '../src/road-surface.js';
 const net=getOfficialNetwork(),lots=beachfrontLots(net),index=createOfficialCityIndex(lots,net);
 test('Vila das Enseadas follows the two rows and three connections in the sketch',()=>{
@@ -97,7 +97,8 @@ test('street pockets bring greenery, seating and snack carts without taking publ
   const pockets=index.streetPockets;
   const original=pockets.filter(p=>!p.roadId?.startsWith('phase2-jardim-'));
   assert.ok(original.length>150&&original.length<500);
-  assert.ok(pockets.length-original.length>50);
+  // Jardim now deliberately uses leftover frontage for houses/walls, not random landscaping.
+  assert.ok(pockets.length>original.length);
   const parts=[...index.siteChunks.values()].flat().filter(p=>p.pocket);
   for(const kind of ['cart','garden','tree','bench','flowers'])assert.ok(pockets.some(p=>p.kind===kind));
   for(const road of net.roads.filter(r=>r.name==='Rua das Oliveiras')){
@@ -136,7 +137,7 @@ test('corner facades have street-facing windows, while shared party walls remain
   const corners=lots.filter(l=>l.model.streetSides);
   const original=corners.filter(l=>!l.roadId.startsWith('phase2-jardim-'));
   assert.ok(original.length>=20&&original.length<60);
-  assert.ok(corners.length-original.length>10);
+  assert.ok(corners.length-original.length+lots.filter(l=>l.model.cornerFaces?.length&&l.roadId.startsWith("phase2-jardim-")).length>10);
   for(const l of corners){
     const parts=[];residentialFacade(l.model,(...args)=>parts.push(args));
     for(const {side,windows} of l.model.streetSides){
@@ -381,4 +382,33 @@ test('street-facing hillside closure follows curb grade and protects building ac
   assert.ok(connected>100,'continuous adjacent sections: '+connected);
   assert.ok(lots.filter(l=>l.model.compactInfill).length>=4);
   assert.ok(index.miranteTrees.some(t=>t.roadId&&t.species==='amoreira'),'upper street tree pockets');
+});
+
+test('Luz and Jardim use curb-first parcels, true corner facades and accessible entrances',()=>{
+  const luz=net.roads.find(r=>r.id==='road-3'),fronts=lots.filter(l=>l.model.avenueFrontage);
+  assert.ok(fronts.length>=50);
+  assert.ok(new Set(fronts.map(l=>l.model.floors)).size>=3);
+  assert.ok(fronts.some(l=>l.model.streetShop));
+  const fitted=lots.filter(l=>l.model.urbanFrontage);
+  assert.ok(fitted.filter(l=>l.roadId.startsWith('phase2-jardim-')).length>200);
+  assert.ok(fitted.filter(l=>l.polygon.length!==4).length>60);
+  for(const l of fitted){
+    assert.ok(!intersectsRoad(l.polygon,net),l.id);
+    assert.equal(index.accessFor(l).length,1,l.id);
+    const door=l.model.entrances[0],[a,b]=l.model.frontSpan;
+    assert.ok(door.x-door.width/2>=a&&door.x+door.width/2<=b);
+    assert.ok(l.collisionParts.some(p=>p.polygon.length===l.polygon.length));
+    if(l.model.cornerFaces){
+      const parts=[];residentialFacade(l.model,(...args)=>parts.push(args));
+      for(const face of l.model.cornerFaces)assert.ok(parts.some(p=>p[7]===1&&p[11]===face.yaw));
+    }
+  }
+  for(const l of fronts){
+    assert.equal(l.roadId,luz.id);assert.equal(l.side,1);
+    const p=pointAtRoad(luz,l.s);
+    assert.ok(Math.sin(l.yaw)*p.tz-Math.cos(l.yaw)*p.tx>.99);
+  }
+  const walls=index.closures.filter(p=>p.streetFrontage&&p.solid&&p.roadId.startsWith('phase2-jardim-'));
+  assert.ok(walls.length>300);
+  assert.ok(walls.every(p=>!intersectsRoad(rectangle(p.x,p.z,p.yaw,p.w,p.d),net)));
 });

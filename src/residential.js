@@ -77,7 +77,7 @@ export const suburbanModels=Array.from({length:12},(_,i)=>{
 // Select by lot identity, not by house kit or render order, so the same
 // tree stays in the same yard after chunk streaming and game reloads.
 export function yardTreeFor(id,model){
-  if(!model.suburban||model.hill||model.width<6||model.floors>2)return null;
+  if(!model.suburban||model.hill||model.irregular||model.width<6||model.floors>2)return null;
   let hash=2166136261;
   for(const c of String(id))hash=Math.imul(hash^c.charCodeAt(0),16777619)>>>0;
   if(hash%100>=15)return null;
@@ -224,12 +224,28 @@ function irregularFacade(m,box){
   box(door.x,1.04,front+.065,door.width,2.05,.055,metal);
   box(door.x+.28,1.04,front+.10,.055,.14,.04,0xb9ad8e);
   box(door.x,.055,front+.04,door.width+.13,.11,.16,trim);
+  if(m.urbanFrontage){
+    const w=b-a,mid=(a+b)/2;
+    box(mid,m.floors*2.9-.12,front+.025,w,.18,.12,m.trim);
+    if(m.streetShop){
+      const left=door.x+.66,right=b-.15,span=right-left,x=(right+left)/2;
+      box(x,1.18,front+.018,span,2.32,.09,trim);
+      box(x,1.22,front+.08,span-.13,2.06,.055,glass,1);
+      for(let j=1;j<Math.ceil(span/1.4);j++)box(left+j*span/Math.ceil(span/1.4),1.22,front+.12,.065,2.06,.045,metal);
+      box(x,2.60,front+.10,span,.40,.19,m.trim);
+    }
+  }
+  for(const face of m.cornerFaces??[])for(let floor=0;floor<m.floors;floor++){
+    const {x,z,yaw,width}=face,y=1.7+floor*2.9,nx=Math.sin(yaw),nz=Math.cos(yaw);
+    box(x+nx*.025,y,z+nz*.025,width,1.1,.10,trim,2,0,"box",0,yaw);
+    box(x+nx*.085,y,z+nz*.085,width-.12,.94,.05,glass,1,0,"box",0,yaw);
+  }
   for(let floor=0;floor<m.floors;floor++){
     const left=floor?a+.17:door.x+.60,right=b-.17,x=(left+right)/2,w=right-left,y=1.72+floor*2.9;
-    if(w<.58)continue;
+    if(w<.58||m.streetShop&&floor===0)continue;
     box(x,y,front+.02,w,1.10,.10,trim);
     box(x,y,front+.08,w-.12,.93,.045,glass,1);
-    box(x,y,front+.11,.045,.95,.04,metal);
+    for(let j=1;j<Math.max(2,Math.ceil(w/1.5));j++)box(left+j*w/Math.max(2,Math.ceil(w/1.5)),y,front+.11,.045,.95,.04,metal);
     box(x,y-.59,front+.065,w+.06,.10,.18,trim);
   }
 }

@@ -1,11 +1,11 @@
 // Deterministic landscaping on the same road, coastal and lot indices.
 // Only the requested chunk creates any geometry or model instances.
-import {CHUNK_SIZE} from './chunks.js?v=0.0.185';
-import {rectangle} from './city-layout.js?v=0.0.185';
-import {intersectConvex} from './road-surface.js?v=0.0.185';
-import {polyBounds,chunksForBounds,intersectsRoad} from './official-city-layout.js?v=0.0.185';
-import {coastDistance,isOfficialLand} from './official-map.js?v=0.0.185';
-import {urbanZoneAt,isBuildingZone,ZONES} from './official-urban.js?v=0.0.185';
+import {CHUNK_SIZE} from './chunks.js?v=0.0.186';
+import {rectangle} from './city-layout.js?v=0.0.186';
+import {intersectConvex} from './road-surface.js?v=0.0.186';
+import {polyBounds,chunksForBounds,intersectsRoad} from './official-city-layout.js?v=0.0.186';
+import {coastDistance,isOfficialLand} from './official-map.js?v=0.0.186';
+import {urbanZoneAt,isBuildingZone,ZONES} from './official-urban.js?v=0.0.186';
 
 // Avalanche each seed so neighboring cells and model/position rolls are independent.
 function hash(x,z,s=0){
