@@ -5,7 +5,7 @@ import { calmFraming, adjustCameraFraming, bodyMotion, bodyPivotOffset, chaseMot
 import {seafrontMaterials} from './seafront-materials.js?v=0.0.182';
 import {createFrustumCulling} from './frustum-culling.js?v=0.0.182';
 import {bindGraphics,createGraphics} from './graphics.js?v=0.0.182';
-import {bindMainMenu} from './menu.js?v=0.0.185';
+import {bindMainMenu} from './menu.js?v=0.0.186';
 import {createEngineSmoke} from './engine-smoke.js?v=0.0.182';
 import {createCondition,humpAtAxle,immobilize} from './vehicle-condition.js?v=0.0.182';
 import {createImpactAudio} from './impact-audio.js?v=0.0.182';
