@@ -341,3 +341,22 @@ test('Mirante fills irregular roadside parcels with collidable street-facing hom
   const alley=lots.filter(l=>l.roadId==='mirante-viela-alto');
   assert.ok(alley.length>=4&&alley.every(l=>index.accessFor(l).length));
 });
+
+test('terminal homes have different heights, colours and roof styles',()=>{
+  const terminal=lots.filter(l=>l.model.terminalHouse);
+  assert.ok(new Set(terminal.map(l=>l.model.wall)).size>=4);
+  assert.ok(new Set(terminal.map(l=>l.model.floors)).size>=2);
+  assert.ok(new Set(terminal.map(l=>l.model.style%3)).size>=2);
+});
+test('hillside terrain cannot break through the asphalt on curved edges',async()=>{
+  const {officialRoadBase}=await import('../src/official-roads.js');
+  for(const r of net.roads.filter(r=>r.hill&&!r.pedestrian))for(let s=2;s<r.length-2;s+=4){
+    const p=pointAtRoad(r,s);
+    for(const side of [-1,1])for(const d of [0,r.width/2-.025]){
+      const x=p.x-p.tz*d*side,z=p.z+p.tx*d*side;
+      const key=chunkKey(Math.floor(x/CHUNK_SIZE),Math.floor(z/CHUNK_SIZE));
+      if(!net.asphalt.get(key)?.some(e=>pointInConvex(e.polygon,x,z)))continue;
+      assert.ok(officialCityTerrainHeight(x,z,index,net)<=officialRoadBase(x,z,net)-.10);
+    }
+  }
+});

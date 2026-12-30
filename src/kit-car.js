@@ -1,4 +1,4 @@
-import {createSedan} from './sedan.js?v=0.0.181';
+import {createSedan} from './sedan.js?v=0.0.182';
 import * as THREE from 'https://cdn.jsdelivr.net/npm/three@0.180.0/build/three.module.js';
 
 let loaderPromise;
@@ -46,22 +46,18 @@ export async function createKitCar(profile){
   if(frontWheels.length!==2||rollingWheels.length!==4){
     disposeCar(car);throw new Error('Rodas do veículo não encontradas: '+profile.id);
   }
-  // A estrutura das rodas segue diretamente o plano do carro, não o
-  // balanço da carroceria. Copia a transformação dos pais importados
-  // para preservar a escala, orientação e posição originais de cada roda.
+  // Normalize every imported wheel to the same +X axle in car space.
+  // The mesh retains its authored world transform, including a mirrored
+  // or 180-degree rotated GLB parent; steering and rolling live on the pivot.
   car.updateMatrixWorld(true);
   const inverse=new THREE.Matrix4().copy(car.matrixWorld).invert();
-  const mounts=new Map();
-  for(const {object} of rollingWheels){
-    const parent=object.parent;
-    let mount=mounts.get(parent);
-    if(!mount){
-      mount=new THREE.Group();mount.name='wheel-mount';
-      mount.matrix.copy(inverse).multiply(parent.matrixWorld);
-      mount.matrix.decompose(mount.position,mount.quaternion,mount.scale);
-      car.add(mount);mounts.set(parent,mount);
-    }
-    mount.add(object); // preserva a transformação local da roda
+  for(const entry of rollingWheels){
+    const object=entry.object,front=frontWheels.indexOf(object);
+    const pivot=new THREE.Group();pivot.name=object.name+'-pivot';pivot.rotation.order='YXZ';
+    pivot.position.setFromMatrixPosition(object.matrixWorld).applyMatrix4(inverse);
+    car.add(pivot);pivot.updateMatrixWorld(true);pivot.attach(object);
+    entry.object=pivot;
+    if(front>=0)frontWheels[front]=pivot;
   }
   car.userData.shell=shell;car.userData.frontWheels=frontWheels;car.userData.rollingWheels=rollingWheels;
   return car;

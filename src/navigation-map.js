@@ -1,11 +1,11 @@
-import {AXIS,ISLAND,gardens} from './boulevard.js?v=0.0.181';
-import {mapView,zoomMap,chooseTeleport} from './map-navigation.js?v=0.0.181';
-import {MAP_SIZE,HALF_MAP,OFFICIAL_SPAWNS} from './official-map.js?v=0.0.181';
-import {urbanBaseElevation,urbanZoneAt,ZONES} from './official-urban.js?v=0.0.181';
-import {polygonArea} from './road-surface.js?v=0.0.181';
-import {getPhase2Plan,PHASE2_DISTRICTS,PHASE2_ACCESS_SPAWNS} from './phase2-plan.js?v=0.0.181';
-import {getRoadMapSpawn,pointAtRoad} from './official-roads.js?v=0.0.181';
-import {ROADS,roadLength,sampleRoadRange} from './world.js?v=0.0.181';
+import {AXIS,ISLAND,gardens} from './boulevard.js?v=0.0.182';
+import {mapView,zoomMap,chooseTeleport} from './map-navigation.js?v=0.0.182';
+import {MAP_SIZE,HALF_MAP,OFFICIAL_SPAWNS} from './official-map.js?v=0.0.182';
+import {urbanBaseElevation,urbanZoneAt,ZONES} from './official-urban.js?v=0.0.182';
+import {polygonArea} from './road-surface.js?v=0.0.182';
+import {getPhase2Plan,PHASE2_DISTRICTS,PHASE2_ACCESS_SPAWNS} from './phase2-plan.js?v=0.0.182';
+import {getRoadMapSpawn,pointAtRoad} from './official-roads.js?v=0.0.182';
+import {ROADS,roadLength,sampleRoadRange} from './world.js?v=0.0.182';
 
 const clamp=(v,a,b)=>Math.max(a,Math.min(b,v));
 const cssSize=canvas=>{

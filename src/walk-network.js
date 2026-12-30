@@ -1,12 +1,12 @@
-import {hillsideWalks} from './hillside-walks.js?v=0.0.181';
-import {chunkKey,CHUNK_SIZE as N} from './chunks.js?v=0.0.181';
-import {intersectConvex,subtractConvex,polygonArea,pointInConvex} from './road-surface.js?v=0.0.181';
-import {localToWorld} from './city-access.js?v=0.0.181';
-import {coastDistance} from './official-map.js?v=0.0.181';
-import {rectangle} from './city-layout.js?v=0.0.181';
-import {alleyHeight,projection} from './paving.js?v=0.0.181';
-import {CURB,curbHeight} from './curbs.js?v=0.0.181';
-import {isOfficialPaved,PAVEMENT_LIFT,officialRoadBase,cutsAt} from './official-roads.js?v=0.0.181';
+import {hillsideWalks} from './hillside-walks.js?v=0.0.182';
+import {chunkKey,CHUNK_SIZE as N} from './chunks.js?v=0.0.182';
+import {intersectConvex,subtractConvex,polygonArea,pointInConvex} from './road-surface.js?v=0.0.182';
+import {localToWorld} from './city-access.js?v=0.0.182';
+import {coastDistance} from './official-map.js?v=0.0.182';
+import {rectangle} from './city-layout.js?v=0.0.182';
+import {alleyHeight,projection} from './paving.js?v=0.0.182';
+import {CURB,curbHeight} from './curbs.js?v=0.0.182';
+import {isOfficialPaved,PAVEMENT_LIFT,officialRoadBase,cutsAt} from './official-roads.js?v=0.0.182';
 
 const clamp=(v,lo,hi)=>Math.max(lo,Math.min(hi,v));
 const middle=([a,b])=>({x:(a.x+b.x)/2,y:(a.y+b.y)/2,z:(a.z+b.z)/2});

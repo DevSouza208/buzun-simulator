@@ -1,9 +1,9 @@
 // Hillside frontage: a level landing at each house, independent of the
 // continuous street-side curb. Geometry stays in the existing road chunk.
-import {chunkKey,CHUNK_SIZE as N} from './chunks.js?v=0.0.181';
-import {localToWorld} from './city-access.js?v=0.0.181';
-import {rectangle} from './city-layout.js?v=0.0.181';
-import {ribbonPolygons,subtractConvex,intersectConvex,pointInConvex} from './road-surface.js?v=0.0.181';
+import {chunkKey,CHUNK_SIZE as N} from './chunks.js?v=0.0.182';
+import {localToWorld} from './city-access.js?v=0.0.182';
+import {rectangle} from './city-layout.js?v=0.0.182';
+import {ribbonPolygons,subtractConvex,intersectConvex,pointInConvex} from './road-surface.js?v=0.0.182';
 
 export const HILL_CURB_BAND=.65;
 const bounds=p=>({l:Math.min(...p.map(q=>q.x)),r:Math.max(...p.map(q=>q.x)),b:Math.min(...p.map(q=>q.z)),t:Math.max(...p.map(q=>q.z))});

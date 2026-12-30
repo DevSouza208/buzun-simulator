@@ -1,21 +1,21 @@
-import {miranteLandmarks,miranteTargets} from './mirante-landmarks.js?v=0.0.181';
-import {plazaRadius,plazaPoint} from './plaza-roundabout.js?v=0.0.181';
-import {skyline} from './diagonal.js?v=0.0.181';
-import {suburbanModels,yardTreeFor} from './residential.js?v=0.0.181';
-import {shopTerraces} from './shop-design.js?v=0.0.181';
-import {canalDistance} from './canal-avenues.js?v=0.0.181';
-import {siteParts,frontages,towers} from './orla.js?v=0.0.181';
-import {doorLink} from './door-links.js?v=0.0.181';
-import {alleyHeight,projection} from './paving.js?v=0.0.181';
-import {coastDistance,constrainCoast} from './official-map.js?v=0.0.181';
+import {miranteLandmarks,miranteTargets} from './mirante-landmarks.js?v=0.0.182';
+import {plazaRadius,plazaPoint} from './plaza-roundabout.js?v=0.0.182';
+import {skyline} from './diagonal.js?v=0.0.182';
+import {suburbanModels,yardTreeFor} from './residential.js?v=0.0.182';
+import {shopTerraces} from './shop-design.js?v=0.0.182';
+import {canalDistance} from './canal-avenues.js?v=0.0.182';
+import {siteParts,frontages,towers} from './orla.js?v=0.0.182';
+import {doorLink} from './door-links.js?v=0.0.182';
+import {alleyHeight,projection} from './paving.js?v=0.0.182';
+import {coastDistance,constrainCoast} from './official-map.js?v=0.0.182';
 // Fixed metric lots for the authored road network. Low-cost CPU descriptors;
 // buildings, pads and entrances are rendered only in the active chunks.
-import {ORLA_CATALOG as CITY_MODELS} from './orla-catalog.js?v=0.0.181';
-import {rectangle,indexCity} from './city-layout.js?v=0.0.181';
-import {facadeSize,localToWorld} from './city-access.js?v=0.0.181';
-import {addCurbCut,officialDrivingHeight,pointAtRoad,roadTerrainElevation,isOfficialPaved} from './official-roads.js?v=0.0.181';
-import {chunkAt,chunkKey,CHUNK_SIZE} from './chunks.js?v=0.0.181';
-import {intersectConvex,pointInConvex,subtractConvex,polygonArea} from './road-surface.js?v=0.0.181';
+import {ORLA_CATALOG as CITY_MODELS} from './orla-catalog.js?v=0.0.182';
+import {rectangle,indexCity} from './city-layout.js?v=0.0.182';
+import {facadeSize,localToWorld} from './city-access.js?v=0.0.182';
+import {addCurbCut,officialDrivingHeight,officialRoadBase,pointAtRoad,roadTerrainElevation,isOfficialPaved} from './official-roads.js?v=0.0.182';
+import {chunkAt,chunkKey,CHUNK_SIZE} from './chunks.js?v=0.0.182';
+import {intersectConvex,pointInConvex,subtractConvex,polygonArea} from './road-surface.js?v=0.0.182';
 
 export const LOT_RECORD_BYTES=9;
 const PAD_MARGIN=.75,PAD_BLEND=4.5;
@@ -231,8 +231,11 @@ export function beachfrontLots(network,records){
       const pose={x:p.x+p.tx*setback,z:p.z+p.tz*setback,yaw:Math.atan2(-p.tx,-p.tz)};
       const dock={x:p.x+p.tx*(3+road.sidewalk-.25),z:p.z+p.tz*(3+road.sidewalk-.25)};
       const pad=officialDrivingHeight(dock.x,dock.z,network)-.14;
-      const model={...template,width,depth,hill:true,terminalHouse:true,style:4,wall:0xc6b49d,
-        floors:2,height:7.05,lotMargin:.015,entrances:[{x:-width*.29,z:depth/2-.08,width:.95,sill:.02,kind:'pedestrian'}]};
+      const variant=Number(road.id.split('-').at(-1))%6;
+      const floors=[2,1,2,3,1,2][variant];
+      const model={...template,width,depth,hill:true,terminalHouse:true,terminalVariant:variant,
+        style:[4,3,8,1,6,2][variant],wall:[0xc6b49d,0xa6bcb0,0xc38d73,0xb5a9a0,0xe1c79d,0xaabaac][variant],
+        floors,height:floors*2.9+1.25,lotMargin:.015,entrances:[{x:-width*.29,z:depth/2-.08,width:.95,sill:.02,kind:'pedestrian'}]};
       const l=makeOfficialLot(network,{roadIndex,s:road.length,side:1,model,setback,pad,modelIndex:modelIndices.get(model.id),placement:pose},'terminal-'+road.id);
       if(!free(l))continue;
       out.push(l);indexBounds(occupied,polyBounds(l.lotPolygon),l);break;
@@ -496,9 +499,24 @@ function lotElevation(x,z,index,network){
 }
 export function officialCityTerrainHeight(x,z,index,network,support=true){
   const ix=Math.floor(x),iz=Math.floor(z),u=x-ix,v=z-iz;
-  const y=(a,b)=>officialCityElevation(a,b,index,network,support);
-  const a=y(ix,iz),b=y(ix+1,iz),c=y(ix,iz+1);
-  if(u+v<=1)return a+u*(b-a)+v*(c-a);
+  const y=(a,b)=>{
+    const ground=officialCityElevation(a,b,index,network,support);
+    if(!support)return ground;
+    const keys=chunksForBounds({minX:a-1.001,maxX:a+1.001,minZ:b-1.001,maxZ:b+1.001});
+    if(!keys.some(key=>network.asphalt.has(key)))return ground;
+    const deck=officialRoadBase(a,b,network)-.12;
+    if(ground<=deck)return ground;
+    // A road triangle crosses a cell even when its corner is outside the
+    // asphalt. Lower the four surrounding terrain vertices, not just the
+    // vertices classified as road, so no green needle crosses the pavement.
+    const cell=rectangle(a,b,0,2.002,2.002);
+    for(const key of keys)
+      if((network.asphalt.get(key)??[]).some(e=>intersectConvex(cell,e.polygon).length))return deck;
+    return ground;
+  };
+  if(!u&&!v)return y(ix,iz);
+  const b=y(ix+1,iz),c=y(ix,iz+1);
+  if(u+v<=1){const a=y(ix,iz);return a+u*(b-a)+v*(c-a);}
   const d=y(ix+1,iz+1);return d+(1-u)*(c-d)+(1-v)*(b-d);
 }
 // Close the exposed ends of back gardens and service corridors, without

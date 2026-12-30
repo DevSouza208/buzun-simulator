@@ -213,3 +213,28 @@ test('retornos têm sinalização, espaço sem canteiro e carro inteiro livre de
     assert.ok(mesh.asphalt.indices.length&&mesh.asphalt.positions.every(Number.isFinite));
   }
 });
+
+
+test('roundabout arms retain constant road width and all five exits per incoming lane',async()=>{
+  const {pointAtRoad}=await import('../src/official-roads.js');
+  const {pointInConvex}=await import('../src/road-surface.js');
+  const {buildTrafficGraph}=await import('../src/npc-traffic.js');
+  for(const r of network.nodes[3].roads)for(const d of [42,48,55,61]){
+    const p=pointAtRoad(r,r.a===3?d:r.length-d);
+    for(const side of [-1,1]){
+      const at=offset=>({x:p.x-p.tz*offset*side,z:p.z+p.tx*offset*side});
+      const covered=q=>{const c=chunkAt(q.x,q.z);return (network.asphalt.get(chunkKey(c.x,c.z))??[]).some(e=>e.roadId===r.id&&pointInConvex(e.polygon,q.x,q.z));};
+      assert.ok(covered(at(r.width/2-.15)));
+      assert.ok(!covered(at(r.width/2+.15)));
+    }
+  }
+  const graph=buildTrafficGraph(network),lanes=graph.lanes.filter(l=>l.next.some(n=>n.to.roundabout));
+  assert.equal(lanes.length,12);
+  assert.ok(lanes.every(l=>l.next.filter(n=>n.to.roundabout).length===5));
+});
+test('wheel pivot rolls forward around negative X and reverses when backing up',async()=>{
+  const {wheelRollAngle}=await import('../src/vehicle-ground.js');
+  assert.equal(wheelRollAngle(0,.32,.32),-1);
+  assert.equal(wheelRollAngle(0,-.32,.32),1);
+  assert.equal(wheelRollAngle(-1,-.32,.32),0);
+});

@@ -1,18 +1,18 @@
-import {SUBURB} from './suburb.js?v=0.0.181';
-import {LUZ_ROUNDABOUT,ringParts,plazaRadius} from './plaza-roundabout.js?v=0.0.181';
-import {canalDistance} from './canal-avenues.js?v=0.0.181';
-import {EAST} from './diagonal.js?v=0.0.181';
-import {AXIS,LENGTH,ISLAND,LANE,WALK,ENSEADAS_STATION,breaks,gardens,medianReturns} from './boulevard.js?v=0.0.181';
+import {SUBURB} from './suburb.js?v=0.0.182';
+import {LUZ_ROUNDABOUT,ringParts,plazaRadius} from './plaza-roundabout.js?v=0.0.182';
+import {canalDistance} from './canal-avenues.js?v=0.0.182';
+import {EAST} from './diagonal.js?v=0.0.182';
+import {AXIS,LENGTH,ISLAND,LANE,WALK,ENSEADAS_STATION,breaks,gardens,medianReturns} from './boulevard.js?v=0.0.182';
 // Boulevard and beachfront promenade.
 // Independent of WebGL. The index contains only vector geometry, never
 // millions of world cells; fine triangulation is generated per active chunk.
-import {curbHeight,curbWalls} from './curbs.js?v=0.0.181';
-import {coastalGraph,PROMENADE,END} from './orla.js?v=0.0.181';
-import { CHUNK_SIZE, chunkAt,chunkKey } from './chunks.js?v=0.0.181';
-import { MAP_SIZE, HALF_MAP, SEA_LEVEL, OFFICIAL_SPAWNS, officialElevation, officialTerrainHeight, constrainCoast, coastDistance, isOfficialLand, canDriveOfficial, stopAtOfficialBoundary } from './official-map.js?v=0.0.181';
+import {curbHeight,curbWalls} from './curbs.js?v=0.0.182';
+import {coastalGraph,PROMENADE,END} from './orla.js?v=0.0.182';
+import { CHUNK_SIZE, chunkAt,chunkKey } from './chunks.js?v=0.0.182';
+import { MAP_SIZE, HALF_MAP, SEA_LEVEL, OFFICIAL_SPAWNS, officialElevation, officialTerrainHeight, constrainCoast, coastDistance, isOfficialLand, canDriveOfficial, stopAtOfficialBoundary } from './official-map.js?v=0.0.182';
 
-import { urbanBaseElevation,officialDistrictAt } from './official-urban.js?v=0.0.181';
-import { ribbonPolygons,isCovered,pointInConvex,indexFootprints,surfaceTiles,meshFromTiles,intersectConvex,polygonArea,subtractConvex } from './road-surface.js?v=0.0.181';
+import { urbanBaseElevation,officialDistrictAt } from './official-urban.js?v=0.0.182';
+import { ribbonPolygons,isCovered,pointInConvex,indexFootprints,surfaceTiles,meshFromTiles,intersectConvex,polygonArea,subtractConvex } from './road-surface.js?v=0.0.182';
 
 export const ROAD_TYPES=Object.freeze({
   diagonal:{width:21,lanes:3,laneWidth:3.5,sidewalk:7},
@@ -701,18 +701,9 @@ export function createOfficialNetwork(){
           if(start)a=p;else b=p;
         }
       }
-      const flare=p=>{
-        if(!nearPlaza)return 0;
-        const f=clamp((LUZ_ROUNDABOUT.approach-plazaRadius(p.x,p.z))/30,0,1);
-        return 7.5*f*f*(3-2*f);
-      };
-      const ribbon=(left,right,id)=>{
-        const fa=flare(a),fb=flare(b);
-        const polygon=[across(a,left-fa),across(a,right+fa),across(b,right+fb),across(b,left-fb)];
-        if(polygonArea(polygon)<0)polygon.reverse();
-        return {roadId:id,polygon};
-      };
-      const piece=nearPlaza?ribbon(-half,half,road.id):section(a,b,-half,half,road.id),walk=nearPlaza?ribbon(-outer,outer,'sidewalk'):section(a,b,-outer,road.kind==='collector'?half+PROMENADE:outer,'sidewalk');
+      // Avenues retain their regular parallel curbs right up to the ring.
+      // The circle itself supplies the turning space, not a broad funnel.
+      const piece=section(a,b,-half,half,road.id),walk=section(a,b,-outer,road.kind==='collector'?half+PROMENADE:outer,'sidewalk');
       // The diagonal must terminate at the seafront edge of the through
       // road, not protrude into the uninterrupted beach promenade.
       if(road.id==='road-3'&&piece&&b.z> -20){
@@ -764,13 +755,10 @@ export function createOfficialNetwork(){
   for(const radius of [28,32])for(let a=0;a<Math.PI*2;a+=.22)
     ring(paint,radius-.07,radius+.07,'plaza-ring-line',a,Math.min(a+.125,Math.PI*2));
   const plazaNode=nodes[3];
-  const angleGap=(a,b)=>Math.abs(Math.atan2(Math.sin(a-b),Math.cos(a-b)));
-  const armAngles=plazaNode.roads.map(r=>{
-    const p=pointAtRoad(r,r.a===3?36:r.length-36);
-    return Math.atan2(p.z-plazaNode.z,p.x-plazaNode.x);
-  });
   for(let a=0;a<Math.PI*2;a+=.035){
-    if(armAngles.some(t=>angleGap(a,t)<.55))continue;
+    const angle=a+.0175,r=LUZ_ROUNDABOUT.outer-.18;
+    const x=plazaNode.x+Math.cos(angle)*r,z=plazaNode.z+Math.sin(angle)*r;
+    if(covered(asphalt,x,z,'plaza-ring'))continue;
     ring(paint,LUZ_ROUNDABOUT.outer-.25,LUZ_ROUNDABOUT.outer-.13,'plaza-ring-line',a,Math.min(a+.035,Math.PI*2));
   }
   for(const road of plazaNode.roads){

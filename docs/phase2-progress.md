@@ -40,3 +40,10 @@
 - Viela do Alto, exclusiva de pedestres, liga a Travessa do Alto à Ladeira do Sol e recebe pequenas residências voltadas à passagem. Preservadas as duas vielas anteriores, a quadra e sua vegetação planejada.
 - Regra para próximos bairros: lacuna edificável vira casa; fresta sem lote utilizável vira muro; área livre ou passagem só quando planejada. Esquina acompanha o terreno e a guia, não uma grade.
 - Revisão visual das fotos ainda necessária, pois não há coordenadas exatas. Testes verificam sobreposição, rampas, colisão, continuidade viária e ocupação dos cantos; não comprovam ausência absoluta de todas as frestas.
+
+## 0.0.182 — Rodas, pontas de rua e Praça da Luz
+- Rodas do catálogo GLB agora usam pivôs alinhados ao eixo +X do carro, preservando o modelo importado; o deslocamento positivo gira o pneu no sentido físico correto, e o negativo inverte.
+- Casas terminais do Mirante recebem números de andares, cores e tipos de cobertura distintos, sem modificar as pontas retas e acessos existentes.
+- Terreno visual junto às ruas é rebaixado sob o plano da pista em todos os vértices da célula que toca o asfalto, evitando pontas de grama vindas da interpolação da encosta.
+- Praça da Luz: retirado o alargamento em funil das cinco entradas. A largura típica da avenida segue em linha reta até a interseção com o anel de três faixas; a linha externa do anel interrompe-se nas aberturas reais. As cinco saídas continuam disponíveis por faixa de entrada no grafo de tráfego.
+- Revisar visualmente a anomalia exata da foto e a rotação dos modelos no navegador, que não foram reproduzidas por coordenada ou captura ao vivo.

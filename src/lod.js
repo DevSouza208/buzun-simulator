@@ -1,6 +1,6 @@
 // Render-only LOD. World coordinates and collision geometry never change.
 // Distance is measured to the chunk's closest edge, not its centre.
-import {CHUNK_SIZE} from './chunks.js?v=0.0.181';
+import {CHUNK_SIZE} from './chunks.js?v=0.0.182';
 export const LOD_NEAR=64,LOD_FAR=128,LOD_HYSTERESIS=12;
 export function chunkDistance(cx,cz,x,z){
   const left=cx*CHUNK_SIZE,top=cz*CHUNK_SIZE;

@@ -1,5 +1,5 @@
 // Geometria do veículo visual: eixos e rodas do modelo original, em metros.
-import { WHEELBASE, TRACK_WIDTH } from './driving.js?v=0.0.181';
+import { WHEELBASE, TRACK_WIDTH } from './driving.js?v=0.0.182';
 
 // Uma amostra por roda: plano médio, aclive longitudinal e inclinação lateral.
 // A renderização usa essas inclinações para alinhar o carro à superfície.
@@ -22,3 +22,9 @@ export function sampleVehicleGround(state, heightAt) {
 
 
 
+
+// All wheel pivots have +X axles and the car faces -Z. For positive travel
+// the contact patch must move toward +Z relative to the hub (no slip).
+export function wheelRollAngle(angle,distance,radius){
+  return (angle-distance/Math.max(.01,radius))%(Math.PI*2);
+}
