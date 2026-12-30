@@ -160,9 +160,9 @@ export function bindMainMenu({onOpen,onClose,canOpen}){
           else if(el.matches('input[type=range],select'))adjusting=adjusting===el?null:el;
           else if(el.matches('input:not([type=checkbox]):not([type=radio]),textarea'))el.focus();
           else el.click();
-        }else if(edge(4)||edge(5)){
+        }else if(edge(4)||edge(5)||(root.id==='garage-dialog'&&(edge(6)||edge(7)))){
           const tabs=root.id==='garage-dialog'?garageTabs():list.filter(e=>e.matches('[role=tab]'));
-          if(tabs.length){const i=tabs.findIndex(e=>e.getAttribute('aria-selected')==='true');const t=tabs[(i+(edge(5)?1:-1)+tabs.length)%tabs.length];t.click();focus(root.id==='garage-dialog'?garageCards()[0]:t);}
+          if(tabs.length){const i=tabs.findIndex(e=>e.getAttribute(root.id==='garage-dialog'?'aria-pressed':'aria-selected')==='true');const t=tabs[(Math.max(0,i)+(edge(5)||edge(7)?1:-1)+tabs.length)%tabs.length];garageCard=null;t.click();focus(root.id==='garage-dialog'?garageCards()[0]:t);}
         }else{
           const ax=pad.axes[0]??0,ay=pad.axes[1]??0;
           const dx=pressed(14)?-1:pressed(15)?1:Math.abs(ax)>.65&&Math.abs(ax)>=Math.abs(ay)?Math.sign(ax):0;
