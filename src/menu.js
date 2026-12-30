@@ -20,12 +20,12 @@ export function bindMainMenu({onOpen,onClose,canOpen}){
     resetTile.classList.toggle('confirm',confirmReset);
   }
   function show(){
-    if(open||!canOpen())return;
+    if(open||document.querySelector('dialog[open]')||!canOpen())return;
     open=true;confirmReset=false;sync();
     overlay.hidden=false;document.body.classList.add('menu-open');
     home.setAttribute('aria-expanded','true');
     onOpen();
-    requestAnimationFrame(()=>visibleTiles()[0]?.focus());
+    visibleTiles()[0]?.focus();
   }
   function hide(resume=true){
     if(!open)return;
@@ -65,14 +65,33 @@ export function bindMainMenu({onOpen,onClose,canOpen}){
       setTimeout(show,0);
     });
   }
+  const selector='button,input:not([type=hidden]):not([type=file]),select,textarea,[tabindex],[role=button],a[href]';
+  const scope=()=>[...document.querySelectorAll('dialog[open]')].at(-1)||(open?overlay:document.querySelector('#urban-editor:not([hidden])'));
+  const items=root=>root?[...root.querySelectorAll(selector)].filter(e=>!e.matches(':disabled,[aria-disabled=true]')&&!e.closest('[hidden],[inert]')&&e.getClientRects().length&&getComputedStyle(e).visibility==='visible'): [];
+  let marked=null;
+  function focus(el){
+    if(!el)return;
+    if(marked)marked.style.removeProperty('outline');
+    marked=el;el.focus({preventScroll:true});el.style.outline='3px solid #a8dcff';
+    el.scrollIntoView({block:'nearest',inline:'nearest'});
+  }
   function moveFocus(dx,dy){
-    const list=visibleTiles(),current=document.activeElement;
-    const i=Math.max(0,list.indexOf(current));
-    const rects=list.map(t=>t.getBoundingClientRect());
-    const cols=Math.max(1,rects.filter(r=>Math.abs(r.top-rects[0].top)<4).length);
-    let next=i+dx+dy*cols;
-    next=Math.max(0,Math.min(list.length-1,next));
-    list[next]?.focus();
+    const list=items(scope()),current=document.activeElement;
+    if(!list.includes(current)){focus(list[0]);return}
+    const r=current.getBoundingClientRect(),x=r.left+r.width/2,y=r.top+r.height/2;
+    const candidates=list.filter(e=>e!==current).map(e=>{
+      const b=e.getBoundingClientRect(),vx=b.left+b.width/2-x,vy=b.top+b.height/2-y;
+      const along=vx*dx+vy*dy,cross=Math.abs(vx*dy-vy*dx);
+      return {e,along,score:along+cross*3};
+    }).filter(c=>c.along>4).sort((a,b)=>a.score-b.score);
+    focus(candidates[0]?.e);
+  }
+  function back(root){
+    if(root===overlay){hide();return}
+    if(root?.tagName==='DIALOG'){
+      const close=root.querySelector('[id$="-close"]');
+      if(close)close.click();else root.close();
+    }
   }
   document.addEventListener('keydown',event=>{
     if(event.code==='Escape'){
@@ -90,28 +109,49 @@ export function bindMainMenu({onOpen,onClose,canOpen}){
     }
   },true);
   // Gamepad: Start abre/fecha, B volta, A confirma, D-pad/analógico navega.
-  function pollPad(){
+  let previousScope=null,adjusting=null,lastDir='',nextMove=0,connected=false;
+  function pollPad(now){
     const pad=[...(navigator.getGamepads?.()??[])].find(p=>p?.connected);
     if(pad){
       const pressed=i=>!!pad.buttons[i]?.pressed;
-      const edge=i=>pressed(i)&&!padPrev[i];
-      if(edge(9))open?hide():show();
-      else if(open){
-        if(edge(1))hide();
-        else if(edge(0))activate(document.activeElement?.dataset?.menuAction??'continue');
-        else if(edge(14))moveFocus(-1,0);
-        else if(edge(15))moveFocus(1,0);
-        else if(edge(12))moveFocus(0,-1);
-        else if(edge(13))moveFocus(0,1);
-        else{
+      const edge=i=>connected&&pressed(i)&&!padPrev[i];
+      const root=scope();
+      if(root!==previousScope){
+        adjusting=null;lastDir='';previousScope=root;
+        if(marked){marked.style.removeProperty('outline');marked=null}
+        if(root){const list=items(root);focus(list.includes(document.activeElement)?document.activeElement:list[0]);}
+      }else if(edge(9)){if(root)back(root);else show();}
+      else if(root){
+        const list=items(root);
+        if(!list.includes(document.activeElement))focus(list[0]);
+        const el=document.activeElement;
+        if(edge(1)){if(adjusting)adjusting=null;else back(root);}
+        else if(edge(0)&&list.includes(el)){
+          if(el.matches('input[type=range],select'))adjusting=adjusting===el?null:el;
+          else if(el.matches('input:not([type=checkbox]):not([type=radio]),textarea'))el.focus();
+          else el.click();
+        }else if(edge(4)||edge(5)){
+          const tabs=list.filter(e=>e.matches('[role=tab]'));
+          if(tabs.length){const i=tabs.findIndex(e=>e.getAttribute('aria-selected')==='true');const t=tabs[(i+(edge(5)?1:-1)+tabs.length)%tabs.length];t.click();focus(t);}
+        }else{
           const ax=pad.axes[0]??0,ay=pad.axes[1]??0;
-          if(Math.abs(ax)>.65&&!padPrev.ax)moveFocus(Math.sign(ax),0);
-          if(Math.abs(ay)>.65&&!padPrev.ay)moveFocus(0,Math.sign(ay));
-          padPrev.ax=Math.abs(ax)>.65;padPrev.ay=Math.abs(ay)>.65;
+          const dx=pressed(14)?-1:pressed(15)?1:Math.abs(ax)>.65&&Math.abs(ax)>=Math.abs(ay)?Math.sign(ax):0;
+          const dy=pressed(12)?-1:pressed(13)?1:!dx&&Math.abs(ay)>.65?Math.sign(ay):0;
+          const dir=dx+','+dy;
+          if((dx||dy)&&(dir!==lastDir||now>=nextMove)){
+            nextMove=now+(dir!==lastDir?350:130);
+            if(adjusting===el&&el.matches('input[type=range]')){
+              if(dx){if(dx>0)el.stepUp();else el.stepDown();el.dispatchEvent(new Event('input',{bubbles:true}));el.dispatchEvent(new Event('change',{bubbles:true}));}
+            }else if(adjusting===el&&el.matches('select')){
+              el.selectedIndex=Math.max(0,Math.min(el.options.length-1,el.selectedIndex+(dy||dx)));el.dispatchEvent(new Event('change',{bubbles:true}));
+            }else moveFocus(dx,dy);
+          }
+          lastDir=dir;
         }
       }
       for(let i=0;i<pad.buttons.length;i++)padPrev[i]=pressed(i);
-    }
+      connected=true;
+    }else{connected=false;padPrev=[];lastDir='';}
     requestAnimationFrame(pollPad);
   }
   requestAnimationFrame(pollPad);
