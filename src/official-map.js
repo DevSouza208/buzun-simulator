@@ -1,9 +1,10 @@
-import {suburbElevation,hillContains} from './suburb.js?v=0.0.175';
-import {canalDistance,canalX,newAvenueDistance} from './canal-avenues.js?v=0.0.175';
-import {districtRise} from './avenue-grades.js?v=0.0.175';
-import {diagonalDistance} from './diagonal.js?v=0.0.175';
-import {AXIS,LENGTH} from './boulevard.js?v=0.0.175';
-import {places,LEVEL} from './orla.js?v=0.0.175';
+import {suburbElevation,hillContains} from './suburb.js?v=0.0.176';
+import {canalDistance,canalX,newAvenueDistance} from './canal-avenues.js?v=0.0.176';
+import {districtRise} from './avenue-grades.js?v=0.0.176';
+import {diagonalDistance} from './diagonal.js?v=0.0.176';
+import {AXIS,LENGTH} from './boulevard.js?v=0.0.176';
+import {PHASE2_ACCESS_SPAWNS} from './phase2-districts.js?v=0.0.176';
+import {places,LEVEL} from './orla.js?v=0.0.176';
 export const MAP_SIZE=2000,HALF_MAP=1000,SEA_LEVEL=0,HEIGHT_SAMPLE_SPACING=1;
 export const BIOMES=Object.freeze({sea:0,land:1,beach:2,rock:3,mountain:4});
 const smooth=t=>{t=Math.max(0,Math.min(1,t));return t*t*(3-2*t)};
@@ -72,7 +73,7 @@ export function officialColorAt(x,z,y=officialElevation(x,z)){
   const biome=officialBiome(x,z);
   return colors[biome];
 }
-export const OFFICIAL_SPAWNS=Object.freeze(places);
+export const OFFICIAL_SPAWNS=Object.freeze([...places,...PHASE2_ACCESS_SPAWNS]);
 export function getOfficialSpawn(id) {
   const point=OFFICIAL_SPAWNS.find(p=>p.id===id)??OFFICIAL_SPAWNS[0];
   return {x:point.x,z:point.z,yaw:point.yaw,speed:0};

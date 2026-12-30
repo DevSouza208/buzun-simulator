@@ -1,6 +1,6 @@
-import { MAP_SIZE, HALF_MAP, OFFICIAL_SPAWNS, officialElevation, officialColorAt, readMapSelection } from './official-map.js?v=0.0.175';
+import { MAP_SIZE, HALF_MAP, OFFICIAL_SPAWNS, officialElevation, officialColorAt, readMapSelection } from './official-map.js?v=0.0.176';
 
-import {getRoadMapSpawn,getOfficialNetwork} from './official-roads.js?v=0.0.175';
+import {getRoadMapSpawn,getOfficialNetwork} from './official-roads.js?v=0.0.176';
 
 function drawOverview(canvas,spawnId) {
   const ctx=canvas.getContext('2d'),size=canvas.width;
@@ -37,9 +37,13 @@ export function bindMapPicker({selection=readMapSelection(location.search),onOpe
   const button=document.getElementById('map-button'),dialog=document.getElementById('map-dialog');
   const select=document.getElementById('map-spawn'),canvas=document.getElementById('official-overview');
   const close=document.getElementById('map-close'),test=document.getElementById('map-test'),official=document.getElementById('map-official');
+  const openPlaces=document.createElement('optgroup');openPlaces.label='Locais construídos';
+  const phase2=document.createElement('optgroup');phase2.label='Fase 2 · entradas nas vias atuais';
   for(const spawn of OFFICIAL_SPAWNS){
-    const option=document.createElement('option');option.value=spawn.id;option.textContent=spawn.name;select.append(option);
+    const option=document.createElement('option');option.value=spawn.id;option.textContent=spawn.name;
+    (spawn.phase2Access?phase2:openPlaces).append(option);
   }
+  select.append(openPlaces,phase2);
   select.value=selection.spawn;
   document.getElementById('map-current').textContent=selection.id==='official'?'Orla da Enseada':'Zona de teste';
   test.textContent=selection.id==='test'?'Reiniciar zona de teste':'Entrar na zona de teste';

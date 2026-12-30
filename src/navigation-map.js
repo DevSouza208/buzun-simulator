@@ -1,10 +1,11 @@
-import {AXIS,ISLAND,gardens} from './boulevard.js?v=0.0.175';
-import {mapView,zoomMap,chooseTeleport} from './map-navigation.js?v=0.0.175';
-import {MAP_SIZE,HALF_MAP,OFFICIAL_SPAWNS} from './official-map.js?v=0.0.175';
-import {urbanBaseElevation,urbanZoneAt,ZONES} from './official-urban.js?v=0.0.175';
-import {polygonArea} from './road-surface.js?v=0.0.175';
-import {pointAtRoad} from './official-roads.js?v=0.0.175';
-import {ROADS,roadLength,sampleRoadRange} from './world.js?v=0.0.175';
+import {AXIS,ISLAND,gardens} from './boulevard.js?v=0.0.176';
+import {mapView,zoomMap,chooseTeleport} from './map-navigation.js?v=0.0.176';
+import {MAP_SIZE,HALF_MAP,OFFICIAL_SPAWNS} from './official-map.js?v=0.0.176';
+import {urbanBaseElevation,urbanZoneAt,ZONES} from './official-urban.js?v=0.0.176';
+import {polygonArea} from './road-surface.js?v=0.0.176';
+import {getPhase2Plan,PHASE2_DISTRICTS,PHASE2_ACCESS_SPAWNS} from './phase2-plan.js?v=0.0.176';
+import {getRoadMapSpawn,pointAtRoad} from './official-roads.js?v=0.0.176';
+import {ROADS,roadLength,sampleRoadRange} from './world.js?v=0.0.176';
 
 const clamp=(v,a,b)=>Math.max(a,Math.min(b,v));
 const cssSize=canvas=>{
@@ -76,7 +77,22 @@ function mapScale(ctx,w,h,scale){
 export function bindNavigationMap({official,network,cityIndex,getPlayer,validTeleport,onTeleport,onOpen,onClose}){
   const $=id=>document.getElementById(id);
   const mini=$('minimap-canvas'),button=$('minimap-button'),dialog=$('navigation-dialog'),full=$('navigation-canvas'),notice=$('navigation-notice');
-  const title=$('navigation-title');title.textContent=official?'Orla da Enseada':'Zona de teste';
+  const title=$('navigation-title'),phaseButton=$('map-phase2');
+  title.textContent=official?'Orla da Enseada':'Zona de teste';
+  phaseButton.hidden=!official;
+  let phase2=false,phasePaths=null;
+  const accessPoints=official?PHASE2_ACCESS_SPAWNS.map(p=>({...p,...getRoadMapSpawn(p.id,network)})):[];
+  function conceptPaths(){
+    if(phasePaths)return phasePaths;
+    const plan=getPhase2Plan(),housing=polygonPath(plan.lots),parks=new Path2D();
+    for(const p of plan.parks){parks.moveTo(p.x+p.rx,p.z);parks.ellipse(p.x,p.z,p.rx,p.rz,0,0,Math.PI*2);}
+    const streets=['collector','local','stub'].map(kind=>{
+      const path=new Path2D();
+      for(const r of plan.roads.filter(r=>r.kind===kind))r.points.forEach((p,i)=>i?path.lineTo(p.x,p.z):path.moveTo(p.x,p.z));
+      return {path,width:kind==='collector'?13:kind==='local'?7.2:5.2};
+    });
+    return phasePaths={housing,parks,streets};
+  }
   const roads=official?network.roads:ROADS.map(r=>({...r,lanes:1,samples:sampleRoadRange(r,0,roadLength(r),1.5)}));
   const layers=[
     {kind:'neighborhood',width:4.6,fill:'#fffdf9'},
@@ -147,6 +163,13 @@ export function bindNavigationMap({official,network,cityIndex,getPlayer,validTel
       ctx.fillStyle='#a4c795';ctx.fill(parkPath);
       ctx.fillStyle='#769e97';ctx.fill(courtPath);
     }
+    if(official&&phase2&&!small){
+      const plan=conceptPaths();
+      ctx.fillStyle='#b4a591';ctx.fill(plan.housing);
+      ctx.fillStyle='#93bb7c';ctx.fill(plan.parks);
+      for(const r of plan.streets)drawStroke(ctx,r.path,Math.max(r.width+1.6,2/view.scale),'#b4bdb0');
+      for(const r of plan.streets)drawStroke(ctx,r.path,Math.max(r.width,1.4/view.scale),'#f7f4e9');
+    }
     if(official){
       // Actual street polygons, including curved intersections, slip lanes
       // and compact ends. One shared fill covers internal segment seams.
@@ -181,6 +204,15 @@ export function bindNavigationMap({official,network,cityIndex,getPlayer,validTel
       };
       ctx.font='600 12px system-ui';
       if(!small){
+        if(phase2){
+          for(const district of PHASE2_DISTRICTS)drawLabel(district,0);
+          for(const point of accessPoints){
+            const screen=view.toScreen(point.x,point.z);
+            ctx.beginPath();ctx.arc(screen.x,screen.y,5.5,0,Math.PI*2);
+            ctx.fillStyle='#d1ef82';ctx.strokeStyle='#344d43';ctx.lineWidth=1.8;
+            ctx.fill();ctx.stroke();ctx.fillStyle=INK;ctx.strokeStyle='#f9f7f0';ctx.lineWidth=3.5;
+          }
+        }else for(const district of PHASE2_DISTRICTS.filter(d=>d.existing))drawLabel(district,0);
         for(const place of OFFICIAL_SPAWNS.filter(p=>['south','center','east','luz'].includes(p.id)))
           drawLabel(place.id==='luz'&&network.roundabout?{...place,x:network.roundabout.x,z:network.roundabout.z}:place,-10);
         if(view.scale>.4)for(const place of landmarks)drawLabel(place,-9,true);
@@ -210,9 +242,16 @@ export function bindNavigationMap({official,network,cityIndex,getPlayer,validTel
     const p=getPlayer();
     viewState=official?officialMapFit(full.clientWidth,full.clientHeight,p):{x:(p.x+Math.max(-95,Math.min(65,p.x)))/2,z:(p.z+Math.max(-65,Math.min(65,p.z)))/2,span:Math.max(280,Math.abs(p.x)*2.3,Math.abs(p.z)*2.3)};
   }
+  function setPhase2(value){
+    phase2=official&&value;phaseButton.setAttribute('aria-pressed',String(phase2));
+    phaseButton.textContent=phase2?'Mapa atual':'Fase 2';
+    title.textContent=phase2?'Orla da Enseada · Fase 2':official?'Orla da Enseada':'Zona de teste';
+    notice.textContent=phase2?'Planta em planejamento · pontos verdes: acessos já jogáveis.':'Toque ou clique no mapa para teleportar.';
+    drawFull();
+  }
   function open(){
     if(dialog.open)return;
-    onOpen();notice.textContent='Toque ou clique no mapa para teleportar.';dialog.showModal();fit();drawFull();
+    onOpen();dialog.showModal();fit();setPhase2(false);
   }
   function close(){if(dialog.open)dialog.close();}
   function getView(){return mapView(full.clientWidth,full.clientHeight,viewState.x,viewState.z,viewState.span);}
@@ -222,6 +261,13 @@ export function bindNavigationMap({official,network,cityIndex,getPlayer,validTel
   }
   function recenter(){const p=getPlayer();viewState={x:p.x,z:p.z,span:official?350:130};drawFull();}
   function teleport(sx,sy){
+    if(phase2){
+      const v=getView(),point=accessPoints.find(p=>{const s=v.toScreen(p.x,p.z);return Math.hypot(s.x-sx,s.y-sy)<=15;});
+      if(!point){notice.textContent='Rua planejada, ainda não construída. Escolha um acesso verde.';return;}
+      if(!validTeleport(point)){notice.textContent='Acesso temporariamente bloqueado.';return;}
+      if(onTeleport(point)!==false)close();
+      return;
+    }
     const p=getPlayer(),target=getView().toWorld(sx,sy);
     if(official&&(Math.abs(target.x)>=HALF_MAP||Math.abs(target.z)>=HALF_MAP)){
       notice.textContent='Fora dos limites do mapa.';return;
@@ -267,6 +313,7 @@ export function bindNavigationMap({official,network,cityIndex,getPlayer,validTel
   full.addEventListener('pointercancel',e=>release(e,true));
   full.addEventListener('lostpointercapture',e=>release(e,true));
   full.addEventListener('wheel',e=>{e.preventDefault();const p=coord(e);zoom(Math.exp(-clamp(e.deltaY,-200,200)*.003),p.x,p.y);},{passive:false});
+  phaseButton.addEventListener('click',()=>setPhase2(!phase2));
   button.addEventListener('click',open);$('navigation-close').addEventListener('click',close);
   $('map-zoom-in').addEventListener('click',()=>zoom(1.6));$('map-zoom-out').addEventListener('click',()=>zoom(1/1.6));
   $('map-center-player').addEventListener('click',recenter);$('map-fit').addEventListener('click',()=>{fit();drawFull();});
