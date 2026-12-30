@@ -72,9 +72,10 @@ export function bindMainMenu({onOpen,onClose,canOpen}){
   function focus(el){
     if(!el)return;
     if(marked)marked.style.removeProperty('outline');
-    marked=el;el.focus({preventScroll:true});el.style.outline='3px solid #a8dcff';
+    marked=el;el.focus({preventScroll:true});if(!el.closest('#main-menu'))el.style.outline='2px solid #d2f58c';
     el.scrollIntoView({block:'nearest',inline:'nearest'});
   }
+  for(const tile of tiles)tile.addEventListener('pointermove',()=>{if(open&&document.activeElement!==tile)focus(tile);});
   function moveFocus(dx,dy){
     const list=items(scope()),current=document.activeElement;
     if(!list.includes(current)){focus(list[0]);return}
