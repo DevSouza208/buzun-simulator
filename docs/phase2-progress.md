@@ -26,3 +26,10 @@
 - Lotes estreitos e rasos onde há pouco espaço; casas em desnível com piso inferior parcialmente enterrado, janelas atrás, fundação e terreno cortado na face de jusante. Duas casas transversais têm entradas em duas ruas e cotas diferentes (Rua do Cruzeiro e Travessa das Mangueiras).
 - Levantamento preliminar: 208 lotes nas travessas, contra 89 na versão anterior; 191 casas em desnível na região. A quadra permanece inalterada por solicitação do usuário.
 - Conferir em jogo as vistas exatas, as rampas, os patamares e os pequenos bolsões remanescentes. As fotos não registram as coordenadas precisas; a intervenção segue as regiões indicadas no minimapa.
+
+## 0.0.180 — Vielas e vegetação no entorno da quadra
+- Final reto da Travessa do Ipê fechado por casa de dois pavimentos, lote 7 × 8 m, mantendo corredor lateral de pedestres.
+- Viela do Sol: 111 m, largura 2,15 m, ligação entre Ladeira do Sol e Travessa do Ipê, 34 casas dos dois lados, 18 em desnível com piso inferior parcialmente enterrado.
+- Viela da Quadra: 22 m, largura 1,85 m, acesso pela direita do fim da travessa, portão lateral de 2,2 m com abertura também na colisão. A quadra preserva sua posição, cota, dimensões, pintura e entrada principal.
+- 16 árvores de copa larga em recantos não edificados, 10 inspiradas em amoreiras e 6 em ipês floridos. Troncos têm colisão; passagem, casas e acessos permanecem desobstruídos. Sem coqueiros ou pinheiros nesse conjunto.
+- Vielas têm a superfície de calçada, perfil próprio e aparecem no mapa, sem carros NPC nem teleporte veicular. A passagem é estreita, não se exige acesso de carro. Verificar aparência e continuidade no jogo; as imagens são da 0.0.178.

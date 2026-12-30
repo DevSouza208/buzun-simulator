@@ -1,18 +1,18 @@
-import {SUBURB} from './suburb.js?v=0.0.179';
-import {LUZ_ROUNDABOUT,ringParts,plazaRadius} from './plaza-roundabout.js?v=0.0.179';
-import {canalDistance} from './canal-avenues.js?v=0.0.179';
-import {EAST} from './diagonal.js?v=0.0.179';
-import {AXIS,LENGTH,ISLAND,LANE,WALK,ENSEADAS_STATION,breaks,gardens,medianReturns} from './boulevard.js?v=0.0.179';
+import {SUBURB} from './suburb.js?v=0.0.180';
+import {LUZ_ROUNDABOUT,ringParts,plazaRadius} from './plaza-roundabout.js?v=0.0.180';
+import {canalDistance} from './canal-avenues.js?v=0.0.180';
+import {EAST} from './diagonal.js?v=0.0.180';
+import {AXIS,LENGTH,ISLAND,LANE,WALK,ENSEADAS_STATION,breaks,gardens,medianReturns} from './boulevard.js?v=0.0.180';
 // Boulevard and beachfront promenade.
 // Independent of WebGL. The index contains only vector geometry, never
 // millions of world cells; fine triangulation is generated per active chunk.
-import {curbHeight,curbWalls} from './curbs.js?v=0.0.179';
-import {coastalGraph,PROMENADE,END} from './orla.js?v=0.0.179';
-import { CHUNK_SIZE, chunkAt,chunkKey } from './chunks.js?v=0.0.179';
-import { MAP_SIZE, HALF_MAP, SEA_LEVEL, OFFICIAL_SPAWNS, officialElevation, officialTerrainHeight, constrainCoast, coastDistance, isOfficialLand, canDriveOfficial, stopAtOfficialBoundary } from './official-map.js?v=0.0.179';
+import {curbHeight,curbWalls} from './curbs.js?v=0.0.180';
+import {coastalGraph,PROMENADE,END} from './orla.js?v=0.0.180';
+import { CHUNK_SIZE, chunkAt,chunkKey } from './chunks.js?v=0.0.180';
+import { MAP_SIZE, HALF_MAP, SEA_LEVEL, OFFICIAL_SPAWNS, officialElevation, officialTerrainHeight, constrainCoast, coastDistance, isOfficialLand, canDriveOfficial, stopAtOfficialBoundary } from './official-map.js?v=0.0.180';
 
-import { urbanBaseElevation,officialDistrictAt } from './official-urban.js?v=0.0.179';
-import { ribbonPolygons,isCovered,pointInConvex,indexFootprints,surfaceTiles,meshFromTiles,intersectConvex,polygonArea,subtractConvex } from './road-surface.js?v=0.0.179';
+import { urbanBaseElevation,officialDistrictAt } from './official-urban.js?v=0.0.180';
+import { ribbonPolygons,isCovered,pointInConvex,indexFootprints,surfaceTiles,meshFromTiles,intersectConvex,polygonArea,subtractConvex } from './road-surface.js?v=0.0.180';
 
 export const ROAD_TYPES=Object.freeze({
   diagonal:{width:21,lanes:3,laneWidth:3.5,sidewalk:7},
@@ -265,7 +265,7 @@ function profileGrid(network,x,z){
     if(!shoulder||d<shoulder.d)shoulders.set(source,{d,y});
     shoulderNearest=Math.min(shoulderNearest,d);
     // Keep the original deck algorithm and candidate range unchanged.
-    if(d>outer+28)continue;
+    if(d>outer+(road.pedestrian?4:28))continue;
     const prior=closest.get(source);if(prior&&prior.d<=d)continue;
     closest.set(source,{d,y});nearest=Math.min(nearest,d);
   }
@@ -1069,7 +1069,47 @@ export function createOfficialNetwork(){
     }
   }
   const network={beachfront:true,roundabout:LUZ_ROUNDABOUT,trafficJunctions,crossings,garages:new Map(),nodes,roads,parents,profileIndex,profileCache,asphalt,sidewalk,segments,paint,approaches,plans,signalIndex,lampIndex,bridgeIndex,stopIndex,turnarounds,medianTurnarounds,midblockCrossings};
-  installResidentialHumps(network);installSpeedSigns(network);return network;
+  installResidentialHumps(network);installSpeedSigns(network);
+  // Pedestrian passages use the same surface and terrain grids as sidewalks,
+  // but never participate in the vehicular graph, signs or automatic spawns.
+  const passages=[
+    {id:'mirante-viela-sol',name:'Viela do Sol',width:2.15,homes:true,points:[
+      [-445.6,-240.6,17.65],[-438,-241,18.15],[-427,-239.2,18.7],[-415,-235.8,19.5],
+      [-402,-232.4,20.1],[-391,-230,20.4],[-380,-227.4,20.1],[-367,-224.4,19.4],
+      [-354,-222.9,18.8],[-345,-222.9,18.2],[-337.5,-227.0,18.02]
+    ]},
+    {id:'mirante-viela-quadra',name:'Viela da Quadra',width:1.85,homes:false,points:[
+      [-338.8,-233.15,18.1],[-344.5,-235.2,19.0],[-351,-235.9,20.1],[-357.77,-235.98,21.4],
+      [-360.50,-236.58,22.12]
+    ]}
+  ];
+  network.pedestrianWays=[];
+  for(const way of passages){
+    const samples=smoothSamples(way.points.map(([x,z])=>({x,z}))),length=samples.at(-1).s;
+    // Project each sample onto its closest authored height segment.
+    for(const p of samples){
+      let best=Infinity;
+      for(let i=1;i<way.points.length;i++){
+        const [x,z,y]=way.points[i-1],[u,v,h]=way.points[i],dx=u-x,dz=v-z;
+        const t=clamp(((p.x-x)*dx+(p.z-z)*dz)/(dx*dx+dz*dz),0,1);
+        const d=Math.hypot(p.x-x-t*dx,p.z-z-t*dz);
+        if(d<best){best=d;p.y=y+(h-y)*t;}
+      }
+    }
+    const a={id:nodes.length,...samples[0],roads:[],pedestrian:true},b={id:nodes.length+1,...samples.at(-1),roads:[],pedestrian:true};
+    const road={...way,a:a.id,b:b.id,kind:'pedestrian',hill:true,hillInfill:true,infill:true,pedestrian:true,
+      samples,length,sidewalk:0,lanes:1,markStart:0,markEnd:length};
+    nodes.push(a,b);a.roads.push(road);b.roads.push(road);roads.push(road);network.pedestrianWays.push(road);
+    for(let i=1;i<samples.length;i++){
+      const a=samples[i-1],b=samples[i],r=way.width/2,margin=r+58;
+      const walk=section(a,b,-r,r,way.id);
+      if(!walk)continue;
+      put(sidewalk,walk);put(segments,{road,a,b,polygon:walk.polygon},walk.polygon);
+      put(profileIndex,{road,a,b},[{x:Math.min(a.x,b.x)-margin,z:Math.min(a.z,b.z)-margin},{x:Math.max(a.x,b.x)+margin,z:Math.max(a.z,b.z)+margin}]);
+    }
+  }
+  profileCache.clear();
+  return network;
 }
 
 let cached=null;

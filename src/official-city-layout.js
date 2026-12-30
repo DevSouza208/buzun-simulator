@@ -1,21 +1,21 @@
-import {miranteLandmarks,miranteTargets} from './mirante-landmarks.js?v=0.0.179';
-import {plazaRadius,plazaPoint} from './plaza-roundabout.js?v=0.0.179';
-import {skyline} from './diagonal.js?v=0.0.179';
-import {suburbanModels,yardTreeFor} from './residential.js?v=0.0.179';
-import {shopTerraces} from './shop-design.js?v=0.0.179';
-import {canalDistance} from './canal-avenues.js?v=0.0.179';
-import {siteParts,frontages,towers} from './orla.js?v=0.0.179';
-import {doorLink} from './door-links.js?v=0.0.179';
-import {alleyHeight,projection} from './paving.js?v=0.0.179';
-import {coastDistance,constrainCoast} from './official-map.js?v=0.0.179';
+import {miranteLandmarks,miranteTargets} from './mirante-landmarks.js?v=0.0.180';
+import {plazaRadius,plazaPoint} from './plaza-roundabout.js?v=0.0.180';
+import {skyline} from './diagonal.js?v=0.0.180';
+import {suburbanModels,yardTreeFor} from './residential.js?v=0.0.180';
+import {shopTerraces} from './shop-design.js?v=0.0.180';
+import {canalDistance} from './canal-avenues.js?v=0.0.180';
+import {siteParts,frontages,towers} from './orla.js?v=0.0.180';
+import {doorLink} from './door-links.js?v=0.0.180';
+import {alleyHeight,projection} from './paving.js?v=0.0.180';
+import {coastDistance,constrainCoast} from './official-map.js?v=0.0.180';
 // Fixed metric lots for the authored road network. Low-cost CPU descriptors;
 // buildings, pads and entrances are rendered only in the active chunks.
-import {ORLA_CATALOG as CITY_MODELS} from './orla-catalog.js?v=0.0.179';
-import {rectangle,indexCity} from './city-layout.js?v=0.0.179';
-import {facadeSize,localToWorld} from './city-access.js?v=0.0.179';
-import {addCurbCut,officialDrivingHeight,pointAtRoad,roadTerrainElevation,isOfficialPaved} from './official-roads.js?v=0.0.179';
-import {chunkAt,chunkKey,CHUNK_SIZE} from './chunks.js?v=0.0.179';
-import {intersectConvex,pointInConvex} from './road-surface.js?v=0.0.179';
+import {ORLA_CATALOG as CITY_MODELS} from './orla-catalog.js?v=0.0.180';
+import {rectangle,indexCity} from './city-layout.js?v=0.0.180';
+import {facadeSize,localToWorld} from './city-access.js?v=0.0.180';
+import {addCurbCut,officialDrivingHeight,pointAtRoad,roadTerrainElevation,isOfficialPaved} from './official-roads.js?v=0.0.180';
+import {chunkAt,chunkKey,CHUNK_SIZE} from './chunks.js?v=0.0.180';
+import {intersectConvex,pointInConvex} from './road-surface.js?v=0.0.180';
 
 export const LOT_RECORD_BYTES=9;
 const PAD_MARGIN=.75,PAD_BLEND=4.5;
@@ -197,7 +197,7 @@ export function beachfrontLots(network,records){
     !chunksForBounds(polyBounds(lot.lotPolygon)).some(key=>(occupied.get(key)??[]).some(q=>intersectConvex(lot.lotPolygon,q.lotPolygon).length));
   // Through-lots where upper and lower streets almost meet: a single
   // hillside dwelling with a doorway at each street's level.
-  for(const road of network.roads.filter(r=>r.hillInfill&&r.id!=='mirante-infill-2'||r.hill&&!r.hillInfill&&r.samples.some(p=>p.x<-440))){
+  for(const road of network.roads.filter(r=>r.hillInfill&&!r.pedestrian&&r.id!=='mirante-infill-2'||r.hill&&!r.hillInfill&&r.samples.some(p=>p.x<-440))){
     const roadIndex=network.roads.indexOf(road),edge=road.width/2+road.sidewalk;
     let placed=false;
     for(let s=12;s<road.length-9&&!placed;s+=2)for(const side of [-1,1]){
@@ -224,7 +224,7 @@ export function beachfrontLots(network,records){
       }
     }
   }
-  for(const road of network.roads.filter(r=>r.hillInfill&&r.id!=='mirante-infill-2')){
+  for(const road of network.roads.filter(r=>r.hillInfill&&!r.pedestrian)){
     const roadIndex=network.roads.indexOf(road),p=pointAtRoad(road,road.length),template=suburbanModels[3];
     for(const [width,depth] of [[8.2,9],[7,8],[5.2,6],[4.2,5]]){
       const setback=3+road.sidewalk+.18+depth/2;
@@ -238,7 +238,7 @@ export function beachfrontLots(network,records){
       out.push(l);indexBounds(occupied,polyBounds(l.lotPolygon),l);break;
     }
   }
-  const streets=network.roads.filter(r=>r.residentialStreet||r.suburb||r.hill||r.phase2District).sort((a,b)=>Number(b.id==='mirante-infill-5')-Number(a.id==='mirante-infill-5')||Number(!!b.hillInfill)-Number(!!a.hillInfill));
+  const streets=network.roads.filter(r=>(r.residentialStreet||r.suburb||r.hill||r.phase2District)&&(!r.pedestrian||r.homes)).sort((a,b)=>Number(!!b.pedestrian)-Number(!!a.pedestrian)||Number(b.id==='mirante-infill-5')-Number(a.id==='mirante-infill-5')||Number(!!b.hillInfill)-Number(!!a.hillInfill));
   for(const road of streets){
     const roadIndex=network.roads.indexOf(road);
     for(const side of [-1,1]){
@@ -248,14 +248,15 @@ export function beachfrontLots(network,records){
       while(s+3.8<road.length-.25){
         const template=suburbanModels[(i+roadIndex*3+(side>0?5:0))%suburbanModels.length];
         let selected;
-        const preferred=Math.min(road.hill?[4.8,5.5,6.2,4.4,5.1][(i+roadIndex)%5]:road.character==='jardim'?[8.4,9.6,7.5,10][i%4]:road.character==='popular'?[5.2,6,6.8,5.6][i%4]:template.width,road.length-.25-s);
+        const preferred=Math.min(road.pedestrian?[4.2,4.8,3.8,5.2][i%4]:road.hill?[4.8,5.5,6.2,4.4,5.1][(i+roadIndex)%5]:road.character==='jardim'?[8.4,9.6,7.5,10][i%4]:road.character==='popular'?[5.2,6,6.8,5.6][i%4]:template.width,road.length-.25-s);
         const widths=[preferred,Math.min(preferred,5.2),Math.min(preferred,4.2),Math.min(preferred,3.8)];
         for(const width of [...new Set(widths)]){
           if(width<3.8)continue;
           const station=s+width/2,p=pointAtRoad(road,station);
+          if(road.pedestrian&&((p.x>-395&&p.x<-366&&side<0)||(p.x>-355&&side>0)))continue;
           const edge={x:p.x-p.tz*side*(offset+.2),z:p.z+p.tx*side*(offset+.2)};
           if(coastDistance(edge.x,edge.z)<=3||canalDistance(edge.x,edge.z)<=2)continue;
-          const depths=road.hill?[10.5,8.5,7,5.2,4]:road.phase2District?[17,15,12,9,7]:seaSide?[16.65,14,12,9,7]:[19.6,16,12,9,7];
+          const depths=road.pedestrian?[7.4,6,4.4]:road.hill?[10.5,8.5,7,5.2,4]:road.phase2District?[17,15,12,9,7]:seaSide?[16.65,14,12,9,7]:[19.6,16,12,9,7];
           for(const depth of depths){
             const floors=road.hill?(i%17===0?3:i%3===0?2:1):!seaSide&&width>=6&&i%13===0?3:template.floors;
             const model={...template,width,depth,floors,lotMargin:.015,
@@ -672,6 +673,40 @@ export function streetPockets(lots,network,index){
   return {pockets,parts:out};
 }
 
+// Preserve pockets of spontaneous vegetation around the court. No palms,
+// formal planters or conifers: branching trunks and irregular broad crowns.
+function miranteWoodland(lots,network,index){
+  const out=[],trees=[],near=new Map();
+  for(const l of lots)indexBounds(near,l.bounds,l);
+  const query=(map,poly)=>[...new Set(chunksForBounds(polyBounds(poly)).flatMap(k=>map.get(k)??[]))];
+  const occupied=(poly)=>query(near,poly).some(l=>intersectConvex(l.polygon,poly).length)||
+    query(index.collisionChunks,poly).some(l=>intersectConvex(l.polygon,poly).length)||
+    query(index.accessChunks,poly).some(l=>index.accessFor(l).some(a=>a.polygons.some(q=>intersectConvex(q,poly).length)));
+  const rand=(i,j)=>{const t=Math.sin(i*51.17+j*73.91)*43758.5453;return t-Math.floor(t);};
+  for(let z=-264,j=0;z<=-216;z+=3.2,j++)for(let x=-449,i=0;x<=-327;x+=3.2,i++){
+    const px=x+(rand(i,j)-.5)*2.8,pz=z+(rand(j,i+88)-.5)*2.8;
+    if(rand(i+2,j+7)<.34)continue;
+    const poly=rectangle(px,pz,0,2.4,2.4);
+    if(intersectsRoad(poly,network)||occupied(poly)||trees.some(t=>Math.hypot(t.x-px,t.z-pz)<3.6))continue;
+    // Keep the gate's sight line and the doorstep of the terminal house clear.
+    if(px>-362&&px<-338&&pz>-240&&pz<-227)continue;
+    const species=rand(i+5,j+9)<.23?'ipe':'amoreira',s=.8+rand(i+9,j)*.48,h=3.4*s;
+    const base=officialCityTerrainHeight(px,pz,index,network,false);
+    const tree={id:'mirante-arvore-'+trees.length,x:px,z:pz,species,polygon:poly};
+    trees.push(tree);
+    const part=(shape,x,z,w,h,d,y,color,solid=false,yaw=0)=>out.push({shape,x,z,w,h,d,y,color,solid,yaw,angle:0,base,kind:'mirante-woodland',treeId:tree.id,species});
+    part('round',px,pz,.32*s,h,.32*s,0,0x795744,true);
+    // Multiple overlapping, differently sized low-poly crown lobes.
+    const palette=species==='ipe'?[0xcaa33b,0xeacb4b,0xf0d56b,0x6c8948]:[0x3d6d40,0x507f44,0x72944b,0x345e3b];
+    for(let k=0;k<5;k++){
+      const a=rand(i+k,j+13)*Math.PI*2,r=k?(.7+rand(j+k,i)*.65)*s:0;
+      const size=(k?2.3:3.15)*s*(.85+rand(i,j+k)*.22);
+      part('crown',px+Math.cos(a)*r,pz+Math.sin(a)*r,size,2.0*s,size*.95,h-.45*s+(k%2)*.5*s,palette[k%4]);
+    }
+  }
+  return {trees,parts:out};
+}
+
 export function createOfficialCityIndex(lots,network,target={}){
   const index=Object.assign(target,indexCity(lots)),padChunks=new Map(),cache=new Map();
   index.padChunks=padChunks;
@@ -746,6 +781,18 @@ export function createOfficialCityIndex(lots,network,target={}){
   const decoration=network.beachfront?streetPockets(lots,network,index):{pockets:[],parts:[]};
   index.streetPockets=decoration.pockets;
   for(const part of decoration.parts){
+    const c=chunkAt(part.x,part.z),key=chunkKey(c.x,c.z);
+    if(!index.siteChunks.has(key))index.siteChunks.set(key,[]);
+    index.siteChunks.get(key).push(part);
+    if(part.solid){
+      const polygon=rectangle(part.x,part.z,part.yaw,part.w,part.d),bounds=polyBounds(polygon);
+      indexBounds(index.collisionChunks,bounds,{...part,width:part.w,depth:part.d,polygon,bounds});
+    }
+  }
+  cache.clear();
+  const woodland=network.beachfront?miranteWoodland(lots,network,index):{trees:[],parts:[]};
+  index.miranteTrees=woodland.trees;
+  for(const part of woodland.parts){
     const c=chunkAt(part.x,part.z),key=chunkKey(c.x,c.z);
     if(!index.siteChunks.has(key))index.siteChunks.set(key,[]);
     index.siteChunks.get(key).push(part);

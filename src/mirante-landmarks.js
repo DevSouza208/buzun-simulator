@@ -8,7 +8,7 @@ const make=(id,name,kind,width,depth,height,wall,trim,sign,extra={})=>({
 export const miranteLandmarks=[
   make('quadra','Quadra do Mirante','court',30,20,4.4,0x71877e,0x3d6458,
     {title:'QUADRA DO MIRANTE',subtitle:'ESPORTE E COMUNIDADE',x:0,y:2.55,z:10.03,width:5.4,height:.64},
-    {collisionRects:[[0,-9.88,30,.24],[-14.88,0,.24,20],[14.88,0,.24,20],[-8,9.88,13.8,.24],[8,9.88,13.8,.24]]}),
+    {collisionRects:[[0,-9.88,30,.24],[-14.88,-8.55,.24,2.9],[-14.88,2.55,.24,14.9],[14.88,0,.24,20],[-8,9.88,13.8,.24],[8,9.88,13.8,.24]]}),
   make('capela','Capela São José','chapel',9.6,13,8.5,0xf2e4cd,0x7193ad,
     {title:'CAPELA SÃO JOSÉ',subtitle:'COMUNIDADE DO MIRANTE',x:0,y:3.55,z:6.57,width:6.6,height:.66}),
   make('bar','Bar do Zé','bar',7.8,10,4.8,0xd6b383,0x3e7459,
@@ -46,10 +46,21 @@ export function miranteFacade(m,box){
       line(x-side*3,0,.10,7);
       for(const z of [-3.5,3.5])line(x-side*1.5,z,3,.10);
       // Low masonry with metal rail and mesh bars, in instanced geometry.
-      box(side*(w/2-.12),.32,0,.24,.64,d,0xa3a092);
-      for(let i=0;i<=10;i++)box(side*(w/2-.12),2.13,-f+i*d/10,.075,3.08,.075,0x334e49);
-      for(const y of [1.1,2.35,3.65])box(side*(w/2-.12),y,0,.065,.055,d,0x334e49);
-      for(let i=0;i<=20;i++)box(side*(w/2-.12),2.05,-f+i*d/20,.026,2.8,.026,0x71877e);
+      const railX=side*(w/2-.12),sections=side<0?[[-8.55,2.9],[2.55,14.9]]:[[0,d]];
+      for(const [z,span] of sections){
+        box(railX,.32,z,.24,.64,span,0xa3a092);
+        for(let i=0;i<=Math.ceil(span);i++)box(railX,2.13,z-span/2+i*span/Math.ceil(span),.065,3.08,.065,0x334e49);
+        for(const y of [1.1,2.35,3.65])box(railX,y,z,.065,.055,span,0x334e49);
+      }
+      if(side<0){
+        // Open pedestrian gate, matching the collision gap. Two jambs and
+        // an overhead crossbar, with an inward-folded metal leaf.
+        for(const z of [-7.1,-4.9])box(railX,1.25,z,.14,2.5,.14,0x334e49);
+        box(railX,2.52,-6,.14,.14,2.35,0x334e49);
+        box(-15.13,.055,-6,.56,.11,2.10,0xa7a89a);
+        for(let i=0;i<7;i++)box(railX+.14+i*.24,1.16,-7.1,.045,2.2,.045,0x49635a);
+        box(railX+.82,2.22,-7.1,1.65,.055,.065,0x49635a);
+      }
     }
     for(const z of [-f+.12,f-.12]){
       const spans=z<0?[[0,w]]:[[-8,13.8],[8,13.8]];

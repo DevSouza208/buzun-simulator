@@ -17,6 +17,7 @@ export function chooseTeleport({x,z,yaw=0,roads=[],valid,maxRoadOffset=5}){
   if(!Number.isFinite(x)||!Number.isFinite(z))return null;
   const candidates=[];
   for(const road of roads){
+    if(road.pedestrian)continue;
     const half=road.width/2,offset=half-(road.laneWidth??half/(road.lanes??1))/2;
     for(let i=1;i<road.samples.length;i++){
       const a=road.samples[i-1],b=road.samples[i],dx=b.x-a.x,dz=b.z-a.z,len=Math.hypot(dx,dz);
@@ -36,3 +37,4 @@ export function chooseTeleport({x,z,yaw=0,roads=[],valid,maxRoadOffset=5}){
   const exact={x,z,yaw};
   return valid(exact)?exact:null;
 }
+

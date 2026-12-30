@@ -149,7 +149,7 @@ test('corner facades have street-facing windows, while shared party walls remain
 });
 
 test('Morro do Mirante has a connected, narrow, curved street network and stepped affordable homes',()=>{
-  const roads=net.roads.filter(r=>r.hill),homes=lots.filter(l=>l.model.hill);
+  const roads=net.roads.filter(r=>r.hill&&!r.pedestrian),homes=lots.filter(l=>l.model.hill);
   assert.equal(roads.filter(r=>!r.hillInfill).length,19);
   assert.equal(roads.filter(r=>r.hillInfill).length,6);
   assert.ok(roads.every(r=>r.width===4.6&&r.sidewalk===1.4&&r.lanes===1));
@@ -274,7 +274,7 @@ test('Ipês has a denser mixed-use commercial approach without occupying the roa
 });
 
 test('Mirante infill creates inhabited narrow dead-end streets with straight ends',()=>{
-  const roads=net.roads.filter(r=>r.hillInfill),graph=buildTrafficGraph(net);
+  const roads=net.roads.filter(r=>r.hillInfill&&!r.pedestrian),graph=buildTrafficGraph(net);
   assert.equal(roads.length,6);
   for(const r of roads){
     const start=net.nodes[r.a],end=net.nodes[r.b];
@@ -307,4 +307,26 @@ test('Mirante preserves court and fills slopes with split-level and terminal hou
     const parts=[];residentialFacade(l.model,(...args)=>parts.push(args));
     assert.ok(parts.some(p=>p[1]<0&&p[6]===0x405761));
   }
+});
+
+
+test('Mirante pedestrian alleys join streets and court without vehicular asphalt; woodland preserves accesses',()=>{
+  const court=lots.find(l=>l.model.landmark==='court'),ways=net.pedestrianWays;
+  assert.equal(ways.length,2);
+  const gate=localToWorld(court,-court.width/2+.12,-6),path=ways.find(r=>r.id==='mirante-viela-quadra');
+  assert.ok(!court.collisionParts.some(p=>pointInConvex(p.polygon,gate.x,gate.z)));
+  assert.ok(Math.hypot(path.samples.at(-1).x-gate.x,path.samples.at(-1).z-gate.z)<.6);
+  assert.ok(lots.some(l=>l.roadId==='mirante-infill-2'&&l.model.terminalHouse));
+  const homes=lots.filter(l=>l.roadId==='mirante-viela-sol');
+  assert.ok(homes.filter(l=>l.side===1).length>=8&&homes.filter(l=>l.side===-1).length>=8);
+  assert.ok(homes.some(l=>l.model.splitLevel));
+  for(const l of homes)assert.ok(index.accessFor(l).length);
+  for(const r of ways){
+    const p=pointAtRoad(r,r.length*.5),key=chunkKey(Math.floor(p.x/CHUNK_SIZE),Math.floor(p.z/CHUNK_SIZE));
+    assert.ok(net.sidewalk.get(key).some(e=>pointInConvex(e.polygon,p.x,p.z)));
+    assert.ok(!net.asphalt.get(key)?.some(e=>pointInConvex(e.polygon,p.x,p.z)));
+  }
+  assert.ok(index.miranteTrees.length>=10);
+  assert.ok(index.miranteTrees.some(t=>t.species==='ipe')&&index.miranteTrees.some(t=>t.species==='amoreira'));
+  assert.ok(index.miranteTrees.every(t=>!intersectsRoad(t.polygon,net)));
 });
