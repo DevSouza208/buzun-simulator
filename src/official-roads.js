@@ -1,18 +1,18 @@
-import {SUBURB} from './suburb.js?v=0.0.184';
-import {LUZ_ROUNDABOUT,ringParts,plazaRadius} from './plaza-roundabout.js?v=0.0.184';
-import {canalDistance} from './canal-avenues.js?v=0.0.184';
-import {EAST} from './diagonal.js?v=0.0.184';
-import {AXIS,LENGTH,ISLAND,LANE,WALK,ENSEADAS_STATION,breaks,gardens,medianReturns} from './boulevard.js?v=0.0.184';
+import {SUBURB} from './suburb.js?v=0.0.185';
+import {LUZ_ROUNDABOUT,ringParts,plazaRadius} from './plaza-roundabout.js?v=0.0.185';
+import {canalDistance} from './canal-avenues.js?v=0.0.185';
+import {EAST} from './diagonal.js?v=0.0.185';
+import {AXIS,LENGTH,ISLAND,LANE,WALK,ENSEADAS_STATION,breaks,gardens,medianReturns} from './boulevard.js?v=0.0.185';
 // Boulevard and beachfront promenade.
 // Independent of WebGL. The index contains only vector geometry, never
 // millions of world cells; fine triangulation is generated per active chunk.
-import {curbHeight,curbWalls} from './curbs.js?v=0.0.184';
-import {coastalGraph,PROMENADE,END} from './orla.js?v=0.0.184';
-import { CHUNK_SIZE, chunkAt,chunkKey } from './chunks.js?v=0.0.184';
-import { MAP_SIZE, HALF_MAP, SEA_LEVEL, OFFICIAL_SPAWNS, officialElevation, officialTerrainHeight, constrainCoast, coastDistance, isOfficialLand, canDriveOfficial, stopAtOfficialBoundary } from './official-map.js?v=0.0.184';
+import {curbHeight,curbWalls} from './curbs.js?v=0.0.185';
+import {coastalGraph,PROMENADE,END} from './orla.js?v=0.0.185';
+import { CHUNK_SIZE, chunkAt,chunkKey } from './chunks.js?v=0.0.185';
+import { MAP_SIZE, HALF_MAP, SEA_LEVEL, OFFICIAL_SPAWNS, officialElevation, officialTerrainHeight, constrainCoast, coastDistance, isOfficialLand, canDriveOfficial, stopAtOfficialBoundary } from './official-map.js?v=0.0.185';
 
-import { urbanBaseElevation,officialDistrictAt } from './official-urban.js?v=0.0.184';
-import { ribbonPolygons,isCovered,pointInConvex,indexFootprints,surfaceTiles,meshFromTiles,intersectConvex,polygonArea,subtractConvex } from './road-surface.js?v=0.0.184';
+import { urbanBaseElevation,officialDistrictAt } from './official-urban.js?v=0.0.185';
+import { ribbonPolygons,isCovered,pointInConvex,indexFootprints,surfaceTiles,meshFromTiles,intersectConvex,polygonArea,subtractConvex } from './road-surface.js?v=0.0.185';
 
 export const ROAD_TYPES=Object.freeze({
   diagonal:{width:21,lanes:3,laneWidth:3.5,sidewalk:7},
@@ -441,7 +441,7 @@ export function officialRoadSurfaceHeight(x,z,network=getOfficialNetwork()){
 }
 function slipMarkings(road,asphalt,paint,crossings,stopIndex){
   // Only place a pedestrian crossing on the separate branch, not at a merge.
-  for(let s=road.length*.36;s<road.length*.65;s+=2){
+  for(let s=road.length*.36;!road.entranceRamp&&s<road.length*.65;s+=2){
     if(![-3,0,3].every(d=>checkClear(asphalt,road,s+d)))continue;
     const p=pointAtRoad(road,s);
     for(const side of [-1,1])addCurbCut(crossings,across(p,side*(road.width/2+road.sidewalk/2)),p,1.5,road.sidewalk/2+.65);
@@ -458,6 +458,20 @@ function slipMarkings(road,asphalt,paint,crossings,stopIndex){
     const p=pointAtRoad(road,s);
     shape(p,[[-2,-.16],[.55,-.16],[.55,.16],[-2,.16]]);
     shape(p,[[.55,-.80],[2,0],[.55,.80]]);
+  }
+  if(road.entranceRamp){
+    // Yield near the actual merge, not a signal or a full stop.
+    for(let s=road.length-12;s>road.length*.4;s-=1){
+      if(![-1,0,1].every(d=>checkClear(asphalt,road,s+d)))continue;
+      const p=pointAtRoad(road,s),sign=across(p,road.width/2+.85);
+      if(covered(asphalt,sign.x,sign.z))continue;
+      road.yieldS=s;
+      putPoint(stopIndex,{...sign,tx:p.tx,tz:p.tz,roadId:road.id,s,kind:'yield'});
+      for(let v=-road.width/2+.32;v<road.width/2-.32;v+=.62)
+        shape(p,[[-.38,v-.21],[.38,v],[-.38,v+.21]]);
+      break;
+    }
+    return;
   }
   // Stop line before the outer lane merge, with a physical hump further back.
   for(let s=road.length-12;s>road.length*.65;s-=1){
@@ -616,20 +630,42 @@ function addJardimFlores(nodes,roads){
   for(const [i,s] of [[0,61],[1,239],[2,449]])link(at(enseadas,s),grid[0][i],['Rua das Paineiras','Rua do Manacá','Rua das Bromélias'][i],'misto');
   link(at(flores,205),grid[2][0],names[2],'jardim');
   link(at(flores,395),grid[5][0],names[5],'popular');
-  link(grid[1][2],at(luz,luz.length*(1-166/600)),names[1],'misto');
+  // Rua dos Hibiscos is an entry-only ramp. Join the adjacent outbound
+  // lane tangentially (toward Orla), not the opposing carriageway.
+  const mergeS=luz.length*(1-166/600)+22;
+  const target=across(pointAtRoad(luz,mergeS),luz.width/2-luz.laneWidth/2);
+  const rampStart=grid[1][2],rampEnd=node(target.x,target.z,height(luz,mergeS));
+  rampEnd.merge=true;
+  const tangent=pointAtRoad(luz,mergeS);
+  const c1={x:rampStart.x+23,z:rampStart.z+1};
+  const c2={x:target.x-tangent.tx*23,z:target.z-tangent.tz*23};
+  const samples=Array.from({length:41},(_,i)=>{
+    const t=i/40,u=1-t;
+    return {x:u*u*u*rampStart.x+3*u*u*t*c1.x+3*u*t*t*c2.x+t*t*t*target.x,
+      z:u*u*u*rampStart.z+3*u*u*t*c1.z+3*u*t*t*c2.z+t*t*t*target.z};
+  });
+  let rs=0;
+  for(let i=0;i<samples.length;i++){
+    if(i)rs+=distance(samples[i-1],samples[i]);
+    const a=samples[Math.max(0,i-1)],b=samples[Math.min(samples.length-1,i+1)];
+    Object.assign(samples[i],{s:rs,...norm(b.x-a.x,b.z-a.z)});
+  }
+  Object.assign(samples.at(-1),{tx:tangent.tx,tz:tangent.tz});
+  links.push({a:rampStart,b:rampEnd,name:names[1],character:'misto',samples,length:rs,entranceRamp:true,
+    to:{roadId:luz.id,s:mergeS,dir:1}});
   link(grid[4][2],at(luz,luz.length*(1-319/600)),names[4],'popular');
   // Limit grades jointly while keeping every connection to an avenue exact.
   for(let pass=0;pass<30;pass++)for(const {a,b,length} of links){
     const d=b.y-a.y,excess=Math.abs(d)-length*.105;
     if(excess<=0)continue;
-    const sign=Math.sign(d),fixedA=!!a.residentialJunction,fixedB=!!b.residentialJunction;
+    const sign=Math.sign(d),fixedA=!!a.residentialJunction||a.merge,fixedB=!!b.residentialJunction||b.merge;
     if(!fixedA)a.y+=sign*excess*(fixedB?1:.5);
     if(!fixedB)b.y-=sign*excess*(fixedA?1:.5);
   }
-  for(const [i,{a,b,name,character,samples,length}] of links.entries()){
+  for(const [i,{a,b,name,character,samples,length,entranceRamp,to}] of links.entries()){
     for(const p of samples){const t=p.s/length,f=.65*t+.35*t*t*(3-2*t);p.y=a.y+(b.y-a.y)*f;}
-    const road={id:'phase2-jardim-'+i,a:a.id,b:b.id,kind:'local',name,phase2District:district,character,
-      ...ROAD_TYPES.local,samples,length,markStart:0,markEnd:length};
+    const road={id:'phase2-jardim-'+i,a:a.id,b:b.id,kind:entranceRamp?'slip':'local',name,phase2District:district,character,
+      ...(entranceRamp?{...ROAD_TYPES.slip,oneWay:true,entranceRamp:true,to}:ROAD_TYPES.local),samples,length,markStart:0,markEnd:length};
     roads.push(road);a.roads.push(road);b.roads.push(road);
   }
 }
@@ -877,6 +913,7 @@ export function createOfficialNetwork(){
     [11,100,'signal'],
   ];
   function safeAvenueCrossing(road,s){
+    if(roads.some(r=>r.entranceRamp&&r.to.roadId===road.id&&Math.abs(r.to.s-s)<60))return false;
     if(s<Math.max(70,road.markStart+50)||s>Math.min(road.length-70,road.markEnd-50))return false;
     const a=pointAtRoad(road,s-15),b=pointAtRoad(road,s+15);
     if(a.tx*b.tx+a.tz*b.tz<.985)return false;
@@ -914,6 +951,7 @@ export function createOfficialNetwork(){
     const signalized=(!node.infill&&!node.phase2District)||node.roads.some(r=>r.kind==='avenue');
     const atNode=[];
     for(const road of node.roads){
+      if(road.entranceRamp){road.markStart=Math.max(road.markStart,node.radius+1);continue;}
       const dir=road.a===node.id?1:-1;
       const sAt=d=>dir>0?d:road.length-d;
       const max=Math.min(65,road.length*.44);

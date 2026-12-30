@@ -53,7 +53,7 @@ test('Praça da Luz conserva faixas transversais em todas as avenidas, sem trave
   const cuts=[...new Set([...network.crossings.values()].flat())];
   assert.ok(!cuts.some(c=>c.half===4.1&&Math.hypot(c.x-plaza.x,c.z-plaza.z)<70));
   assert.ok(!network.plans.find(p=>p.id===plaza.id));
-  assert.equal([...network.stopIndex.values()].flat().filter(s=>s.kind==='yield').length,5);
+  assert.equal([...network.stopIndex.values()].flat().filter(s=>s.kind==='yield'&&Math.hypot(s.x-plaza.x,s.z-plaza.z)<82).length,5);
 });
 
 
@@ -152,7 +152,7 @@ test('Praça da Luz: três faixas circulares, canteiro, sinalização e prédios
   const {LUZ_ROUNDABOUT,plazaPoint,plazaRadius}=await import('../src/plaza-roundabout.js');
   const {buildTrafficGraph}=await import('../src/npc-traffic.js');
   const asphalt=(x,z)=>{const c=chunkAt(x,z);return (network.asphalt.get(chunkKey(c.x,c.z))??[]).some(e=>pointInConvex(e.polygon,x,z));};
-  assert.equal(network.roads.filter(r=>r.oneWay).length,0);
+  assert.equal(network.roads.filter(r=>r.oneWay&&r.id!=='phase2-jardim-32').length,0);
   assert.equal(network.nodes[3].roads.length,5);
   assert.equal(network.roundabout.lanes,3);
   assert.ok(!asphalt(LUZ_ROUNDABOUT.x,LUZ_ROUNDABOUT.z));

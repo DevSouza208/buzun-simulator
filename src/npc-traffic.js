@@ -1,14 +1,14 @@
-import {plazaArmAngle,plazaTrajectory,LUZ_ROUNDABOUT} from './plaza-roundabout.js?v=0.0.184';
+import {plazaArmAngle,plazaTrajectory,LUZ_ROUNDABOUT} from './plaza-roundabout.js?v=0.0.185';
 // Pure traffic network and bounded simulator. Distances are world metres;
 // limits are authored in dashboard km/h, converted to metric m/s.
-import {pointAtRoad,TRAFFIC_LIMITS} from './official-roads.js?v=0.0.184';
-import {chunkAt,chunkKey} from './chunks.js?v=0.0.184';
-import {pointInConvex,intersectConvex} from './road-surface.js?v=0.0.184';
-import {rectangle} from './city-layout.js?v=0.0.184';
-import {lightAt} from './traffic.js?v=0.0.184';
-import {gameKphToWorldKph,worldKphToGameKph,TRAVEL_SCALE} from './driving.js?v=0.0.184';
+import {pointAtRoad,TRAFFIC_LIMITS} from './official-roads.js?v=0.0.185';
+import {chunkAt,chunkKey} from './chunks.js?v=0.0.185';
+import {pointInConvex,intersectConvex} from './road-surface.js?v=0.0.185';
+import {rectangle} from './city-layout.js?v=0.0.185';
+import {lightAt} from './traffic.js?v=0.0.185';
+import {gameKphToWorldKph,worldKphToGameKph,TRAVEL_SCALE} from './driving.js?v=0.0.185';
 
-import {collisionBody,bodyPosition,resolveVehicleContact} from './vehicle-collision.js?v=0.0.184';
+import {collisionBody,bodyPosition,resolveVehicleContact} from './vehicle-collision.js?v=0.0.185';
 
 const clamp=(v,a,b)=>Math.max(a,Math.min(b,v));
 const mix=(a,b,t)=>a+(b-a)*t;
@@ -145,9 +145,10 @@ export function buildTrafficGraph(network){
           }
           lane.crosswalkSignals.sort((a,b)=>a.t-b.t);
           if(Number.isFinite(r.stopS)&&r.stopS>=Math.min(startS,endS)&&r.stopS<=Math.max(startS,endS))lane.stopAt=(r.stopS-startS)*dir;
+          if(Number.isFinite(r.yieldS)&&r.yieldS>=Math.min(startS,endS)&&r.yieldS<=Math.max(startS,endS))lane.yieldAt=(r.yieldS-startS)*dir;
           lanes.push(lane);add(byRoad,r.id,lane);
           if(previous)previous.next.push({to:lane,turn:0});
-          else if(!r.oneWay)add(outgoing,dir===1?r.a:r.b,lane);
+          else if(!r.oneWay||r.entranceRamp)add(outgoing,dir===1?r.a:r.b,lane);
           previous=lane;
           if(!r.oneWay&&j===stations.length-1)add(incoming,dir===1?r.b:r.a,lane);
           // Only spawn away from junctions and merge transitions.
@@ -211,10 +212,10 @@ export function buildTrafficGraph(network){
   }
   for(const r of network.roads.filter(r=>r.oneWay)){
     const slip=byRoad.get(r.id)?.[0],f=r.from,t=r.to;
-    if(!slip||!f||!t)continue;
-    const from=(byRoad.get(f.roadId)??[]).find(l=>l.dir===f.dir&&l.index===l.road.lanes-1&&Math.abs(l.endS-f.s)<.01);
+    if(!slip||!t)continue;
+    const from=f&&(byRoad.get(f.roadId)??[]).find(l=>l.dir===f.dir&&l.index===l.road.lanes-1&&Math.abs(l.endS-f.s)<.01);
     const to=(byRoad.get(t.roadId)??[]).find(l=>l.dir===t.dir&&l.index===l.road.lanes-1&&Math.abs(l.startS-t.s)<.01);
-    if(from&&to){from.next.push({to:slip,turn:1,diverge:true});slip.next.push({to,turn:0,merge:true});}
+    if(to&&(from||r.entranceRamp)){if(from)from.next.push({to:slip,turn:1,diverge:true});slip.next.push({to,turn:0,merge:true});}
   }
   for(const r of network.medianTurnarounds??[]){
     const siblings=byRoad.get(r.roadId)??[],road=siblings[0]?.road;
@@ -384,6 +385,13 @@ export function createTrafficSimulation(graph,{maxCars=24,random=Math.random}={}
         if(Number.isFinite(car.lane.stopAt)&&!car.stopSatisfied)return false;
         const committed=mergeCommitted(car);
         if(!entryFree(car,path,player,8,!committed))return false;
+        if(car.lane.road.entranceRamp){
+          // Check the rear gap before the ramp reaches the through lane,
+          // accounting for the remaining travel time. No mandatory stop.
+          const gap=gapInfo(car,path,0,player);
+          const seconds=Math.min(5,Math.max(0,car.lane.length-car.t)/Math.max(6,car.speed));
+          if(gap.rear<Math.max(7,gap.rearSpeed*(seconds+1.15)))return false;
+        }
         if(committed)return true;
         // The alça yields to a vehicle already crossing the signalized
         // intersection into the same lane, not the other way round.
@@ -488,7 +496,7 @@ export function createTrafficSimulation(graph,{maxCars=24,random=Math.random}={}
     const hasStop=Number.isFinite(lane.stopAt),atStop=hasStop?Math.max(0,lane.stopAt-2.6):null;
     if(hasStop&&(!car.stopSatisfied||!allowed(car,edge,signalTime,player)&&car.t<=atStop+.1))
       stop=Math.max(0,atStop-car.t);
-    else if(!allowed(car,edge,signalTime,player,true))stop=Math.max(0,remain-2.6);
+    else if(!allowed(car,edge,signalTime,player,true))stop=Math.max(0,Number.isFinite(lane.yieldAt)&&car.t<=lane.yieldAt-2.5?lane.yieldAt-2.6-car.t:remain-2.6);
     else desired=Math.min(desired,Math.sqrt((edge.to.entryLimit??edge.to.limit)**2+2*profile.brake*Math.max(0,remain-1)));
     stop=Math.min(stop,crossingStop(car,signalTime));
     if(Number.isFinite(stop))desired=Math.min(desired,Math.sqrt(2*profile.brake*stop));

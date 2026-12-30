@@ -23,7 +23,8 @@ test('validated expansion streets enter the graph; all seven entrances are paved
   const added=net.roads.filter(r=>r.phase2District==='jardim-flores');
   assert.equal(added.length,34);
   assert.ok(net.roads.every(r=>!r.id.startsWith('phase2-road-')));
-  assert.equal(net.trafficJunctions.filter(j=>net.nodes[j.nodeId].phase2District).length,7);
+  assert.equal(net.trafficJunctions.filter(j=>net.nodes[j.nodeId].phase2District).length,6);
+  assert.equal(added.filter(r=>r.entranceRamp).length,1);
   assert.ok(lots.filter(l=>l.roadId.startsWith('phase2-jardim-')).length>=500);
   for(const r of added){
     assert.equal(r.samples[0].y,net.nodes[r.a].y);
@@ -38,4 +39,53 @@ test('validated expansion streets enter the graph; all seven entrances are paved
     assert.ok(!collidesWithCity(index,pose.x,pose.z,pose.yaw),entry.name+' must be clear');
     assert.ok(Math.hypot(pose.x-entry.x,pose.z-entry.z)<80,entry.name+' must be close');
   }
+});
+
+test('Hibiscos joins Luz only in the direction of Orla; no signal, zebra or traffic interruption',async()=>{
+  const {buildTrafficGraph,lanePose}=await import('../src/npc-traffic.js');
+  const {pointAtRoad,officialDrivingHeight}=await import('../src/official-roads.js');
+  const net=getOfficialNetwork(),r=net.roads.find(r=>r.id==='phase2-jardim-32'),main=net.roads.find(r=>r.id==='road-3');
+  assert.ok(r.oneWay&&r.entranceRamp&&r.kind==='slip'&&r.width===4.2);
+  assert.equal(r.to.roadId,main.id);
+  assert.equal(r.to.dir,1);
+  assert.ok(!net.trafficJunctions.some(j=>j.nodeId===r.b));
+  assert.ok(!net.plans.some(p=>p.id===r.b));
+  assert.ok(![...net.signalIndex.values()].flat().some(p=>p.nodeId===r.b));
+  assert.ok(!main.junctionGaps.some(([a,b])=>a<r.to.s&&b>r.to.s));
+  assert.ok(!net.midblockCrossings.some(c=>c.roadId===main.id&&Math.abs(c.s-r.to.s)<60));
+  assert.ok(Number.isFinite(r.yieldS)&&!Number.isFinite(r.stopS));
+  assert.ok([...net.stopIndex.values()].flat().some(p=>p.roadId===r.id&&p.kind==='yield'));
+  assert.ok(r.samples.every(p=>isOfficialPaved(p.x,p.z,net)));
+  const g=buildTrafficGraph(net),lanes=g.lanes.filter(l=>l.road.id===r.id);
+  assert.equal(lanes.length,1);
+  const lane=lanes[0],edge=lane.next[0];
+  assert.equal(lane.dir,1);
+  assert.equal(lane.next.length,1);
+  assert.ok(edge.merge&&edge.to.road.id===main.id&&edge.to.dir===1&&edge.to.index===main.lanes-1);
+  assert.ok(Number.isFinite(lane.yieldAt)&&!Number.isFinite(lane.stopAt));
+  const a=lanePose(lane,lane.length),b=lanePose(edge.to,0);
+  assert.ok(Math.hypot(a.x-b.x,a.z-b.z)<.01&&a.tx*b.tx+a.tz*b.tz>.999);
+  assert.ok(Math.abs(officialDrivingHeight(a.x,a.z,net)-officialDrivingHeight(b.x,b.z,net))<.01);
+  const through=g.lanes.filter(l=>l.road.id===main.id&&l.dir===1&&Math.abs(l.endS-r.to.s)<.01);
+  assert.equal(through.length,3);
+  assert.ok(through.every(l=>l.next.some(e=>e.to.road.id===main.id&&e.to.index===l.index&&!e.merge)));
+  assert.ok(g.turns.some(t=>t.next[0].to===lane));
+  assert.ok(g.lanes.every(l=>l.next.length));
+});
+
+test('NPC waits at the ramp yield only when a faster mainline car is approaching',async()=>{
+  const {buildTrafficGraph,createTrafficSimulation}=await import('../src/npc-traffic.js');
+  const graph=buildTrafficGraph(getOfficialNetwork()),ramp=graph.lanes.find(l=>l.road.entranceRamp),exit=ramp.next[0].to;
+  const main=graph.lanes.find(l=>l.road.id===exit.road.id&&l.dir===exit.dir&&l.index===exit.index&&Math.abs(l.endS-exit.startS)<.01);
+  const sim=createTrafficSimulation(graph,{random:()=>.2});
+  const entering=sim.addCar(ramp,ramp.yieldAt-8,6),through=sim.addCar(main,main.length-42,20);
+  for(let i=0;i<16;i++)sim.step(.1,null,0);
+  assert.ok(entering.lane===ramp&&entering.t<=ramp.yieldAt&&entering.speed<1);
+  assert.ok(through.speed>15);
+  for(let i=0;i<70;i++)sim.step(.1,null,0);
+  assert.equal(entering.lane,exit);
+  assert.ok(!entering.crash&&!through.crash);
+  const free=createTrafficSimulation(graph,{random:()=>.2}),car=free.addCar(ramp,ramp.yieldAt-4,6);
+  for(let i=0;i<60;i++){free.step(.1,null,0);assert.ok(car.speed>1);}
+  assert.equal(car.lane,exit);
 });

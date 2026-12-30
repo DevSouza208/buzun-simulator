@@ -60,3 +60,10 @@
 - Segunda verificação de pequenos terrenos edificáveis após os encaixes existentes: seis casas compactas, com planta recortada e acesso real pela rua. Não substitui lotes existentes nem modifica a quadra.
 - Recantos selecionados na Rua do Mirante recebem árvores de copa larga inspiradas em amoreiras, sem invadir pista, calçada, casas ou acessos. Os jardins e a vegetação já planejados junto à quadra permanecem protegidos.
 - Validação por geometria e acessos; as imagens não fornecem coordenadas exatas, portanto falta verificar as seis vistas no jogo. Regra para as próximas expansões: fechar pelo alinhamento da rua, e não por pontos isolados entre fundos de lotes.
+
+## 0.0.185 — Alça de entrada da Rua dos Hibiscos
+- Pela posição do minimapa, foi identificado o acesso do Jardim das Flores em Hibiscos (phase2-jardim-32, antigo cruzamento 60 com a Avenida da Luz).
+- O ramal de mão única passa a ter 4,2 m de largura, curva tangente à faixa direita da Luz no sentido Orla, sem travessia transversal da avenida. O nó de entrada conserva os acessos pelas ruas locais; as outras duas conexões na Luz não foram alteradas.
+- Sem semáforos, zebras ou linha de retenção na confluência; as faixas centrais continuam e o bordo externo abre somente onde a alça encontra o asfalto. Retirada também a travessia semaforizada de meio de quadra demasiado próxima da confluência. Seta e placa de preferência na alça, sem lombada nem parada obrigatória.
+- Grafo NPC permite entrada na avenida apenas no sentido correto; verifica a aproximação do veículo que já circula pela faixa direita antes da confluência. Testes verificam a continuidade, o acesso sem trânsito e a espera quando há veículo mais rápido na avenida.
+- Faltam confirmar a identificação do ponto e a aparência do encaixe no jogo, pois as fotos não contêm coordenadas precisas.
