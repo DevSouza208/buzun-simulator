@@ -23,7 +23,7 @@ test('validated expansion streets enter the graph; all seven entrances are paved
   const added=net.roads.filter(r=>r.phase2District==='jardim-flores');
   assert.equal(added.length,34);
   assert.ok(net.roads.every(r=>!r.id.startsWith('phase2-road-')));
-  assert.equal(net.trafficJunctions.filter(j=>net.nodes[j.nodeId].phase2District).length,6);
+  assert.equal(net.trafficJunctions.filter(j=>net.nodes[j.nodeId].phase2District==='jardim-flores').length,6);
   assert.equal(added.filter(r=>r.entranceRamp).length,1);
   assert.ok(lots.filter(l=>l.roadId.startsWith('phase2-jardim-')).length>=500);
   for(const r of added){

@@ -9,3 +9,7 @@ export function suburbElevation(x,z,original){
 
 // Urban hillside above the original suburb; the surrounding mountain stays intact.
 export const hillContains=(x,z)=>x>=-645&&x<=-36&&z<=-185&&z>=-350;
+
+
+// Playable northern slope, tapering at the western Ipês approach.
+export const encostaContains=(x,z)=>x>=-610&&x<=60&&z<=-345&&z>=Math.max(-495,-445-(x+610)*.25);

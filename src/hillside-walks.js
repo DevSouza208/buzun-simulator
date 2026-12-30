@@ -1,9 +1,9 @@
 // Hillside frontage: a level landing at each house, independent of the
 // continuous street-side curb. Geometry stays in the existing road chunk.
-import {chunkKey,CHUNK_SIZE as N} from './chunks.js?v=0.0.186';
-import {localToWorld} from './city-access.js?v=0.0.186';
-import {rectangle} from './city-layout.js?v=0.0.186';
-import {ribbonPolygons,subtractConvex,intersectConvex,pointInConvex} from './road-surface.js?v=0.0.186';
+import {chunkKey,CHUNK_SIZE as N} from './chunks.js?v=0.0.187';
+import {localToWorld} from './city-access.js?v=0.0.187';
+import {rectangle} from './city-layout.js?v=0.0.187';
+import {ribbonPolygons,subtractConvex,intersectConvex,pointInConvex} from './road-surface.js?v=0.0.187';
 
 export const HILL_CURB_BAND=.65;
 const bounds=p=>({l:Math.min(...p.map(q=>q.x)),r:Math.max(...p.map(q=>q.x)),b:Math.min(...p.map(q=>q.z)),t:Math.max(...p.map(q=>q.z))});
@@ -24,7 +24,7 @@ export function hillsideWalks(network,index){
   function nearby(key){
     if(cache.has(key))return cache.get(key);
     const [cx,cz]=key.split(',').map(Number);
-    const lots=[...new Set(index.accessChunks.get(key)??[])].filter(l=>(l.model?.hill||l.roadId?.startsWith("phase2-jardim-")||l.model?.avenueFrontage)&&!l.manual);
+    const lots=[...new Set(index.accessChunks.get(key)??[])].filter(l=>(l.model?.hill||l.roadId?.startsWith("phase2-")||l.model?.avenueFrontage)&&!l.manual);
     const result=[];
     if(lots.length){
       const roads=new Set(),blocked=new Set(),neighbors=new Set();
@@ -43,7 +43,7 @@ export function hillsideWalks(network,index){
       const lotMasks=[...neighbors].map(l=>({l,p:l.polygon,b:bounds(l.polygon)}));
       // Include all nearby candidates, in a stable order, so adjacent chunks
       // agree about the owner even where curved frontages meet.
-      const candidates=[...neighbors].filter(l=>(l.model?.hill||l.roadId?.startsWith("phase2-jardim-")||l.model?.avenueFrontage)&&!l.manual).sort((a,b)=>a.id.localeCompare(b.id));
+      const candidates=[...neighbors].filter(l=>(l.model?.hill||l.roadId?.startsWith("phase2-")||l.model?.avenueFrontage)&&!l.manual).sort((a,b)=>a.id.localeCompare(b.id));
       const region={l:cx*N-2,r:(cx+1)*N+2,b:cz*N-2,t:(cz+1)*N+2};
       for(const lot of candidates)for(const side of lot.model.throughHouse?[1,-1]:[1]){
         const center=localToWorld(lot,lot.model.frontSpan?(lot.model.frontSpan[0]+lot.model.frontSpan[1])/2:0,side*(lot.depth/2+.79));

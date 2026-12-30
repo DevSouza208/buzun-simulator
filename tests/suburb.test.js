@@ -247,7 +247,7 @@ test('hill intersections have no curb faces inside asphalt and paint stays on th
 
 import {miranteFacade,miranteLandmarks} from '../src/mirante-landmarks.js';
 test('community landmarks have accessible parcels, real court fencing and valid instanced geometry',()=>{
-  const sites=lots.filter(l=>l.model.landmark);
+  const sites=lots.filter(l=>l.model.landmark&&l.model.id.startsWith('mirante-'));
   assert.equal(sites.length,miranteLandmarks.length);
   for(const lot of sites){
     assert.ok(!intersectsRoad(lot.lotPolygon,net));
@@ -312,7 +312,7 @@ test('Mirante preserves court and fills slopes with split-level and terminal hou
 
 
 test('Mirante pedestrian alleys join streets and court without vehicular asphalt; woodland preserves accesses',()=>{
-  const court=lots.find(l=>l.model.landmark==='court'),ways=net.pedestrianWays;
+  const court=lots.find(l=>l.model.landmark==='court'),ways=net.pedestrianWays.filter(r=>!r.encosta);
   assert.equal(ways.length,3);
   const gate=localToWorld(court,-court.width/2+.12,-6),path=ways.find(r=>r.id==='mirante-viela-quadra');
   assert.ok(!court.collisionParts.some(p=>pointInConvex(p.polygon,gate.x,gate.z)));
@@ -385,7 +385,7 @@ test('street-facing hillside closure follows curb grade and protects building ac
 });
 
 test('Luz and Jardim use curb-first parcels, true corner facades and accessible entrances',()=>{
-  const luz=net.roads.find(r=>r.id==='road-3'),fronts=lots.filter(l=>l.model.avenueFrontage);
+  const luz=net.roads.find(r=>r.id==='road-3'),fronts=lots.filter(l=>l.model.avenueFrontage&&l.roadId===luz.id);
   assert.ok(fronts.length>=50);
   assert.ok(new Set(fronts.map(l=>l.model.floors)).size>=3);
   assert.ok(fronts.some(l=>l.model.streetShop));
@@ -411,4 +411,45 @@ test('Luz and Jardim use curb-first parcels, true corner facades and accessible 
   const walls=index.closures.filter(p=>p.streetFrontage&&p.solid&&p.roadId.startsWith('phase2-jardim-'));
   assert.ok(walls.length>300);
   assert.ok(walls.every(p=>!intersectsRoad(rectangle(p.x,p.z,p.yaw,p.w,p.d),net)));
+});
+
+test('Encosta do Mirante is connected, terrain-fit and has deliberate public spaces',async()=>{
+  const roads=net.roads.filter(r=>r.encosta&&!r.pedestrian),homes=lots.filter(l=>l.roadId.startsWith('phase2-encosta-')&&l.model.residentialKind);
+  assert.equal(roads.length,27);
+  assert.ok(roads.reduce((n,r)=>n+r.length,0)>2600);
+  assert.equal(roads.filter(r=>[r.a,r.b].some(id=>net.nodes[id].hill)).length,4);
+  assert.equal(net.trafficJunctions.filter(j=>net.nodes[j.nodeId].phase2District==='encosta-mirante').length,1);
+  const {isOfficialLand}=await import('../src/official-map.js');
+  const {isOfficialPaved}=await import('../src/official-roads.js');
+  for(const r of roads){
+    assert.ok(r.samples.every(p=>isOfficialPaved(p.x,p.z,net)&&isOfficialLand(p.x,p.z)),r.id);
+    assert.equal(r.samples[0].y,net.nodes[r.a].y);
+    assert.equal(r.samples.at(-1).y,net.nodes[r.b].y);
+    for(let i=1;i<r.samples.length;i++)assert.ok(Math.abs(r.samples[i].y-r.samples[i-1].y)/(r.samples[i].s-r.samples[i-1].s)<.14);
+  }
+  const graph=buildTrafficGraph(net);
+  assert.ok(graph.lanes.every(l=>l.next.length));
+  assert.ok(homes.length>600&&homes.filter(l=>l.model.irregular).length>580);
+  assert.ok(homes.filter(l=>l.model.lowerStorey).length>=50);
+  assert.ok(homes.some(l=>l.model.streetShop));
+  for(const l of homes){
+    assert.ok(!intersectsRoad(l.polygon,net),l.id);
+    assert.equal(index.accessFor(l).length,1,l.id);
+  }
+  const sites=lots.filter(l=>l.model.id.startsWith('encosta-'));
+  assert.equal(sites.length,3);
+  assert.ok(sites.some(l=>l.model.landmark==='square'&&l.model.name==='Praça das Amoreiras'));
+  assert.ok(sites.every(l=>!intersectsRoad(l.polygon,net)&&index.accessFor(l).length===1));
+  const ways=net.pedestrianWays.filter(r=>r.encosta);
+  assert.equal(ways.length,2);
+  for(const r of ways){
+    assert.ok(r.samples.every(p=>isOfficialPaved(p.x,p.z,net)));
+    assert.ok(!graph.lanes.some(l=>l.road.id===r.id));
+    assert.ok(homes.some(l=>l.roadId===r.id&&l.side===1)&&homes.some(l=>l.roadId===r.id&&l.side===-1));
+  }
+  const walls=index.closures.filter(p=>p.solid&&p.streetFrontage&&p.roadId.startsWith('phase2-encosta-'));
+  assert.ok(walls.length>300);
+  assert.ok(walls.every(p=>!intersectsRoad(rectangle(p.x,p.z,p.yaw,p.w,p.d),net)));
+  const spawn=getRoadMapSpawn('acesso-encosta-mirante',net);
+  assert.ok(isOfficialPaved(spawn.x,spawn.z,net)&&!collidesWithCity(index,spawn.x,spawn.z,spawn.yaw));
 });

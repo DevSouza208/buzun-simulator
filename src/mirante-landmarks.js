@@ -19,6 +19,16 @@ export const miranteLandmarks=[
     {title:'PRAÇA DAS ANDORINHAS',subtitle:'MORRO DO MIRANTE',x:0,y:1.95,z:6.28,width:4.5,height:.58},
     {collisionRects:[[-5,-3,.42,.42],[5,-3,.42,.42],[0,-5,1.6,.45]]})
 ];
+// Independent public places for the new northern Encosta sector.
+export const encostaLandmarks=[
+  {...miranteLandmarks[4],id:'encosta-praca-amoreiras',name:'Praça das Amoreiras',
+    sign:{...miranteLandmarks[4].sign,title:'PRAÇA DAS AMOREIRAS',subtitle:'ENCOSTA DO MIRANTE'}},
+  {...miranteLandmarks[2],id:'encosta-bar-nascente',name:'Bar da Nascente',
+    sign:{...miranteLandmarks[2].sign,title:'BAR DA NASCENTE',subtitle:'CAFÉ • SUCOS • LANCHES'}},
+  {...miranteLandmarks[3],id:'encosta-mercado-mina',name:'Mercado da Mina',
+    sign:{...miranteLandmarks[3].sign,title:'MERCADO DA MINA',subtitle:'PADARIA • HORTIFRÚTI'}}
+];
+export const encostaTargets=[[-340,-385],[-520,-397],[-145,-416]];
 // Preferred points deliberately spread sites across the existing hill;
 // the lot placer finds the nearest buildable, street-facing parcel.
 export const miranteTargets=[[-350,-252],[-516,-300],[-450,-221],[-115,-264],[-310,-303]];

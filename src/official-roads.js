@@ -1,18 +1,18 @@
-import {SUBURB} from './suburb.js?v=0.0.186';
-import {LUZ_ROUNDABOUT,ringParts,plazaRadius} from './plaza-roundabout.js?v=0.0.186';
-import {canalDistance} from './canal-avenues.js?v=0.0.186';
-import {EAST} from './diagonal.js?v=0.0.186';
-import {AXIS,LENGTH,ISLAND,LANE,WALK,ENSEADAS_STATION,breaks,gardens,medianReturns} from './boulevard.js?v=0.0.186';
+import {SUBURB} from './suburb.js?v=0.0.187';
+import {LUZ_ROUNDABOUT,ringParts,plazaRadius} from './plaza-roundabout.js?v=0.0.187';
+import {canalDistance} from './canal-avenues.js?v=0.0.187';
+import {EAST} from './diagonal.js?v=0.0.187';
+import {AXIS,LENGTH,ISLAND,LANE,WALK,ENSEADAS_STATION,breaks,gardens,medianReturns} from './boulevard.js?v=0.0.187';
 // Boulevard and beachfront promenade.
 // Independent of WebGL. The index contains only vector geometry, never
 // millions of world cells; fine triangulation is generated per active chunk.
-import {curbHeight,curbWalls} from './curbs.js?v=0.0.186';
-import {coastalGraph,PROMENADE,END} from './orla.js?v=0.0.186';
-import { CHUNK_SIZE, chunkAt,chunkKey } from './chunks.js?v=0.0.186';
-import { MAP_SIZE, HALF_MAP, SEA_LEVEL, OFFICIAL_SPAWNS, officialElevation, officialTerrainHeight, constrainCoast, coastDistance, isOfficialLand, canDriveOfficial, stopAtOfficialBoundary } from './official-map.js?v=0.0.186';
+import {curbHeight,curbWalls} from './curbs.js?v=0.0.187';
+import {coastalGraph,PROMENADE,END} from './orla.js?v=0.0.187';
+import { CHUNK_SIZE, chunkAt,chunkKey } from './chunks.js?v=0.0.187';
+import { MAP_SIZE, HALF_MAP, SEA_LEVEL, OFFICIAL_SPAWNS, officialElevation, officialTerrainHeight, constrainCoast, coastDistance, isOfficialLand, canDriveOfficial, stopAtOfficialBoundary } from './official-map.js?v=0.0.187';
 
-import { urbanBaseElevation,officialDistrictAt } from './official-urban.js?v=0.0.186';
-import { ribbonPolygons,isCovered,pointInConvex,indexFootprints,surfaceTiles,meshFromTiles,intersectConvex,polygonArea,subtractConvex } from './road-surface.js?v=0.0.186';
+import { urbanBaseElevation,officialDistrictAt } from './official-urban.js?v=0.0.187';
+import { ribbonPolygons,isCovered,pointInConvex,indexFootprints,surfaceTiles,meshFromTiles,intersectConvex,polygonArea,subtractConvex } from './road-surface.js?v=0.0.187';
 
 export const ROAD_TYPES=Object.freeze({
   diagonal:{width:21,lanes:3,laneWidth:3.5,sidewalk:7},
@@ -697,6 +697,64 @@ function addMiranteInfill(nodes,roads){
   }
 }
 
+// Encosta do Mirante: the next built sector from the approved concept.
+// Three staggered contours follow the northern slope; four streets climb
+// out of the old Mirante and a longer descent reaches Avenida das Flores.
+function addEncostaMirante(nodes,roads){
+  const district='encosta-mirante',flores=roads.find(r=>r.id==='road-2');
+  const node=(x,z,y,connection=null)=>{
+    const n={id:nodes.length,x,z,y,roads:[],radius:3.8,phase2District:district};
+    if(connection)n.residentialJunction=connection;
+    nodes.push(n);return n;
+  };
+  const rows=[
+    [[-581,-374,22],[-439,-376,27],[-292,-367,31],[-137,-366,28],[22,-353,17]],
+    [[-567,-421,16],[-427,-425,20],[-272,-419,22],[-104,-408,23],[24,-409,13]],
+    [[-468,-464,13],[-318,-464,15],[-175,-460,17],[-36,-463,15],[22,-472,10]]
+  ];
+  const grid=rows.map(row=>row.map(([x,z,y])=>node(x,z,y)));
+  const links=[];
+  const link=(a,b,name,character='popular',via=[],wide=false)=>{
+    const d=distance(a,b);
+    if(!via.length&&d>30){
+      const bend=Math.min(7,d*.075)*(links.length%2?1:-1);
+      via=[{x:(a.x+b.x)/2-(b.z-a.z)*bend/d,z:(a.z+b.z)/2+(b.x-a.x)*bend/d}];
+    }
+    const samples=smoothSamples([a,...via,b]);
+    links.push({a,b,name,character,samples,length:samples.at(-1).s,wide});
+  };
+  const names=['Rua das Amoreiras','Rua da Mina','Rua dos Cedros'];
+  for(let r=0;r<grid.length;r++)for(let c=1;c<grid[r].length;c++)
+    link(grid[r][c-1],grid[r][c],names[r],r===1?'misto':'popular',[],r===1);
+  for(let c=0;c<4;c++){
+    const parent=nodes[32+c];
+    link(parent,grid[0][c],['Ladeira da Nascente','Ladeira do Alecrim','Ladeira da Amoreira','Ladeira das Pedras'][c]);
+  }
+  for(const c of [0,1,2,3,4])link(grid[0][c],grid[1][c],['Rua da Bica','Rua do Cedrinho','Rua da Amoreira','Travessa das Flores','Rua das Sibipirunas'][c]);
+  for(const [a,b,name] of [[0,0,'Ladeira da Bica'],[1,1,'Rua do Cedrinho'],[2,2,'Rua do Horizonte'],[3,3,'Rua do Bosque'],[4,4,'Rua das Sibipirunas']])
+    link(grid[1][a],grid[2][b],name);
+  // Existing station and grade are untouched. The new avenue crossing is
+  // separated from the Jardim access farther south.
+  const s=475,p=pointAtRoad(flores,s);
+  const k=flores.samples.findIndex(q=>q.s>=s),a=flores.samples[k-1],b=flores.samples[k];
+  const join=node(p.x,p.z,a.y+(b.y-a.y)*(s-a.s)/(b.s-a.s),{road:flores,s});
+  link(grid[2][4],join,'Rua dos Cedros','misto',[{x:47,z:-475}],true);
+  // Constraint relaxation keeps old nodes fixed and avoids abrupt slopes.
+  for(let pass=0;pass<30;pass++)for(const {a,b,length} of links){
+    const d=b.y-a.y,excess=Math.abs(d)-length*.108;if(excess<=0)continue;
+    const sign=Math.sign(d),fa=a.phase2District!==district||a.residentialJunction,fb=b.phase2District!==district||b.residentialJunction;
+    if(!fa)a.y+=sign*excess*(fb?1:.5);
+    if(!fb)b.y-=sign*excess*(fa?1:.5);
+  }
+  for(const [i,{a,b,name,character,samples,length,wide}] of links.entries()){
+    for(const p of samples){const t=p.s/length;p.y=a.y+(b.y-a.y)*(.72*t+.28*t*t*(3-2*t));}
+    const kind=wide?'local':'neighborhood';
+    const road={id:'phase2-encosta-'+i,a:a.id,b:b.id,kind,name,phase2District:district,encosta:true,character,
+      ...ROAD_TYPES[kind],...(wide?{}:{width:5.4,sidewalk:1.65}),samples,length,markStart:0,markEnd:length};
+    roads.push(road);a.roads.push(road);b.roads.push(road);
+  }
+}
+
 export function createOfficialBasePaths(){
   const {nodes,edges}=coastalGraph();
   const roads=edges.map((e,i)=>{
@@ -714,6 +772,7 @@ export function createOfficialBasePaths(){
   addHillside(nodes,roads);
   addJardimFlores(nodes,roads);
   addMiranteInfill(nodes,roads);
+  addEncostaMirante(nodes,roads);
   return {nodes,roads};
 }
 export function createOfficialNetwork(){
@@ -1113,6 +1172,22 @@ export function createOfficialNetwork(){
       [-360.50,-236.58,22.12]
     ]}
   ];
+  // Two short pedestrian links cut through the wide Encosta blocks.
+  // Connect to the actual sidewalks, not the centers of motor lanes.
+  const curbAtX=(id,x,side)=>{
+    const road=roads.find(r=>r.id===id);
+    if(!road)return null;
+    let best=null;
+    for(const p of road.samples)if(!best||Math.abs(p.x-x)<Math.abs(best.x-x))best=p;
+    const p=across(best,side*(road.width/2+.65));
+    return [p.x,p.z,best.y];
+  };
+  for(const [i,a,b,x1,x2] of [[0,'phase2-encosta-1','phase2-encosta-5',-371,-386],[1,'phase2-encosta-6','phase2-encosta-9',-225,-212]]){
+    const start=curbAtX(a,x1,-1),end=curbAtX(b,x2,1);
+    if(!start||!end)continue;
+    const middle=[(start[0]+end[0])/2+3,(start[1]+end[1])/2,(start[2]+end[2])/2];
+    passages.push({id:'phase2-encosta-viela-'+i,name:['Viela das Amoreiras','Viela do Bosque'][i],width:2.1,homes:true,encosta:true,phase2District:'encosta-mirante',points:[start,middle,end]});
+  }
   network.pedestrianWays=[];
   for(const way of passages){
     const samples=smoothSamples(way.points.map(([x,z])=>({x,z}))),length=samples.at(-1).s;
@@ -1127,7 +1202,7 @@ export function createOfficialNetwork(){
       }
     }
     const a={id:nodes.length,...samples[0],roads:[],pedestrian:true},b={id:nodes.length+1,...samples.at(-1),roads:[],pedestrian:true};
-    const road={...way,a:a.id,b:b.id,kind:'pedestrian',hill:true,hillInfill:true,infill:true,pedestrian:true,
+    const road={...way,a:a.id,b:b.id,kind:'pedestrian',hill:!way.encosta,hillInfill:true,infill:true,pedestrian:true,
       samples,length,sidewalk:0,lanes:1,markStart:0,markEnd:length};
     nodes.push(a,b);a.roads.push(road);b.roads.push(road);roads.push(road);network.pedestrianWays.push(road);
     for(let i=1;i<samples.length;i++){

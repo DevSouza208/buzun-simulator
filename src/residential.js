@@ -235,6 +235,11 @@ function irregularFacade(m,box){
       box(x,2.60,front+.10,span,.40,.19,m.trim);
     }
   }
+  for(const face of m.lowerFaces??[]){
+    const {x,z,yaw,width}=face,nx=Math.sin(yaw),nz=Math.cos(yaw);
+    box(x+nx*.035,-1.12,z+nz*.035,width,1.08,.10,trim,2,0,"box",0,yaw);
+    box(x+nx*.09,-1.12,z+nz*.09,width-.12,.92,.05,glass,1,0,"box",0,yaw);
+  }
   for(const face of m.cornerFaces??[])for(let floor=0;floor<m.floors;floor++){
     const {x,z,yaw,width}=face,y=1.7+floor*2.9,nx=Math.sin(yaw),nz=Math.cos(yaw);
     box(x+nx*.025,y,z+nz*.025,width,1.1,.10,trim,2,0,"box",0,yaw);

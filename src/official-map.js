@@ -1,10 +1,10 @@
-import {suburbElevation,hillContains} from './suburb.js?v=0.0.186';
-import {canalDistance,canalX,newAvenueDistance} from './canal-avenues.js?v=0.0.186';
-import {districtRise} from './avenue-grades.js?v=0.0.186';
-import {diagonalDistance} from './diagonal.js?v=0.0.186';
-import {AXIS,LENGTH} from './boulevard.js?v=0.0.186';
-import {PHASE2_ACCESS_SPAWNS} from './phase2-districts.js?v=0.0.186';
-import {places,LEVEL} from './orla.js?v=0.0.186';
+import {suburbElevation,hillContains,encostaContains} from './suburb.js?v=0.0.187';
+import {canalDistance,canalX,newAvenueDistance} from './canal-avenues.js?v=0.0.187';
+import {districtRise} from './avenue-grades.js?v=0.0.187';
+import {diagonalDistance} from './diagonal.js?v=0.0.187';
+import {AXIS,LENGTH} from './boulevard.js?v=0.0.187';
+import {PHASE2_ACCESS_SPAWNS} from './phase2-districts.js?v=0.0.187';
+import {places,LEVEL} from './orla.js?v=0.0.187';
 export const MAP_SIZE=2000,HALF_MAP=1000,SEA_LEVEL=0,HEIGHT_SAMPLE_SPACING=1;
 export const BIOMES=Object.freeze({sea:0,land:1,beach:2,rock:3,mountain:4});
 const smooth=t=>{t=Math.max(0,Math.min(1,t));return t*t*(3-2*t)};
@@ -39,7 +39,7 @@ export function officialTerrainHeight(x,z) {
 export function officialBiome(x,z) {
   if(coastDistance(x,z)<=0)return BIOMES.sea;
   if(isOfficialSand(x,z))return BIOMES.beach;
-  return z< -210 && !hillContains(x,z) && corridor(x,z)>45?BIOMES.mountain:BIOMES.land;
+  return z< -210 && !hillContains(x,z) && !encostaContains(x,z) && corridor(x,z)>45?BIOMES.mountain:BIOMES.land;
 }
 export function isOfficialLand(x,z) {
   return Math.abs(x)<HALF_MAP && Math.abs(z)<HALF_MAP &&
