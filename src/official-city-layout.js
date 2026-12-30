@@ -1,21 +1,21 @@
-import {miranteLandmarks,miranteTargets,encostaLandmarks,encostaTargets} from './mirante-landmarks.js?v=0.0.187';
-import {plazaRadius,plazaPoint} from './plaza-roundabout.js?v=0.0.187';
-import {skyline} from './diagonal.js?v=0.0.187';
-import {suburbanModels,yardTreeFor} from './residential.js?v=0.0.187';
-import {shopTerraces} from './shop-design.js?v=0.0.187';
-import {canalDistance} from './canal-avenues.js?v=0.0.187';
-import {siteParts,frontages,towers} from './orla.js?v=0.0.187';
-import {doorLink} from './door-links.js?v=0.0.187';
-import {alleyHeight,projection} from './paving.js?v=0.0.187';
-import {coastDistance,constrainCoast} from './official-map.js?v=0.0.187';
+import {miranteLandmarks,miranteTargets,encostaLandmarks,encostaTargets} from './mirante-landmarks.js?v=0.0.188';
+import {plazaRadius,plazaPoint} from './plaza-roundabout.js?v=0.0.188';
+import {skyline} from './diagonal.js?v=0.0.188';
+import {suburbanModels,yardTreeFor} from './residential.js?v=0.0.188';
+import {shopTerraces} from './shop-design.js?v=0.0.188';
+import {canalDistance} from './canal-avenues.js?v=0.0.188';
+import {siteParts,frontages,towers} from './orla.js?v=0.0.188';
+import {doorLink} from './door-links.js?v=0.0.188';
+import {alleyHeight,projection} from './paving.js?v=0.0.188';
+import {coastDistance,constrainCoast} from './official-map.js?v=0.0.188';
 // Fixed metric lots for the authored road network. Low-cost CPU descriptors;
 // buildings, pads and entrances are rendered only in the active chunks.
-import {ORLA_CATALOG as CITY_MODELS} from './orla-catalog.js?v=0.0.187';
-import {rectangle,indexCity} from './city-layout.js?v=0.0.187';
-import {facadeSize,localToWorld} from './city-access.js?v=0.0.187';
-import {addCurbCut,officialDrivingHeight,officialRoadBase,pointAtRoad,roadTerrainElevation,isOfficialPaved} from './official-roads.js?v=0.0.187';
-import {chunkAt,chunkKey,CHUNK_SIZE} from './chunks.js?v=0.0.187';
-import {intersectConvex,pointInConvex,subtractConvex,polygonArea} from './road-surface.js?v=0.0.187';
+import {ORLA_CATALOG as CITY_MODELS} from './orla-catalog.js?v=0.0.188';
+import {rectangle,indexCity} from './city-layout.js?v=0.0.188';
+import {facadeSize,localToWorld} from './city-access.js?v=0.0.188';
+import {addCurbCut,officialDrivingHeight,officialRoadBase,sidewalkBase,PAVEMENT_LIFT,pointAtRoad,roadTerrainElevation,isOfficialPaved} from './official-roads.js?v=0.0.188';
+import {chunkAt,chunkKey,CHUNK_SIZE} from './chunks.js?v=0.0.188';
+import {intersectConvex,pointInConvex,subtractConvex,polygonArea} from './road-surface.js?v=0.0.188';
 
 export const LOT_RECORD_BYTES=9;
 const PAD_MARGIN=.75,PAD_BLEND=4.5;
@@ -552,7 +552,26 @@ export function beachfrontLots(network,records){
     }
     if(streetSides.length)lot.model={...lot.model,streetSides};
   }
-  return out;
+  // On the lower row, reuse the existing house as a two-level dwelling.
+  // Only an actual, unobstructed upper sidewalk may receive the rear door.
+  // No bridge over an empty lot, no additional footprint and no relocation.
+  for(const lot of out.filter(l=>l.model.hill&&!l.model.irregular&&!l.model.throughHouse&&l.roadId==='road-29'&&l.x>-450&&l.x<-330)){
+    for(const x of [0,lot.width*.22,-lot.width*.22]){
+      const door={x,z:-lot.depth/2+.02,width:.95,sill:2.92,rear:true,upper:true,kind:'pedestrian'};
+      const link=doorLink(lot,door,emptyWalk,network,()=>lot.pad);
+      if(!link||link.slope>.20||link.run>3.5)continue;
+      const end=link.sections.at(-1);
+      if(!end.every(p=>network.sidewalk.get(chunkKey(Math.floor(p.x/CHUNK_SIZE),Math.floor(p.z/CHUNK_SIZE)))?.some(e=>e.roadId==='mirante-viela-sol'&&pointInConvex(e.polygon,p.x,p.z))))continue;
+      if(link.polygons.some(poly=>query(poly,occupied).some(l=>l!==lot&&intersectConvex(poly,l.lotPolygon).length)))continue;
+      const floors=Math.max(2,lot.model.floors);
+      lot.model={...lot.model,floors,height:floors*2.9+1.25,rearUpper:door,entrances:[...lot.model.entrances,door]};
+      break;
+    }
+  }
+  // This leftover was only 1.8 m deep (12 m²), along the curve between
+  // Travessa do Ipê and Viela do Sol. Keep the former grass and passage.
+  // Remove after packing, so none of the neighboring houses are reshuffled.
+  return out.filter(l=>l.id!=='official-lot-encaixe-mirante-viela-sol--1-0');
 }
 export function makeOfficialLot(network,record,id){
   const {roadIndex,s,side,modelIndex,setback,pad}=record,road=network.roads[roadIndex],template=record.model??CITY_MODELS[modelIndex],p=pointAtRoad(road,s);
@@ -608,12 +627,12 @@ export function officialCityElevation(x,z,index,network,support=true){
     const bed=index.hillWalkBed(x,z,key,base);
     if(bed<base)return bed;
   }
-  // Smooth the low shoulder only. Never grade an existing building pad.
-  if(index.padChunks.get(key)?.some(l=>insideBounds({x,z},l.bounds)))return base;
+  // Cut only the small support halo under the walk; never raise the house pad.
   if(access&&index.supportHeight){
     const bed=index.supportHeight(x,z,key,base);
     if(bed!==base)return bed;
   }
+  if(index.padChunks.get(key)?.some(l=>insideBounds({x,z},l.bounds)))return base;
   if(!paths)return base;
   let best=Infinity,chosen;
   for(const part of paths){
@@ -670,15 +689,18 @@ export function officialCityTerrainHeight(x,z,index,network,support=true){
     const ground=officialCityElevation(a,b,index,network,support);
     if(!support)return ground;
     const keys=chunksForBounds({minX:a-1.001,maxX:a+1.001,minZ:b-1.001,maxZ:b+1.001});
-    if(!keys.some(key=>network.asphalt.has(key)))return ground;
+    if(!keys.some(key=>network.asphalt.has(key)||network.sidewalk.has(key)))return ground;
     const deck=officialRoadBase(a,b,network)-.12;
-    if(ground<=deck)return ground;
+
     // A road triangle crosses a cell even when its corner is outside the
     // asphalt. Lower the four surrounding terrain vertices, not just the
     // vertices classified as road, so no green needle crosses the pavement.
     const cell=rectangle(a,b,0,2.002,2.002);
     for(const key of keys)
-      if((network.asphalt.get(key)??[]).some(e=>intersectConvex(cell,e.polygon).length))return deck;
+      if((network.asphalt.get(key)??[]).some(e=>intersectConvex(cell,e.polygon).length))return Math.min(ground,deck,sidewalkBase(a,b,network)+PAVEMENT_LIFT-.075);
+    for(const key of keys)
+      if((network.sidewalk.get(key)??[]).some(e=>intersectConvex(cell,e.polygon).length))
+        return Math.min(ground,sidewalkBase(a,b,network)+PAVEMENT_LIFT-.075);
     return ground;
   };
   if(!u&&!v)return y(ix,iz);
@@ -845,9 +867,10 @@ function hillStreetFrontages(lots,network,index,oldWalls){
       // A vacant wedge counts only if buildings actually enclose it.
       const reach=Math.ceil(8/step);
       let left=null,right=null;
-      for(let k=j-1;k>=Math.max(0,j-reach);k--)if(stations[k].hit){left=stations[k].hit;break;}
-      for(let k=j+1;k<Math.min(count,j+reach+1);k++)if(stations[k].hit){right=stations[k].hit;break;}
-      if(!hit&&(!left||!right||left.model.landmark||right.model.landmark))continue;
+      for(let k=j-1;k>=Math.max(0,j-reach);k--)if(stations[k].hit&&stations[k].dist<=4.2){left=stations[k].hit;break;}
+      for(let k=j+1;k<Math.min(count,j+reach+1);k++)if(stations[k].hit&&stations[k].dist<=4.2){right=stations[k].hit;break;}
+      const gap=(!hit||dist>4.2)&&left&&right&&left!==right&&!left.model.landmark&&!right.model.landmark;
+      if(!hit&&!gap)continue;
       const owner=hit??left;
       if(!owner||(road.hill?!owner.model.hill:road.id==='road-3'?!owner.model.avenueFrontage&& !owner.roadId.startsWith('phase2-jardim-'):road.id==='road-2'?!owner.model.encostaAvenue&&!owner.roadId.startsWith('phase2-encosta-'):!(owner.model.suburban||owner.model.urbanFrontage)))continue;
       if(road.id==='road-3'&&(side!==1||s<175||s>road.length-32))continue;
@@ -855,7 +878,9 @@ function hillStreetFrontages(lots,network,index,oldWalls){
       const curb=at(s,-.20),streetY=officialDrivingHeight(curb.x,curb.z,network);
       // Preserve planting pockets around the court and direct doorways.
       if(curb.x>-449&&curb.x<-327&&curb.z>-264&&curb.z<-216)continue;
-      if(hit&&dist<.52&&hit.base>streetY-1.0)continue;
+      if(hit&&hit.base>streetY-1.0&&!gap)continue;
+      // A house closing the view already gives the lawn a purpose.
+      // Only a genuinely open gap or a downhill edge needs masonry.
       // A visible front garden enclosed by its own gate is not a gap.
       if(hit&&hit.roadId===road.id&&hit.side===side&&dist<1.1&&hit.base>streetY-1)continue;
       for(const extra of [...new Set([...(previous?.j===j-1?[previous.extra]:[]),.11,.17,.24,.34,.48,.65,.85,1.10])]){
@@ -870,7 +895,7 @@ function hillStreetFrontages(lots,network,index,oldWalls){
         const base=Math.min(...heights,streetY)-.18;
         const h=Math.max(streetY+1.75,Math.max(...heights)+1.55)-base;
         if(h>9)continue;
-        const common={shape:'box',x,z,w,yaw,angle:0,base,closure:true,stepped:true,streetFrontage:true,roadId:road.id,side,station:s};
+        const common={shape:'box',x,z,w,yaw,angle:0,base,closure:true,stepped:true,streetFrontage:true,wallReason:gap?'gap':'drop',behindLot:hit?.id??null,behindDistance:dist,behindDelta:hit?streetY-hit.base:null,roadId:road.id,side,station:s};
         out.push({...common,h,d:thickness,y:0,color:owner.model.wall??0xb7aca0,solid:true});
         out.push({...common,h:.10,d:thickness+.04,y:h-.06,color:0x938777,solid:false});
         indexBounds(built,polyBounds(polygon),{polygon});

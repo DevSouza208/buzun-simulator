@@ -26,7 +26,7 @@ test('compact urban homes meet sidewalks and do not overlap roads or other lots'
   assert.ok(homes.length>400);
   for(const l of homes){
     assert.ok(!intersectsRoad(l.lotPolygon,net));
-    assert.equal(index.accessFor(l).length,l.model.throughHouse?2:1);
+    assert.equal(index.accessFor(l).length,l.model.throughHouse||l.model.rearUpper?2:1);
     const r=net.roads[l.roadIndex],p=pointAtRoad(r,l.s);
     const gap=Math.hypot(p.x-l.x,p.z-l.z)-l.depth/2-r.width/2-r.sidewalk;
     assert.ok(Math.abs(gap-(l.model.terminalHouse?3+.18-r.width/2:.18))<.03);
@@ -409,7 +409,8 @@ test('Luz and Jardim use curb-first parcels, true corner facades and accessible 
     assert.ok(Math.sin(l.yaw)*p.tz-Math.cos(l.yaw)*p.tx>.99);
   }
   const walls=index.closures.filter(p=>p.streetFrontage&&p.solid&&p.roadId.startsWith('phase2-jardim-'));
-  assert.ok(walls.length>300);
+  assert.ok(walls.length>0);
+  assert.ok(walls.every(p=>p.wallReason==='gap'&&p.behindDistance>4.2||p.wallReason==='drop'&&p.behindDelta>=1));
   assert.ok(walls.every(p=>!intersectsRoad(rectangle(p.x,p.z,p.yaw,p.w,p.d),net)));
 });
 
@@ -448,8 +449,41 @@ test('Encosta do Mirante is connected, terrain-fit and has deliberate public spa
     assert.ok(homes.some(l=>l.roadId===r.id&&l.side===1)&&homes.some(l=>l.roadId===r.id&&l.side===-1));
   }
   const walls=index.closures.filter(p=>p.solid&&p.streetFrontage&&p.roadId.startsWith('phase2-encosta-'));
-  assert.ok(walls.length>300);
+  assert.ok(walls.length>0);
+  assert.ok(walls.every(p=>p.wallReason==='gap'&&p.behindDistance>4.2||p.wallReason==='drop'&&p.behindDelta>=1));
   assert.ok(walls.every(p=>!intersectsRoad(rectangle(p.x,p.z,p.yaw,p.w,p.d),net)));
   const spawn=getRoadMapSpawn('acesso-encosta-mirante',net);
   assert.ok(isOfficialPaved(spawn.x,spawn.z,net)&&!collidesWithCity(index,spawn.x,spawn.z,spawn.yaw));
+});
+
+// Every built road and pedestrian way is checked along both edges, not
+// merely the photo locations. The rendered soil must remain under the
+// sidewalk plane even across junctions, curves, garage cuts and slopes.
+test('all built streets have pavement clear of the terrain lattice',async()=>{
+  const {sidewalkBase,PAVEMENT_LIFT}=await import('../src/official-roads.js');
+  attachWalks(net,index,(x,z)=>officialCityTerrainHeight(x,z,index,net),(x,z)=>officialCityElevation(x,z,index,net));
+  let samples=0,roads=0;
+  for(const r of net.roads){
+    let checked=0;
+    const count=Math.max(2,Math.ceil(r.length/8));
+    for(let j=0;j<count;j++){
+      const p=pointAtRoad(r,r.length*(j+.5)/count);
+      for(const side of [-1,1])for(const fraction of [.2,.6,.92]){
+        const d=side*(r.pedestrian?r.width*.45*fraction:r.width/2+r.sidewalk*fraction);
+        const x=p.x-p.tz*d,z=p.z+p.tx*d,k=chunkKey(Math.floor(x/CHUNK_SIZE),Math.floor(z/CHUNK_SIZE));
+        if(!net.sidewalk.get(k)?.some(e=>pointInConvex(e.polygon,x,z))||net.asphalt.get(k)?.some(e=>pointInConvex(e.polygon,x,z)))continue;
+        const top=sidewalkBase(x,z,net)+PAVEMENT_LIFT;
+        const y=officialCityTerrainHeight(x,z,index,net);
+        assert.ok(Number.isFinite(y)&&y<=top+.005,r.name+' '+p.s.toFixed(1)+' soil '+(y-top).toFixed(3));
+        checked++;samples++;
+      }
+    }
+    if(checked)roads++;
+  }
+  console.log('Auditoria de passeios:',roads,'vias,',samples,'amostras');
+  assert.ok(roads>=net.roads.length*.95&&samples>1000);
+  assert.ok(!lots.some(l=>l.id==='official-lot-encaixe-mirante-viela-sol--1-0'));
+  const upper=lots.filter(l=>l.model.rearUpper);
+  assert.ok(upper.length>=1);
+  assert.ok(upper.every(l=>l.model.floors>=2&&index.accessFor(l).some(a=>a.door.upper)));
 });

@@ -1,12 +1,12 @@
-import {hillsideWalks} from './hillside-walks.js?v=0.0.187';
-import {chunkKey,CHUNK_SIZE as N} from './chunks.js?v=0.0.187';
-import {intersectConvex,subtractConvex,polygonArea,pointInConvex} from './road-surface.js?v=0.0.187';
-import {localToWorld} from './city-access.js?v=0.0.187';
-import {coastDistance} from './official-map.js?v=0.0.187';
-import {rectangle} from './city-layout.js?v=0.0.187';
-import {alleyHeight,projection} from './paving.js?v=0.0.187';
-import {CURB,curbHeight} from './curbs.js?v=0.0.187';
-import {isOfficialPaved,PAVEMENT_LIFT,officialRoadBase,cutsAt} from './official-roads.js?v=0.0.187';
+import {hillsideWalks} from './hillside-walks.js?v=0.0.188';
+import {chunkKey,CHUNK_SIZE as N} from './chunks.js?v=0.0.188';
+import {intersectConvex,subtractConvex,polygonArea,pointInConvex} from './road-surface.js?v=0.0.188';
+import {localToWorld} from './city-access.js?v=0.0.188';
+import {coastDistance} from './official-map.js?v=0.0.188';
+import {rectangle} from './city-layout.js?v=0.0.188';
+import {alleyHeight,projection} from './paving.js?v=0.0.188';
+import {CURB,curbHeight} from './curbs.js?v=0.0.188';
+import {isOfficialPaved,PAVEMENT_LIFT,sidewalkBase,cutsAt} from './official-roads.js?v=0.0.188';
 
 const clamp=(v,lo,hi)=>Math.max(lo,Math.min(hi,v));
 const middle=([a,b])=>({x:(a.x+b.x)/2,y:(a.y+b.y)/2,z:(a.z+b.z)/2});
@@ -156,94 +156,65 @@ export function attachWalks(network,index,terrain,elevation=terrain){
     }
     return level===undefined?undefined:base+(level-base)*weight;
   }
-  // Each intersection of two curb lines owns a shared corner landing.
-  const corners=new Map();
-  function cornerHeight(x,z,base){
-    const cx=Math.floor(x/N),cz=Math.floor(z/N),key=chunkKey(cx,cz);
-    if(!corners.has(key)){
-      const edges=[],points=[],seen=new Set();
-      for(let u=cx-1;u<=cx+1;u++)for(let v=cz-1;v<=cz+1;v++)
-      for(const seg of network.segments.get(chunkKey(u,v))??[]){
-        if(seen.has(seg))continue;
-        seen.add(seg);
-        const {a,b,road}=seg,dx=b.x-a.x,dz=b.z-a.z;
-        const r=road.width*.5/(Math.hypot(dx,dz)||1);
-        for(const side of [-1,1]){
-          const ax=a.x-side*r*dz,az=a.z+side*r*dx;
-          if(Math.max(ax,ax+dx)<cx*N-6||Math.min(ax,ax+dx)>(cx+1)*N+6||
-             Math.max(az,az+dz)<cz*N-6||Math.min(az,az+dz)>(cz+1)*N+6)continue;
-          for(const e of edges){
-            if(e.road===road)continue;
-            const det=dx*e.dz-dz*e.dx;
-            if(Math.abs(det)<1e-6)continue;
-            const t=((e.x-ax)*e.dz-(e.z-az)*e.dx)/det;
-            const q=((e.x-ax)*dz-(e.z-az)*dx)/det;
-            if(t<0||t>1||q<0||q>1)continue;
-            const px=ax+t*dx,pz=az+t*dz;
-            points.push({x:px,z:pz,h:officialRoadBase(px,pz,network)+PAVEMENT_LIFT+CURB});
-          }
-          edges.push({x:ax,z:az,dx,dz,road});
-        }
-      }
-      if(corners.size>=256)corners.delete(corners.keys().next().value);
-      corners.set(key,points);
-    }
-    let best=5,h=base;
-    for(const p of corners.get(key)){
-      const d=Math.hypot(x-p.x,z-p.z);
-      if(d>=best)continue;
-      best=d;
-      const t=clamp((5-d)/2,0,1);
-      h=base+(p.h-base)*t*t*(3-2*t);
-    }
-    return h;
-  }
-  // A whole transverse section shares one longitudinal station. Extend
-  // past both edges so triangles clipped at the curb keep that grade.
+  // The public footway uses the road's longitudinal grade, independently
+  // of door levels. All vertices of a clipped metre cell use the same deck.
   function streetTop(x,z){
     if(!network.segments)return;
-    let best=Infinity,section;
-    for(let ix=Math.floor((x-1.42)/N);ix<=Math.floor((x+1.42)/N);ix++)
-    for(let iz=Math.floor((z-1.42)/N);iz<=Math.floor((z+1.42)/N);iz++)
+    let best=Infinity;
+    for(let ix=Math.floor((x-1.5)/N);ix<=Math.floor((x+1.5)/N);ix++)
+    for(let iz=Math.floor((z-1.5)/N);iz<=Math.floor((z+1.5)/N);iz++)
     for(const {a,b,road} of network.segments.get(chunkKey(ix,iz))??[]){
       const dx=b.x-a.x,dz=b.z-a.z;
       const t=clamp(((x-a.x)*dx+(z-a.z)*dz)/(dx*dx+dz*dz||1),0,1);
-      const u=x-a.x-dx*t,v=z-a.z-dz*t,r=Math.hypot(u,v),d=r-road.width/2;
-      if(d>=best||d>road.sidewalk+.85||r<.001)continue;
-      best=d;
-      section={nx:u/r,nz:v/r,width:road.sidewalk,kind:road.kind,hill:road.hill,urban:road.phase2District};
+      const d=Math.hypot(x-a.x-dx*t,z-a.z-dz*t)-road.width/2;
+      if(d<=road.sidewalk+1.5&&d>=-1.5)best=Math.min(best,d);
     }
-    if(!section||best< -1.42)return;
-    const {nx,nz,width}=section,ex=x-nx*best,ez=z-nz*best;
-    const mx=ex+nx*width/2,mz=ez+nz*width/2;
-    const key=chunkKey(Math.floor(mx/N),Math.floor(mz/N));
-    const base=officialRoadBase(ex,ez,network)+PAVEMENT_LIFT;
-    const lift=curbHeight(mx,mz,cutsAt(network,key));
-    // Entrances meet the sloped street at its outside edge. Do not stamp
-    // the level doorway onto the full width of a longitudinal sidewalk.
-    if(section.hill||section.urban)return base+lift;
-    if(network.beachfront&&best<=width&&(section.kind==="avenue"||section.kind==="diagonal"||section.kind==="arterial"))return base+lift;
-    const sx=ex+nx*width,sz=ez+nz*width;
-    const k=chunkKey(Math.floor(sx/N),Math.floor(sz/N));
-    const h=entranceLevel(sx,sz,k,base+lift);
-    if(best>width&&h!==undefined){
-      const approach=entranceLevel(x,z,chunkKey(Math.floor(x/N),Math.floor(z/N)),base+lift);
-      if(approach!==undefined)return clamp(approach,base-.12,base+.4);
-    }
-    return h!==undefined?clamp(h,base+.006,base+.35):cornerHeight(ex,ez,base+CURB)+lift-CURB;
+    if(best===Infinity)return;
+    const key=chunkKey(Math.floor(x/N),Math.floor(z/N));
+    return sidewalkBase(x,z,network)+PAVEMENT_LIFT+curbHeight(x,z,cutsAt(network,key));
   }
   index.streetBed=(x,z,key,base)=>{
     const h=streetTop(x,z);
-    return h===undefined?base:clamp(base,h-.26,h-.025);
+    return h===undefined?base:clamp(base,h-.30,h-.08);
   };
   index.supportHeight=(x,z,key,base)=>{
     const h=streetTop(x,z);
-    if(h!==undefined)return clamp(base,h-.26,h-.025);
     const level=entranceLevel(x,z,key,base+CURB);
-    if(level===undefined)return base;
-    const delta=level-CURB-base;
-    return base+clamp(delta,-1.5,1.5);
+    // Soil may be cut for a walkway, never raised into a ridge.
+    let safe=Math.min(base,h===undefined?Infinity:h-.06,level===undefined?Infinity:level-.08);
+    for(const s of stripsFor(key)){
+      const along=((x-s.a.x)*s.dx+(z-s.a.z)*s.dz)/s.length;
+      const cross=Math.abs((x-s.a.x)*s.dz-(z-s.a.z)*s.dx)/s.length;
+      if(along< -1.42||along>s.length+1.42||cross>s.width/2+1.42)continue;
+      const height=d=>s.a.y+(s.b.y-s.a.y)*clamp(d/s.length,0,1);
+      safe=Math.min(safe,height(along-1.42)-.20,height(along+1.42)-.20);
+    }
+    return safe;
   };
+  // Trim private approaches at the public boundary. Stair treads retain
+  // their own level, so the triangulator cannot turn them into pyramids.
+  function accessSurfaces(local,streets,box){
+    const out=[];
+    const masks=streets.map(e=>e.polygon);
+    for(const [i,s] of [...local].sort((a,b)=>Number(!!b.frontage)-Number(!!a.frontage)).entries()){
+      const rise=s.b.y-s.a.y;
+      const count=Math.max(1,Math.ceil(Math.abs(rise)/.18));
+      const stairs=Math.abs(rise)/s.length>.12&&s.length/count>=.24;
+      const sections=stairs?count:1;
+      const at=(t,offset)=>({x:s.a.x+s.dx*t-s.dz/s.length*offset,z:s.a.z+s.dz*t+s.dx/s.length*offset});
+      for(let j=0;j<sections;j++){
+        let poly=[at(j/sections,-s.width/2),at((j+1)/sections,-s.width/2),at((j+1)/sections,s.width/2),at(j/sections,s.width/2)];
+        if(polygonArea(poly)<0)poly.reverse();
+        let parts=[intersectConvex(poly,box)].filter(p=>p.length);
+        for(const mask of masks)parts=parts.flatMap(p=>subtractConvex(p,mask));
+        const level=s.a.y+rise*j/sections;
+        for(const polygon of parts){masks.push(polygon);out.push({polygon,roadId:'access-'+i+'-'+j,
+          surfaceId:'access-'+i+'-'+j,lotId:'access-'+i,level,
+          ...(stairs?{}:{plane:{x:s.a.x,z:s.a.z,dx:s.dx/s.length,dz:s.dz/s.length,grade:rise/s.length}})});}
+      }
+    }
+    return out;
+  }
   network.hasWalks=key=>index.accessChunks.has(key)||index.paving?.has(key);
   network.walkLayer=(cx,cz,streets,walks,deck,cuts=[])=>{
     const key=chunkKey(cx,cz),x0=cx*N,z0=cz*N;
@@ -265,40 +236,51 @@ export function attachWalks(network,index,terrain,elevation=terrain){
       }
       const obstacles=[...blocked];
       for(const strip of local){
-        add(generated,strip);
+        if(!network.segments)add(generated,strip);
         for(const patch of strip.frontage?[]:closeCornerGaps(strip,streetsNear,obstacles))add(generated,patch);
       }
     }
     const sidewalk=erase(generated,index.erasers?.get(key)??[]);
     const terraces=hill.forChunk(cx,cz,index.erasers?.get(key)??[]);
+    if(network.segments){
+      // Existing landings have priority. Do not overlap their level or
+      // restore any erased pieces of sidewalk.
+      const masks=[...streets,...terraces,...(index.erasers?.get(key)??[])];
+      terraces.push(...accessSurfaces(local,masks,box));
+    }
     for(const part of index.paving?.get(key)??[])add(sidewalk,part);
     const ground=deck.slice(),top=new Float64Array(deck.length);
     const sampled=new Uint8Array(deck.length);
+    const publicCells=new Uint8Array(deck.length);
+    for(const {polygon} of streets){
+      const xs=polygon.map(p=>p.x),zs=polygon.map(p=>p.z);
+      for(let z=Math.max(z0,Math.floor(Math.min(...zs)));z<=Math.min(z0+N,Math.ceil(Math.max(...zs)));z++)
+      for(let x=Math.max(x0,Math.floor(Math.min(...xs)));x<=Math.min(x0+N,Math.ceil(Math.max(...xs)));x++)
+        publicCells[(z-z0)*(N+1)+x-x0]=1;
+    }
     function sample(x,z){
       const i=(z-z0)*(N+1)+x-x0;
       if(sampled[i])return;
       sampled[i]=1;
-      const h=streetTop(x,z);
-      if(h!==undefined){
-        const k=chunkKey(Math.floor(x/N),Math.floor(z/N));
-        const asphalt=network.asphalt.get(k)?.some(e=>pointInConvex(e.polygon,x,z));
-        top[i]=asphalt?clamp(h,deck[i]+.025,deck[i]+.27):h;
-        ground[i]=asphalt?deck[i]:hill.bed(x,z,k,clamp(deck[i],h-.26,h-.025));
-        return;
-      }
-      if(isOfficialPaved(x,z,network)){
-        top[i]=walks[i]+PAVEMENT_LIFT+curbHeight(x,z,cuts);
-        return;
-      }
-      const y=ground[i]=elevation(x,z);
       const k=chunkKey(Math.floor(x/N),Math.floor(z/N));
+      const h=streetTop(x,z);
+      // Ground and top are independent. The terrain may never set the
+      // grade of a public sidewalk or force a driveway up into a spike.
+      const publicTop=walks[i]+(network.segments?PAVEMENT_LIFT:0)+curbHeight(x,z,network.segments?cutsAt(network,k):cuts);
+      const y=ground[i]=elevation(x,z);
+      if(publicCells[i]||h!==undefined||isOfficialPaved(x,z,network)){
+        top[i]=publicTop;
+        ground[i]=Math.min(y,publicTop-.06);
+        return;
+      }
       let level=entranceLevel(x,z,k,y+CURB);
       if(level===undefined){
         level=y+CURB;
         const paths=index.pathHalo?.get(k)?.filter(p=>projection(p,x,z).distance<=p.width/2+1.42);
         if(paths?.length)level=alleyHeight(paths,x,z,terrain);
       }
-      top[i]=clamp(level,y+.025,y+.27);
+      top[i]=level;
+      ground[i]=Math.min(y,level-.06);
     }
     for(const {polygon} of [...sidewalk,...terraces]){
       const xs=polygon.map(p=>p.x),zs=polygon.map(p=>p.z);

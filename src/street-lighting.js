@@ -1,8 +1,8 @@
-import {officialRoadBase} from './official-roads.js?v=0.0.187';
-import {tx,tz} from './diagonal.js?v=0.0.187';
-import {AXIS,LENGTH} from './boulevard.js?v=0.0.187';
+import {officialRoadBase} from './official-roads.js?v=0.0.188';
+import {tx,tz} from './diagonal.js?v=0.0.188';
+import {AXIS,LENGTH} from './boulevard.js?v=0.0.188';
 import * as T from 'three';
-import {END} from './orla.js?v=0.0.187';
+import {END} from './orla.js?v=0.0.188';
 
 export function lampCenter(p){
   return [p.x+p.tz*p.side*1.55,p.z-p.tx*p.side*1.55];

@@ -176,8 +176,16 @@ function hillsideFacade(m,box){
       box(0,-.78,rear-.075,w*.58-.12,.68,.04,glass,1);
     }
   }
+  // The uphill entrance belongs to the same masonry house, at its upper floor.
+  if(m.rearUpper){
+    const door=m.rearUpper;
+    box(door.x,3.96,rear-.035,door.width+.14,2.18,.12,concrete);
+    box(door.x,3.96,rear-.11,door.width,2.08,.055,metal);
+    box(door.x,2.93,rear-.14,door.width+.18,.12,.28,concrete);
+  }
   // Back elevation: high windows on every visible floor, no blind row of boxes.
   for(let floor=0;floor<floors;floor++){
+    if(floor===1&&m.rearUpper)continue;
     const y=floor*2.9+1.82,span=w*.56;
     box(0,y,rear-.015,span,1.02,.10,concrete);
     box(0,y,rear-.075,span-.13,.86,.045,glass,1);

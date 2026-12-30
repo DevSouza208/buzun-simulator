@@ -82,3 +82,9 @@
 - Praça das Amoreiras, Bar da Nascente e Mercado da Mina reservados antes da ocupação residencial. A praça é o espaço público verde deliberado; não foram espalhados jardins aleatórios entre as fachadas residenciais da Encosta. Quadra do Mirante e demais equipamentos anteriores permanecem.
 - Terreno do novo setor é considerado urbano/jogável, ainda que o relevo anterior estivesse classificado como montanha. Novo spawn dentro do bairro, disponível no menu e na cartografia atual.
 - A conferir em jogo: continuidade visual, estreitamento de curvas e apoios de fundação, experiência de caminhar nas vielas e performance. A planta conceitual completa continua preservada para os demais setores; não foi importada indiscriminadamente.
+
+## 0.0.188 — Revisão de passeios e fachadas
+- Passeio público com cota própria da malha viária, separado dos acessos particulares; rampas planas e degraus com patamares independentes quando existe espaço.
+- Terreno visível e físico usam a mesma grade de suporte, inclusive nas células cortadas por asfalto ou calçada. Muros de ligação apenas em aberturas profundas entre vizinhos ou bordas com desnível; manter recuos verdes com casas atrás.
+- Remoção pontual do encaixe raso junto à Viela do Sol (1,8 m de profundidade), sem redistribuir os demais lotes. Reutilização de casa existente com entrada independente no segundo piso voltada à viela onde há caminho livre.
+- Auditoria geométrica da malha completa; não equivale a uma volta visual manual por cada rua.

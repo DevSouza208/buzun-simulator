@@ -1,9 +1,9 @@
 // Lotes vetoriais em metros: geometria e colisão independentes de Three.js.
-import { ROADS, roadLength, pointOnRoad, roadFootprints, terrainHeight } from './world.js?v=0.0.187';
-import { indexFootprints, intersectConvex } from './road-surface.js?v=0.0.187';
-import { chunkAt, chunkKey, CHUNK_SIZE } from './chunks.js?v=0.0.187';
-import { facadeSize, buildAccesses, accessHeightAt } from './city-access.js?v=0.0.187';
-import { CITY_MODELS } from './city-models.js?v=0.0.187';
+import { ROADS, roadLength, pointOnRoad, roadFootprints, terrainHeight } from './world.js?v=0.0.188';
+import { indexFootprints, intersectConvex } from './road-surface.js?v=0.0.188';
+import { chunkAt, chunkKey, CHUNK_SIZE } from './chunks.js?v=0.0.188';
+import { facadeSize, buildAccesses, accessHeightAt } from './city-access.js?v=0.0.188';
+import { CITY_MODELS } from './city-models.js?v=0.0.188';
 
 export const SIDEWALK_WIDTH = 2;
 export function rectangle(x,z,yaw,width,depth){

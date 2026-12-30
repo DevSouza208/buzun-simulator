@@ -1,5 +1,5 @@
-import { vehicleHandling } from './vehicle-handling.js?v=0.0.187';
-import { spring } from './comfort.js?v=0.0.187';
+import { vehicleHandling } from './vehicle-handling.js?v=0.0.188';
+import { spring } from './comfort.js?v=0.0.188';
 // Coordenadas: metros do mapa. Velocidade interna: m/s equivalentes
 // do velocímetro. A escala de deslocamento é compartilhada com o tráfego.
 // Cabeçalho 0 aponta para -Z; +PI/2 aponta para +X.

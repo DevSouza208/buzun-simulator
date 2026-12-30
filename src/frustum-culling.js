@@ -1,6 +1,6 @@
 import * as T from 'three';
-import {createTextureStreaming,distanceToBounds,worldTexture} from './texture-streaming.js?v=0.0.187';
-import {frustumPlanes,withCulledRoots} from './frustum.js?v=0.0.187';
+import {createTextureStreaming,distanceToBounds,worldTexture} from './texture-streaming.js?v=0.0.188';
+import {frustumPlanes,withCulledRoots} from './frustum.js?v=0.0.188';
 
 // Only roots containing static, chunk-local geometry. Never cull the sky,
 // water, lights, player, editor markers or the globally batched NPC traffic.

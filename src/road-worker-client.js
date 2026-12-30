@@ -1,5 +1,5 @@
-import {chunkKey} from './chunks.js?v=0.0.187';
-import {prepareOfficialRoadChunk,buildOfficialRoadChunk} from './official-roads.js?v=0.0.187';
+import {chunkKey} from './chunks.js?v=0.0.188';
+import {prepareOfficialRoadChunk,buildOfficialRoadChunk} from './official-roads.js?v=0.0.188';
 
 export function createRoadWorker(network){
   let worker=null,pending=null,id=0,timer=null;
@@ -31,7 +31,7 @@ export function createRoadWorker(network){
   }
   try{
     if(typeof Worker!=='undefined'){
-      worker=new Worker(new URL('./official-road-worker.js?v=0.0.187',import.meta.url),{type:'module'});
+      worker=new Worker(new URL('./official-road-worker.js?v=0.0.188',import.meta.url),{type:'module'});
       worker.onmessage=({data})=>{
         if(!pending||data.id!==pending.id)return;
         clearTimeout(timer);timer=null;
