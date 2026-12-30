@@ -1,18 +1,20 @@
-import {LUZ_ROUNDABOUT,plazaPoint} from './plaza-roundabout.js?v=0.0.173';
-import {residentialFacade} from './residential.js?v=0.0.173';
-import {cornerBar,BAR_STATION,BAR_SETBACK,cornerBarFacade} from './corner-bar.js?v=0.0.173';
-import {mall,MALL_STATION,MALL_SETBACK,mallFacade} from './mall.js?v=0.0.173';
-import {canalX,CANAL_HALF_WIDTH,bankPoint,bankPath,IPES_WEST,IPES_EAST,LUZ_EXTENSION} from './canal-avenues.js?v=0.0.173';
-import {PLAZA_RISE,floresRise,luzRise} from './avenue-grades.js?v=0.0.173';
-import {EAST,NW,along,diagonalLots,skyline,highrise,tx,tz} from './diagonal.js?v=0.0.173';
-import {cathedral,CATHEDRAL_STATION,cathedralFacade} from './cathedral.js?v=0.0.173';
-import {AXIS,LENGTH,ENSEADAS_STATION,addGardens,shops,distributeShops} from './boulevard.js?v=0.0.173';
+import {miranteFacade} from './mirante-landmarks.js?v=0.0.174';
+import {LUZ_ROUNDABOUT,plazaPoint} from './plaza-roundabout.js?v=0.0.174';
+import {residentialFacade} from './residential.js?v=0.0.174';
+import {cornerBar,BAR_STATION,BAR_SETBACK,cornerBarFacade} from './corner-bar.js?v=0.0.174';
+import {mall,MALL_STATION,MALL_SETBACK,mallFacade} from './mall.js?v=0.0.174';
+import {canalX,CANAL_HALF_WIDTH,bankPoint,bankPath,IPES_WEST,IPES_EAST,LUZ_EXTENSION} from './canal-avenues.js?v=0.0.174';
+import {PLAZA_RISE,floresRise,luzRise} from './avenue-grades.js?v=0.0.174';
+import {EAST,NW,along,diagonalLots,skyline,highrise,tx,tz} from './diagonal.js?v=0.0.174';
+import {cathedral,CATHEDRAL_STATION,cathedralFacade} from './cathedral.js?v=0.0.174';
+import {AXIS,LENGTH,ENSEADAS_STATION,addGardens,shops,distributeShops} from './boulevard.js?v=0.0.174';
 // Metres. Positive Z faces the sea, negative Z is the building frontage.
 export const END=800,LEVEL=3.55,PROMENADE=9;
 export const places=[
   ['south','Orla Oeste',-710],['center','Praia Central',0],['east','Orla Leste',750]
 ].map(([id,name,x])=>({id,name,x,z:5,yaw:Math.PI/2}));
 places.push({id:'morro',name:'Morro do Mirante',x:-333,z:-258,yaw:Math.PI/2});
+places.push({id:'quadra',name:'Quadra do Mirante',x:-365,z:-258,yaw:Math.PI/2});
 places.push({id:'bairro',name:'Vila das Enseadas',x:-580,z:-110.2,yaw:Math.PI/2});
 places.push({id:'enseadas',name:'Rua das Enseadas',x:-350,z:-ENSEADAS_STATION,yaw:Math.PI/2});
 places.push({id:'flores',name:'Avenida das Flores',x:AXIS+7.5,z:-34,yaw:0});
@@ -97,6 +99,7 @@ export function frontages(){
 
 // All dimensions relative to the lot base. One colored box batch per chunk.
 export function facade(m,box,shop){
+  if(m.landmark)return miranteFacade(m,box);
   if(m.id===cathedral.id)return cathedralFacade(box);
   if(m.id===mall.id)return mallFacade(box);
   if(m.id===cornerBar.id)return cornerBarFacade(box);

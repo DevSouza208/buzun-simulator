@@ -1,6 +1,6 @@
-import { createDriveTimeline } from './frame-timing.js?v=0.0.173';
-import { createWheelState, normalizeControls, pointerAngle } from './wheel.js?v=0.0.173';
-import { normalizeSticks, ACTIONS, normalizeBindings, findBinding, gamepadValue, actionValue, activeGamepad, analogPedal } from './bindings.js?v=0.0.173';
+import { createDriveTimeline } from './frame-timing.js?v=0.0.174';
+import { createWheelState, normalizeControls, pointerAngle } from './wheel.js?v=0.0.174';
+import { normalizeSticks, ACTIONS, normalizeBindings, findBinding, gamepadValue, actionValue, activeGamepad, analogPedal } from './bindings.js?v=0.0.174';
 const heldActions=new Set(ACTIONS.filter(action=>action.held).map(action=>action.id));
 const tapActions=ACTIONS.filter(action=>!action.held);
 const clamp = value => Math.max(-1, Math.min(1, value));

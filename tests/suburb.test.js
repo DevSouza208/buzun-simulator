@@ -236,3 +236,32 @@ test('hill intersections have no curb faces inside asphalt and paint stays on th
   }
   assert.ok(chunks>50&&walls>1000&&paint>10);
 });
+
+import {miranteFacade,miranteLandmarks} from '../src/mirante-landmarks.js';
+test('community landmarks have accessible parcels, real court fencing and valid instanced geometry',()=>{
+  const sites=lots.filter(l=>l.model.landmark);
+  assert.equal(sites.length,miranteLandmarks.length);
+  for(const lot of sites){
+    assert.ok(!intersectsRoad(lot.lotPolygon,net));
+    assert.equal(index.accessFor(lot).length,1,lot.id);
+    assert.ok(net.roads[lot.roadIndex].hill);
+    const parts=[];
+    miranteFacade(lot.model,(...args)=>parts.push(args));
+    assert.ok(parts.length>10);
+    for(const [x,y,z,w,h,d] of parts)assert.ok([x,y,z,w,h,d].every(Number.isFinite)&&w>0&&h>0&&d>0);
+  }
+  const court=sites.find(l=>l.model.landmark==='court');
+  assert.ok(court.collisionParts.length>=5);
+  assert.ok(!court.collisionParts.some(p=>pointInConvex(p.polygon,court.x,court.z)));
+  const gate=localToWorld(court,0,court.depth/2-.12);
+  assert.ok(!court.collisionParts.some(p=>pointInConvex(p.polygon,gate.x,gate.z)));
+});
+test('Ipês has a denser mixed-use commercial approach without occupying the road',()=>{
+  const infill=lots.filter(l=>l.id.includes('ipes-miolo'));
+  assert.ok(infill.length>=20,'new lots: '+infill.length);
+  for(const lot of infill){
+    assert.equal(net.roads[lot.roadIndex].name,'Avenida dos Ipês');
+    assert.ok(!intersectsRoad(lot.lotPolygon,net));
+    assert.ok(lot.model.floors>=2&&lot.model.floors<=5);
+  }
+});

@@ -1,10 +1,10 @@
-import {AXIS,ISLAND,gardens} from './boulevard.js?v=0.0.173';
-import {mapView,zoomMap,chooseTeleport} from './map-navigation.js?v=0.0.173';
-import {MAP_SIZE,HALF_MAP,OFFICIAL_SPAWNS} from './official-map.js?v=0.0.173';
-import {urbanBaseElevation,urbanZoneAt,ZONES} from './official-urban.js?v=0.0.173';
-import {polygonArea} from './road-surface.js?v=0.0.173';
-import {pointAtRoad} from './official-roads.js?v=0.0.173';
-import {ROADS,roadLength,sampleRoadRange} from './world.js?v=0.0.173';
+import {AXIS,ISLAND,gardens} from './boulevard.js?v=0.0.174';
+import {mapView,zoomMap,chooseTeleport} from './map-navigation.js?v=0.0.174';
+import {MAP_SIZE,HALF_MAP,OFFICIAL_SPAWNS} from './official-map.js?v=0.0.174';
+import {urbanBaseElevation,urbanZoneAt,ZONES} from './official-urban.js?v=0.0.174';
+import {polygonArea} from './road-surface.js?v=0.0.174';
+import {pointAtRoad} from './official-roads.js?v=0.0.174';
+import {ROADS,roadLength,sampleRoadRange} from './world.js?v=0.0.174';
 
 const clamp=(v,a,b)=>Math.max(a,Math.min(b,v));
 const cssSize=canvas=>{
@@ -89,16 +89,16 @@ export function bindNavigationMap({official,network,cityIndex,getPlayer,validTel
   ].map(l=>({...l,path:roadPath(roads.filter(r=>(r.kind??'local')===l.kind))}));
   const roadAreas=official?polygonPath(indexedEntries(network.asphalt)):null;
   const walkAreas=official?polygonPath(indexedEntries(network.sidewalk)):null;
-  let buildingSource=null,pavingSource=null,buildingPath=new Path2D(),housingPath=new Path2D(),pavingPath=new Path2D(),landmarks=[];
+  let buildingSource=null,pavingSource=null,buildingPath=new Path2D(),housingPath=new Path2D(),parkPath=new Path2D(),courtPath=new Path2D(),pavingPath=new Path2D(),landmarks=[];
   function updateBuildings(){
     if(!cityIndex)return;
     if(buildingSource!==cityIndex.byChunk){
-      buildingSource=cityIndex.byChunk;buildingPath=new Path2D();housingPath=new Path2D();landmarks=[];
+      buildingSource=cityIndex.byChunk;buildingPath=new Path2D();housingPath=new Path2D();parkPath=new Path2D();courtPath=new Path2D();landmarks=[];
       for(const lot of indexedEntries(buildingSource)){
-        addPolygon(lot.model?.residentialKind?housingPath:buildingPath,lot.polygon);
+        addPolygon(lot.model.landmark==='square'?parkPath:lot.model.landmark==='court'?courtPath:lot.model?.residentialKind?housingPath:buildingPath,lot.polygon);
         const name=lot.model?.id??'';
         if(name.includes('catedral')||name.includes('cathedral'))landmarks.push({x:lot.x,z:lot.z,name:'Catedral da Luz'});
-        else if(name.includes('shopping')||name.includes('mall'))landmarks.push({x:lot.x,z:lot.z,name:lot.model.name});
+        else if(lot.model.landmark||name.includes('shopping')||name.includes('mall'))landmarks.push({x:lot.x,z:lot.z,name:lot.model.name});
       }
     }
     if(pavingSource!==cityIndex.paving){pavingSource=cityIndex.paving;pavingPath=polygonPath(indexedEntries(pavingSource));}
@@ -144,6 +144,8 @@ export function bindNavigationMap({official,network,cityIndex,getPlayer,validTel
     if(!official||view.scale>.24){
       ctx.fillStyle='#86968e';ctx.fill(housingPath);
       ctx.fillStyle='#657b73';ctx.fill(buildingPath);
+      ctx.fillStyle='#a4c795';ctx.fill(parkPath);
+      ctx.fillStyle='#769e97';ctx.fill(courtPath);
     }
     if(official){
       // Actual street polygons, including curved intersections, slip lanes

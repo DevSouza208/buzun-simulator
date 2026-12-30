@@ -1,16 +1,17 @@
-import {screenMaterial,screensForChunk} from './light-square.js?v=0.0.173';
-import {signMaterial,shopsForChunk} from './storefronts.js?v=0.0.173';
+import {miranteLandmarks} from './mirante-landmarks.js?v=0.0.174';
+import {screenMaterial,screensForChunk} from './light-square.js?v=0.0.174';
+import {signMaterial,shopsForChunk} from './storefronts.js?v=0.0.174';
 import * as THREE from 'https://cdn.jsdelivr.net/npm/three@0.180.0/build/three.module.js';
-import {frondGeometry,parasolGeometry} from './seafront-materials.js?v=0.0.173';
-import {facade} from './orla.js?v=0.0.173';
-import {mall,mallSignBoards} from './mall.js?v=0.0.173';
-import {cornerBar,barSignBoards,barBuilding} from './corner-bar.js?v=0.0.173';
-import {props,keyOf} from './map-edits.js?v=0.0.173';
-import { accessGeometry } from './city-access.js?v=0.0.173';
-import { terrainHeight } from './world.js?v=0.0.173';
-import { landscapeChunk } from './official-landscape.js?v=0.0.173';
-import {lodLevel,keepDetail} from './lod.js?v=0.0.173';
-import { createChunkStream, chunkKey, finiteInstanceTransform } from './chunks.js?v=0.0.173';
+import {frondGeometry,parasolGeometry} from './seafront-materials.js?v=0.0.174';
+import {facade} from './orla.js?v=0.0.174';
+import {mall,mallSignBoards} from './mall.js?v=0.0.174';
+import {cornerBar,barSignBoards,barBuilding} from './corner-bar.js?v=0.0.174';
+import {props,keyOf} from './map-edits.js?v=0.0.174';
+import { accessGeometry } from './city-access.js?v=0.0.174';
+import { terrainHeight } from './world.js?v=0.0.174';
+import { landscapeChunk } from './official-landscape.js?v=0.0.174';
+import {lodLevel,keepDetail} from './lod.js?v=0.0.174';
+import { createChunkStream, chunkKey, finiteInstanceTransform } from './chunks.js?v=0.0.174';
 
 // Modelos GLB são carregados uma vez por tipo; cada chunk usa instâncias
 // que compartilham geometria e materiais. A direção não depende da rede.
@@ -27,7 +28,11 @@ export function createCity(scene,index,{shadows=true,heightAt=terrainHeight,netw
     if(!landmarkSignMaterial){
       const canvas=document.createElement('canvas');canvas.width=768;canvas.height=144;
       const ctx=canvas.getContext('2d');
-      if(model.id===cornerBar.id){
+      if(model.sign){
+        ctx.fillStyle='#314c46';ctx.fillRect(0,0,768,144);
+        ctx.fillStyle='#f6e9cf';ctx.textAlign='center';ctx.font='bold 61px sans-serif';
+        ctx.fillText(model.sign.title,384,81,720);ctx.font='bold 25px sans-serif';ctx.fillText(model.sign.subtitle,384,119,700);
+      }else if(model.id===cornerBar.id){
         ctx.fillStyle='#31584b';ctx.fillRect(0,0,768,144);
         ctx.strokeStyle='#d9bd86';ctx.lineWidth=4;ctx.strokeRect(9,9,750,126);
         ctx.fillStyle='#fff1cc';ctx.textAlign='center';
@@ -205,6 +210,7 @@ export function createCity(scene,index,{shadows=true,heightAt=terrainHeight,netw
       if(screens)screensForChunk(chunk,lots,screens,modules);
       addLandmarkSigns(chunk,lots,mall,mallSignBoards);
       addLandmarkSigns(chunk,lots,cornerBar,barSignBoards);
+      for(const model of miranteLandmarks)addLandmarkSigns(chunk,lots,model,[{...model.sign,yaw:0}]);
       for(const [shape,geometry] of Object.entries(shapes)){
         let parts=sites.filter(o=>o.shape===shape&&keepDetail(o,level));
         parts.push(...modules.filter(o=>o.shape===shape&&keepDetail(o,level,o.lot?.model)));
