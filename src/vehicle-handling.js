@@ -9,6 +9,12 @@ const base={
 };
 const make=(...parts)=>{
   const profile=Object.assign({},base,...parts);
+  // Keep each chassis distinct; restore usable steering at urban speed.
+  // Nominal lateral grip is intentionally forgiving in this simulator.
+  profile.steeringSpeed*=1.72;
+  profile.lateralGrip*=1.62;
+  profile.steerRate*=1.12;
+  profile.yawTime*=.82;
   profile.parkingTangent=Math.tan(profile.parkingAngle*Math.PI/180);
   return Object.freeze(profile);
 };
@@ -82,3 +88,4 @@ const profiles=new Map([
 export function vehicleHandling(vehicle){
   return profiles.get(vehicle?.id)??DEFAULT_HANDLING;
 }
+

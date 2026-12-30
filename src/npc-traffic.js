@@ -1,22 +1,24 @@
-import {plazaArmAngle,plazaTrajectory,LUZ_ROUNDABOUT} from './plaza-roundabout.js?v=0.0.182';
+import {plazaArmAngle,plazaTrajectory,LUZ_ROUNDABOUT} from './plaza-roundabout.js?v=0.0.183';
 // Pure traffic network and bounded simulator. Distances are world metres;
 // limits are authored in dashboard km/h, converted to metric m/s.
-import {pointAtRoad,TRAFFIC_LIMITS} from './official-roads.js?v=0.0.182';
-import {chunkAt,chunkKey} from './chunks.js?v=0.0.182';
-import {pointInConvex,intersectConvex} from './road-surface.js?v=0.0.182';
-import {rectangle} from './city-layout.js?v=0.0.182';
-import {lightAt} from './traffic.js?v=0.0.182';
-import {gameKphToWorldKph,worldKphToGameKph} from './driving.js?v=0.0.182';
+import {pointAtRoad,TRAFFIC_LIMITS} from './official-roads.js?v=0.0.183';
+import {chunkAt,chunkKey} from './chunks.js?v=0.0.183';
+import {pointInConvex,intersectConvex} from './road-surface.js?v=0.0.183';
+import {rectangle} from './city-layout.js?v=0.0.183';
+import {lightAt} from './traffic.js?v=0.0.183';
+import {gameKphToWorldKph,worldKphToGameKph,TRAVEL_SCALE} from './driving.js?v=0.0.183';
 
-import {collisionBody,bodyPosition,resolveVehicleContact} from './vehicle-collision.js?v=0.0.182';
+import {collisionBody,bodyPosition,resolveVehicleContact} from './vehicle-collision.js?v=0.0.183';
 
 const clamp=(v,a,b)=>Math.max(a,Math.min(b,v));
 const mix=(a,b,t)=>a+(b-a)*t;
 const dist=(a,b)=>Math.hypot(a.x-b.x,a.z-b.z);
 const world=kph=>gameKphToWorldKph(kph)/3.6;
+const TURN_GRIP=3.8*TRAVEL_SCALE**2,TURN_BRAKE=3.8*TRAVEL_SCALE;
 const CAR_LENGTH=3.8,CAR_WIDTH=1.78,FIXED=.1;
 const SIGNAL_LEAD=.9,CHANGE_DURATION=2.4;
 export {TRAFFIC_LIMITS};
+const scaledDriverProfile=p=>({...p,accel:p.accel*TRAVEL_SCALE,brake:p.brake*TRAVEL_SCALE});
 export const DRIVER_PROFILES=Object.freeze([
   {name:'prudente',factor:.83,headway:1.1,accel:3,brake:5},
   {name:'comum',factor:.95,headway:.8,accel:4,brake:6},
@@ -51,9 +53,9 @@ function roundaboutConnector(network,a,b,node){
   const points=plazaTrajectory(from,to,armAngle(a),armAngle(b),index,(x,z)=>asphaltAt(network,x,z));
   if(!points)return null;
   const limit=world(30);
-  for(const p of points)p.limit=Math.min(limit,Math.sqrt(3.8/Math.max(.003,p.curvature)));
+  for(const p of points)p.limit=Math.min(limit,Math.sqrt(TURN_GRIP/Math.max(.003,p.curvature)));
   for(let i=points.length-2;i>=0;i--){
-    const p=points[i],q=points[i+1];p.limit=Math.min(p.limit,Math.sqrt(q.limit**2+2*3.8*(q.s-p.s)));
+    const p=points[i],q=points[i+1];p.limit=Math.min(p.limit,Math.sqrt(q.limit**2+2*TURN_BRAKE*(q.s-p.s)));
   }
   const duration=points.slice(1).reduce((sum,p,i)=>sum+(p.s-points[i].s)/Math.max(1,(p.limit+points[i].limit)/2),0);
   return {id:'roundabout:'+a.id+'>'+b.id,kind:'turn',node:node.id,roundabout:true,laneIndex:index,points,
@@ -83,10 +85,10 @@ function connector(network,a,b,node,turn){
       const limit=Math.min(a.limit,b.limit,world(node.turnaround?15:turn?25:40));
       // Brake for the tight part of the curve, not for its entire length.
       // A long junction must clear even if one short corner is sharp.
-      for(const p of points)p.limit=Math.min(limit,Math.sqrt(3.8/Math.max(.003,p.curvature)));
+      for(const p of points)p.limit=Math.min(limit,Math.sqrt(TURN_GRIP/Math.max(.003,p.curvature)));
       for(let i=points.length-2;i>=0;i--){
         const p=points[i],q=points[i+1];
-        p.limit=Math.min(p.limit,Math.sqrt(q.limit**2+2*3.8*(q.s-p.s)));
+        p.limit=Math.min(p.limit,Math.sqrt(q.limit**2+2*TURN_BRAKE*(q.s-p.s)));
       }
       const duration=points.slice(1).reduce((sum,p,i)=>sum+(p.s-points[i].s)/Math.max(1,(p.limit+points[i].limit)/2),0);
       return {id:'turn:'+a.id+'>'+b.id,kind:'turn',node:node.id,points,length,turn,limit,entryLimit:points[0].limit,duration,next:[{to:b,turn:0}]};
@@ -271,7 +273,7 @@ export function createTrafficSimulation(graph,{maxCars=24,random=Math.random}={}
     return p;
   }
   function addCar(lane,t,speed=0){
-    const car={id:++serial,lane,t,speed,profile:DRIVER_PROFILES[Math.floor(random()*DRIVER_PROFILES.length)],color:Math.floor(random()*8),decision:3+random()*7,signal:0,braking:false,planned:null,change:null,stalled:0,stopTimer:0,stopSatisfied:false,intent:null,approachAt:null,prepared:false,cooldown:0,health:100};
+    const car={id:++serial,lane,t,speed,profile:scaledDriverProfile(DRIVER_PROFILES[Math.floor(random()*DRIVER_PROFILES.length)]),color:Math.floor(random()*8),decision:3+random()*7,signal:0,braking:false,planned:null,change:null,stalled:0,stopTimer:0,stopSatisfied:false,intent:null,approachAt:null,prepared:false,cooldown:0,health:100};
     Object.assign(car,pose(car));car.prev={x:car.x,z:car.z,yaw:car.yaw};choose(car);cars.push(car);return car;
   }
   function remove(i){cars.splice(i,1);}

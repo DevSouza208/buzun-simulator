@@ -47,3 +47,10 @@
 - Terreno visual junto às ruas é rebaixado sob o plano da pista em todos os vértices da célula que toca o asfalto, evitando pontas de grama vindas da interpolação da encosta.
 - Praça da Luz: retirado o alargamento em funil das cinco entradas. A largura típica da avenida segue em linha reta até a interseção com o anel de três faixas; a linha externa do anel interrompe-se nas aberturas reais. As cinco saídas continuam disponíveis por faixa de entrada no grafo de tráfego.
 - Revisar visualmente a anomalia exata da foto e a rotação dos modelos no navegador, que não foram reproduzidas por coordenada ou captura ao vivo.
+
+## 0.0.183 — Calibração de deslocamento e dirigibilidade urbana
+- Deslocamento do mundo igual a 1,4 vezes a velocidade nominal de jogo (40 km/h indicados = 56 km/h métricos no mapa). Velocímetro continua medindo deslocamento real, mas converte pela escala; odômetro mantém metros efetivamente percorridos. Tráfego, colisões, rotação de pneus e previsão de streaming respeitam a escala.
+- Esterço recuperado em velocidade urbana: referência de sedã a 30 km/h ~18° e raio mínimo ~6,3 m; a 40 km/h ~13° e raio mínimo ~11,2 m; a 90 km/h raio >45 m. Limite lateral e inércia recalibrados por tipo de carro, preservando distinção entre chassis.
+- Teclas/setas com toque curto para correções pequenas e pressão mantida para esterço crescente; controles analógicos preservam toda a faixa de comando. Teste do anel com raio de 30 m a 30 e 40 km/h.
+- FOV cresce discretamente desde as velocidades urbanas, inclusive em câmera suave; motor automático troca marcha um pouco antes e reduz a intensidade da carga em baixa velocidade. 
+- Calibração experimental proposta pelo usuário: confirmar sensação de velocidade, manobras e controle no navegador; a escala do velocímetro deixa de ser estritamente métrica 1:1.

@@ -1,6 +1,7 @@
-import { createDriveTimeline } from './frame-timing.js?v=0.0.182';
-import { createWheelState, normalizeControls, pointerAngle } from './wheel.js?v=0.0.182';
-import { normalizeSticks, ACTIONS, normalizeBindings, findBinding, gamepadValue, actionValue, activeGamepad, analogPedal } from './bindings.js?v=0.0.182';
+import {digitalSteeringRequest} from './driving.js?v=0.0.183';
+import { createDriveTimeline } from './frame-timing.js?v=0.0.183';
+import { createWheelState, normalizeControls, pointerAngle } from './wheel.js?v=0.0.183';
+import { normalizeSticks, ACTIONS, normalizeBindings, findBinding, gamepadValue, actionValue, activeGamepad, analogPedal } from './bindings.js?v=0.0.183';
 const heldActions=new Set(ACTIONS.filter(action=>action.held).map(action=>action.id));
 const tapActions=ACTIONS.filter(action=>!action.held);
 const clamp = value => Math.max(-1, Math.min(1, value));
@@ -126,12 +127,8 @@ export function createInput(root, canDrive = () => true, initialControls, {bindi
     if(!direction)return 0;
     // Manobras lentas precisam de esterço mais rápido; no asfalto rápido,
     // uma tecla não deve comandar o batente de uma vez.
-    const high=Math.min(1,Math.abs(speed)/25);
-    const duration=.28+.20*high;
-    const initial=.20-.04*high;
     turnSeconds+=dt;
-    const t=Math.min(1,turnSeconds/duration);
-    return direction*(initial+(1-initial)*t*t*(3-2*t));
+    return direction*digitalSteeringRequest(turnSeconds,speed);
   }
   function advanceSteering(ctrl,dt,speed=0){
     if(ctrl.inactive){

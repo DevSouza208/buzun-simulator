@@ -132,7 +132,7 @@ export function createSoundGearbox(profile){
   }
   function step(speed,pedal,grade,dt){
     const hill=clamp(grade,0,.10);
-    const up=.48+.39*pedal+.62*hill;
+    const up=.43+.30*pedal+.62*hill;
     const down=.28+.14*pedal+.35*hill;
     if(!engaged || speed<.015){
       reset();
@@ -352,7 +352,7 @@ export function createEngineAudio() {
       if(change>0)shiftUntil=now+(p.diesel ? .21:.12);
       const coupled=p.max*ratio/gearbox.limit;
       const launch=p.idle+revRange*pedal*(p.twoStroke ? .31:.19);
-      const slip=gearbox.index===0 ? launch*(1-coupled/p.max)**2 : 0;
+      const slip=gearbox.index===0 ? launch*(1-coupled/p.max)**2*.76 : 0;
       targetRpm=clamp(coupled+slip,p.idle,p.max);
       load=pedal;
     }
@@ -393,7 +393,7 @@ export function createEngineAudio() {
     }
     const limiter=rev>.975&&throttle>.5&&Math.floor(now/.06)%2===0;
     const audible=state.paused||document.hidden||muted||health===0?0:
-      p.volume*userVolume*(.88+.6*rev+1.25*load)*(limiter ? .38:shifting ? .62:1);
+      p.volume*userVolume*(.88+.6*rev+(.70+.35*ratio)*load)*(limiter ? .38:shifting ? .62:1);
     smooth(nodes.master.gain,Math.min(.14,audible)*(1-.89*miss),miss ? .013 : .028);
   }
 
@@ -405,3 +405,4 @@ export function createEngineAudio() {
     get profile() { return profile; },
   };
 }
+

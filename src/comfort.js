@@ -1,4 +1,4 @@
-import {vehicleHandling} from './vehicle-handling.js?v=0.0.182';
+import {vehicleHandling} from './vehicle-handling.js?v=0.0.183';
 // Solução exata de uma mola com amortecimento crítico para um alvo fixo.
 // Conserva a velocidade entre quadros, inclusive em celulares a 30 Hz.
 export function spring(axis, target, frequency, dt, reset=false) {
@@ -23,9 +23,10 @@ export function followHeading(axis, yaw, dt, reset, frequency=9) {
   return spring(axis,yaw,frequency,dt,reset);
 }
 
-export function calmFraming(aspect) {
+export function calmFraming(aspect,speed=0) {
   const portrait=Math.max(0,Math.min(1,(1-aspect)*2));
-  return {fov:48+portrait*9,distance:8.6+portrait*3.2,
+  const kph=Math.abs(speed)*3.6,flow=Math.min(1,kph/40),high=Math.min(1,Math.max(0,(kph-40)/50));
+  return {fov:48+portrait*9+5*flow+2*high,distance:8.6+portrait*3.2,
     height:3.95+portrait*1.25,lookAhead:3.1-portrait*.8};
 }
 

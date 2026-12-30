@@ -1,18 +1,17 @@
-import { vehicleHandling } from './vehicle-handling.js?v=0.0.182';
-import { spring } from './comfort.js?v=0.0.182';
-// Unidades do mundo: metros, segundos e radianos. A velocidade interna
-// é em m/s reais do mapa; o painel exibe a mesma velocidade em km/h.
+import { vehicleHandling } from './vehicle-handling.js?v=0.0.183';
+import { spring } from './comfort.js?v=0.0.183';
+// Coordenadas: metros do mapa. Velocidade interna: m/s equivalentes
+// do velocímetro. A escala de deslocamento é compartilhada com o tráfego.
 // Cabeçalho 0 aponta para -Z; +PI/2 aponta para +X.
 export const MAX_FORWARD_SPEED = 26;
 export const MAX_REVERSE_SPEED = 10;
 export const FIXED_STEP = 1 / 120;
 export const GEARS = Object.freeze(['D','N','R','P']);
 export const SHIFT_STOP_SPEED = .15; // m/s; tolerância de quase parado.
-// Escala métrica 1:1. Mantemos as funções de conversão como interface
-// comum para tráfego, colisões, streaming e consumidores externos.
-export const TRAVEL_SCALE = 1;
+// Ajuste de sensação de velocidade sem alterar dimensões de ruas/carros.
+export const TRAVEL_SCALE = 1.4;
 export function gameKphToWorldKph(gameKph) {
-  return gameKph;
+  return gameKph*TRAVEL_SCALE;
 }
 export const FORWARD_ACCELERATION = 2.8;
 export const REVERSE_ACCELERATION = 2.2;
@@ -29,9 +28,9 @@ export function forwardSpeedLimit(vehicle){
 export function reverseSpeedLimit(vehicle){
   return vehicle?.performance?vehicle.performance.reverseKph/3.6:MAX_REVERSE_SPEED;
 }
-// Um km/h medido no mundo corresponde a um km/h no painel.
+// O painel apresenta a velocidade equivalente, medida pelo deslocamento.
 export function worldKphToGameKph(worldKph) {
-  return worldKph;
+  return worldKph/TRAVEL_SCALE;
 }
 export const WHEELBASE = 2 * 1.44 * .78;
 export const TRACK_WIDTH = 2 * 1.02 * .78;
@@ -67,6 +66,15 @@ export function steeringLimit(speed,vehicle) {
   return Math.atan(profile.parkingTangent/(1+ratio*ratio));
 }
 
+// Tecla curta = correção de faixa; tecla mantida = esterço completo.
+export function digitalSteeringRequest(seconds,speed){
+  const kph=Math.abs(speed)*3.6,city=clamp(kph/40,0,1);
+  const duration=.24+.38*city;
+  const initial=.23-.12*city;
+  const t=clamp(seconds/duration,0,1);
+  return initial+(1-initial)*t*t*(3-2*t);
+}
+
 // Manobras lentas preservam a relação direta do volante. Em velocidade,
 // uma curva cúbica dá mais precisão perto do centro, mantendo os batentes.
 export function steeringResponse(request,speed,vehicle) {
@@ -88,10 +96,10 @@ export function stableYawRate(previous,target,speed,dt,vehicle){
   const velocity=Math.abs(speed);
   if(velocity<1e-6)return 0;
   const profile=vehicleHandling(vehicle);
-  const maximum=profile.lateralGrip/velocity;
+  const maximum=profile.lateralGrip*TRAVEL_SCALE*TRAVEL_SCALE/velocity;
   const desired=clamp(target,-maximum,maximum);
   const current=clamp(previous,-maximum,maximum);
-  const blend=stabilityBlend(speed);
+  const blend=stabilityBlend(speed/TRAVEL_SCALE);
   if(!blend)return desired;
   // Alívio e inversão do esterço respondem mais rápido que o início de
   // uma curva. Não gira sozinho para voltar à direção antiga ou à faixa.
@@ -232,7 +240,7 @@ export function stepVehicle(state, input, dt, grade = 0, smooth = false) {
 
   // A geometria das rodas fornece a curvatura desejada. A rotação real
   // segue esse alvo com inércia apenas em movimento e um limite lateral.
-  const horizontalSpeed=state.speed/Math.hypot(1,grade);
+  const horizontalSpeed=state.speed*TRAVEL_SCALE/Math.hypot(1,grade);
   const wheelbase=state.vehicle?.wheelbase??WHEELBASE;
   const tangent=Math.tan(state.steerAngle);
   const geometricBeta=Math.atan(tangent/2);
@@ -260,7 +268,7 @@ export function stepVehicle(state, input, dt, grade = 0, smooth = false) {
     // A batida continua transmitindo impulso. Com o carro em movimento
     // os pneus dissipam mais depressa o deslizamento transversal. O
     // contraesterço ajuda a amortecer o giro, sem apagar o impacto.
-    const support=stabilityBlend(horizontalSpeed);
+    const support=stabilityBlend(horizontalSpeed/TRAVEL_SCALE);
     const fx=Math.sin(state.yaw),fz=-Math.cos(state.yaw),rx=Math.cos(state.yaw),rz=Math.sin(state.yaw);
     const longitudinal=(driftX*fx+driftZ*fz)*Math.exp(-dt*2.8);
     const grip=Math.sqrt(handling.lateralGrip/MAX_LATERAL_ACCELERATION);

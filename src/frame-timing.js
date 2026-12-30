@@ -44,7 +44,7 @@ export function chaseFraming(aspect, speed, maxSpeed = 26) {
   const velocity=Math.max(0,Math.min(1,(kph-40)/(maxKph-40)));
   const zoom=velocity*velocity*(3-2*velocity);
   return {
-    fov:60+portrait*7+zoom*4,
+    fov:60+portrait*7+4*Math.min(1,kph/40)+zoom*3,
     distance:5.5+portrait*2.8+zoom*(1.8+portrait*.5),
     height:2.8+portrait*1.2+zoom*(.7+portrait*.3),
     lookAhead:2.5-portrait*.7+zoom*(1-portrait*.5),
@@ -115,3 +115,4 @@ export function createDriveTimeline(initial={}){
   }
   return {record,sample,reset};
 }
+
