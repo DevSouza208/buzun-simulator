@@ -1,4 +1,4 @@
-import {vehicleHandling} from './vehicle-handling.js?v=0.0.172';
+import {vehicleHandling} from './vehicle-handling.js?v=0.0.173';
 // Solução exata de uma mola com amortecimento crítico para um alvo fixo.
 // Conserva a velocidade entre quadros, inclusive em celulares a 30 Hz.
 export function spring(axis, target, frequency, dt, reset=false) {
@@ -142,3 +142,4 @@ export function chaseVertical(rig,cameraY,aimY,terrainY,dt,reset=false){
   if(height<clearance){rig.cameraY.x=clearance;rig.cameraY.v=0;}
   return {height:Math.max(height,clearance),aim:spring(rig.aimY,aimY,13,dt,reset)};
 }
+

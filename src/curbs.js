@@ -24,9 +24,14 @@ export function curbWalls(mesh,base,x0,z0,size,paved){
     // T junctions can have one long edge opposed by two shorter edges.
     // Suppress internal faces even when the vertex indices differ.
     if(paved){
-      const d=.0002/Math.hypot(u-x,w-z),dx=(z-w)*d,dz=(u-x)*d;
-      const mx=(x+u)/2,mz=(z+w)/2;
-      if(paved(mx+dx,mz+dz)&&paved(mx-dx,mz-dz))continue;
+      const length=Math.hypot(u-x,w-z);
+      if(length<1e-6)continue;
+      const dx=(z-w)/length,dz=(u-x)/length,mx=(x+u)/2,mz=(z+w)/2;
+      const facing=d=>Number(paved(mx+dx*d,mz+dz*d))-Number(paved(mx-dx*d,mz-dz*d));
+      // A genuine boundary has pavement on exactly one side at both scales.
+      // Thin clipped slivers and internal seams must not generate a wall.
+      const fine=facing(.0002);
+      if(!fine||facing(.012)!==fine)continue;
     }
     const k=p.length/3;
     p.push(x,y,z,u,v,w,x,base(x,z),z,u,base(u,w),w);
@@ -34,3 +39,4 @@ export function curbWalls(mesh,base,x0,z0,size,paved){
   }
   return mesh;
 }
+

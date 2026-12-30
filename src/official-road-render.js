@@ -1,13 +1,13 @@
-import {PROMENADE} from './orla.js?v=0.0.172';
-import {streetLighting,lampCenter} from './street-lighting.js?v=0.0.172';
-import {walkContacts} from './walk-network.js?v=0.0.172';
-import {pointInConvex} from './road-surface.js?v=0.0.172';
+import {PROMENADE} from './orla.js?v=0.0.173';
+import {streetLighting,lampCenter} from './street-lighting.js?v=0.0.173';
+import {walkContacts} from './walk-network.js?v=0.0.173';
+import {pointInConvex} from './road-surface.js?v=0.0.173';
 import * as THREE from 'https://cdn.jsdelivr.net/npm/three@0.180.0/build/three.module.js';
-import { createChunkStream,chunkAt,chunkKey } from './chunks.js?v=0.0.172';
-import { officialRoadChunk,officialDrivingHeight,officialRoadBase,PAVEMENT_LIFT,TRAFFIC_LIMITS,ROAD_SIGN,roadSignPose } from './official-roads.js?v=0.0.172';
-import { createRoadWorker } from './road-worker-client.js?v=0.0.172';
-import { createTrafficSignals } from './traffic-signals.js?v=0.0.172';
-import { officialTerrainHeight } from './official-map.js?v=0.0.172';
+import { createChunkStream,chunkAt,chunkKey } from './chunks.js?v=0.0.173';
+import { officialRoadChunk,officialDrivingHeight,officialRoadBase,PAVEMENT_LIFT,TRAFFIC_LIMITS,ROAD_SIGN,roadSignPose } from './official-roads.js?v=0.0.173';
+import { createRoadWorker } from './road-worker-client.js?v=0.0.173';
+import { createTrafficSignals } from './traffic-signals.js?v=0.0.173';
+import { officialTerrainHeight } from './official-map.js?v=0.0.173';
 
 // The same material/geometry resources are reused by every active chunk.
 // A shared world-aligned tile keeps the wave continuous at chunk seams.
@@ -242,5 +242,6 @@ export function createOfficialRoadRender(scene,network){
     dispose(){lighting.dispose();stream.clear();worker.dispose();scene.remove(group);stopTexture.dispose();yieldTexture.dispose();humpTexture.dispose();for(const t of speedTextures.values())t.dispose();for(const g of sharedGeometries)g.dispose();for(const m of sharedMaterials)m.dispose();},
   };
 }
+
 
 

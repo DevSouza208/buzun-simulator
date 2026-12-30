@@ -198,3 +198,41 @@ test('hill entrances use flat concrete terraces without changing the street-side
   assert.ok(checked>40,'terraces checked: '+checked);
   assert.ok(steps>5,'height changes checked: '+steps);
 });
+
+
+test('hill intersections have no curb faces inside asphalt and paint stays on the road',()=>{
+  const elevation=(x,z)=>officialCityElevation(x,z,index,net);
+  attachWalks(net,index,(x,z)=>officialCityTerrainHeight(x,z,index,net),elevation);
+  const ids=new Set(net.roads.filter(r=>r.hill).map(r=>r.id));
+  let chunks=0,walls=0,paint=0;
+  for(const [key,segments] of net.segments){
+    if(!segments.some(s=>ids.has(s.road.id)))continue;
+    const [cx,cz]=key.split(',').map(Number);
+    const input=prepareOfficialRoadChunk(cx,cz,net);
+    const mesh=buildOfficialRoadChunk(input);
+    const onRoad=(x,z)=>input.all.some(e=>pointInConvex(e.polygon,x,z));
+    const {positions,indices}=mesh.sidewalk;
+    for(let i=0;i<indices.length;i+=3){
+      const points=indices.slice(i,i+3).map(j=>positions.slice(j*3,j*3+3));
+      const [a,b,c]=points;
+      const area=Math.abs((b[0]-a[0])*(c[2]-a[2])-(b[2]-a[2])*(c[0]-a[0]));
+      if(area>1e-8)continue;
+      const [u,v]=[[a,b],[a,c],[b,c]].sort(([p,q],[r,s])=>Math.hypot(s[0]-r[0],s[2]-r[2])-Math.hypot(q[0]-p[0],q[2]-p[2]))[0];
+      const length=Math.hypot(v[0]-u[0],v[2]-u[2]);
+      if(length<1e-5)continue;
+      const x=(u[0]+v[0])/2,z=(u[2]+v[2])/2,dx=(v[2]-u[2])*.003/length,dz=(u[0]-v[0])*.003/length;
+      assert.ok(!(onRoad(x+dx,z+dz)&&onRoad(x-dx,z-dz)), 'curb within asphalt at '+x+','+z);
+      walls++;
+    }
+    for(const layer of [mesh.white,mesh.yellow]){
+      for(let i=0;i<layer.indices.length;i+=3){
+        const pts=layer.indices.slice(i,i+3).map(j=>layer.positions.slice(j*3,j*3+3));
+        const x=pts.reduce((s,p)=>s+p[0],0)/3,z=pts.reduce((s,p)=>s+p[2],0)/3;
+        assert.ok(onRoad(x,z),'marking outside asphalt at '+x+','+z);
+        paint++;
+      }
+    }
+    chunks++;
+  }
+  assert.ok(chunks>50&&walls>1000&&paint>10);
+});

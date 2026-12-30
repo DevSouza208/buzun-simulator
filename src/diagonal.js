@@ -1,4 +1,4 @@
-import {AXIS,LENGTH} from './boulevard.js?v=0.0.172';
+import {AXIS,LENGTH} from './boulevard.js?v=0.0.173';
 
 // Local coordinates along the avenue. s=0 at the junction, positive toward the sea.
 export const EAST=690, NW=475, SE=Math.hypot(EAST-AXIS,LENGTH);
@@ -51,5 +51,6 @@ export function highrise(m,box,shop){
   for(let j=0;j<3;j++)box(0,h+.65+j*1.3,0,w-4*j,1.3,d-3*j,j===0?trim:wall);
   if(style%2)box(-3,h+7,0,.32,8,.32,trim);
 }
+
 
 

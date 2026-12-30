@@ -1,4 +1,4 @@
-import {buildOfficialRoadChunk} from './official-roads.js?v=0.0.172';
+import {buildOfficialRoadChunk} from './official-roads.js?v=0.0.173';
 
 // Transfer only generated vertex/index buffers; all GPU operations remain
 // on the renderer thread. One request at a time, no geometry cache.
@@ -14,5 +14,6 @@ self.onmessage=({data:{id,input}})=>{
     self.postMessage({id,result},transfer);
   }catch(error){self.postMessage({id,error:String(error?.message??error)});}
 };
+
 
 

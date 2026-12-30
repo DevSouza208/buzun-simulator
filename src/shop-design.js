@@ -1,6 +1,6 @@
 // Small ground-floor storefront kit. All parts share the existing city mesh
 // batch; the sign remains a quad in the shared atlas, never a separate texture.
-import {shops,isTerraceShop} from './boulevard.js?v=0.0.172';
+import {shops,isTerraceShop} from './boulevard.js?v=0.0.173';
 
 export function shopKind(i){
   if(isTerraceShop(i))return 'restaurant';
@@ -126,3 +126,4 @@ export function shopFront(lot){
   }
   return {kind,style,sign,parts};
 }
+

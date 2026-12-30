@@ -1,6 +1,6 @@
 import * as THREE from 'https://cdn.jsdelivr.net/npm/three@0.180.0/build/three.module.js';
-import { terrainHeight } from './world.js?v=0.0.172';
-import { lightAt } from './traffic.js?v=0.0.172';
+import { terrainHeight } from './world.js?v=0.0.173';
+import { lightAt } from './traffic.js?v=0.0.173';
 
 const LAMPS=['red','yellow','green'];
 const COLORS={
@@ -66,5 +66,6 @@ export function createTrafficSignals(scene,layout,{heightAt=terrainHeight,initia
   update(0);
   return {group,update};
 }
+
 
 

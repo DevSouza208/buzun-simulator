@@ -1,5 +1,5 @@
-import {shadeHeader,shadeUniforms} from './shading.js?v=0.0.172';
-import {urban} from './urban-texture.js?v=0.0.172';
+import {shadeHeader,shadeUniforms} from './shading.js?v=0.0.173';
+import {urban} from './urban-texture.js?v=0.0.173';
 import * as T from 'three';
 
 // One tile shared by all chunks. RG = height gradients, B = cavity AO, A = height.
@@ -252,5 +252,6 @@ export function parasolGeometry(){
   g.setAttribute('color',new T.Float32BufferAttribute(colors,3));
   return g;
 }
+
 
 

@@ -1,5 +1,5 @@
 // Geometria do veículo visual: eixos e rodas do modelo original, em metros.
-import { WHEELBASE, TRACK_WIDTH } from './driving.js?v=0.0.172';
+import { WHEELBASE, TRACK_WIDTH } from './driving.js?v=0.0.173';
 
 // Uma amostra por roda: plano médio, aclive longitudinal e inclinação lateral.
 // A renderização usa essas inclinações para alinhar o carro à superfície.
@@ -19,5 +19,6 @@ export function sampleVehicleGround(state, heightAt) {
     crossSlope: (fr+br-fl-bl)/(4*halfTrack),
   };
 }
+
 
 

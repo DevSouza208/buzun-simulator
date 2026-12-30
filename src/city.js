@@ -1,16 +1,16 @@
-import {screenMaterial,screensForChunk} from './light-square.js?v=0.0.172';
-import {signMaterial,shopsForChunk} from './storefronts.js?v=0.0.172';
+import {screenMaterial,screensForChunk} from './light-square.js?v=0.0.173';
+import {signMaterial,shopsForChunk} from './storefronts.js?v=0.0.173';
 import * as THREE from 'https://cdn.jsdelivr.net/npm/three@0.180.0/build/three.module.js';
-import {frondGeometry,parasolGeometry} from './seafront-materials.js?v=0.0.172';
-import {facade} from './orla.js?v=0.0.172';
-import {mall,mallSignBoards} from './mall.js?v=0.0.172';
-import {cornerBar,barSignBoards,barBuilding} from './corner-bar.js?v=0.0.172';
-import {props,keyOf} from './map-edits.js?v=0.0.172';
-import { accessGeometry } from './city-access.js?v=0.0.172';
-import { terrainHeight } from './world.js?v=0.0.172';
-import { landscapeChunk } from './official-landscape.js?v=0.0.172';
-import {lodLevel,keepDetail} from './lod.js?v=0.0.172';
-import { createChunkStream, chunkKey, finiteInstanceTransform } from './chunks.js?v=0.0.172';
+import {frondGeometry,parasolGeometry} from './seafront-materials.js?v=0.0.173';
+import {facade} from './orla.js?v=0.0.173';
+import {mall,mallSignBoards} from './mall.js?v=0.0.173';
+import {cornerBar,barSignBoards,barBuilding} from './corner-bar.js?v=0.0.173';
+import {props,keyOf} from './map-edits.js?v=0.0.173';
+import { accessGeometry } from './city-access.js?v=0.0.173';
+import { terrainHeight } from './world.js?v=0.0.173';
+import { landscapeChunk } from './official-landscape.js?v=0.0.173';
+import {lodLevel,keepDetail} from './lod.js?v=0.0.173';
+import { createChunkStream, chunkKey, finiteInstanceTransform } from './chunks.js?v=0.0.173';
 
 // Modelos GLB são carregados uma vez por tipo; cada chunk usa instâncias
 // que compartilham geometria e materiais. A direção não depende da rede.
@@ -281,5 +281,6 @@ export function createCity(scene,index,{shadows=true,heightAt=terrainHeight,netw
   });
   return {invalidate:stream.invalidate,update:stream.update,pump:stream.pump,get lodCounts(){return stream.lodCounts;},get remaining(){return stream.remaining;},get size(){return stream.size;},get targetSize(){return stream.targetSize;}};
 }
+
 
 

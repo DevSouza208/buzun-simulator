@@ -1,18 +1,18 @@
-import {SUBURB} from './suburb.js?v=0.0.172';
-import {LUZ_ROUNDABOUT,ringParts,plazaRadius} from './plaza-roundabout.js?v=0.0.172';
-import {canalDistance} from './canal-avenues.js?v=0.0.172';
-import {EAST} from './diagonal.js?v=0.0.172';
-import {AXIS,LENGTH,ISLAND,LANE,WALK,ENSEADAS_STATION,breaks,gardens,medianReturns} from './boulevard.js?v=0.0.172';
+import {SUBURB} from './suburb.js?v=0.0.173';
+import {LUZ_ROUNDABOUT,ringParts,plazaRadius} from './plaza-roundabout.js?v=0.0.173';
+import {canalDistance} from './canal-avenues.js?v=0.0.173';
+import {EAST} from './diagonal.js?v=0.0.173';
+import {AXIS,LENGTH,ISLAND,LANE,WALK,ENSEADAS_STATION,breaks,gardens,medianReturns} from './boulevard.js?v=0.0.173';
 // Boulevard and beachfront promenade.
 // Independent of WebGL. The index contains only vector geometry, never
 // millions of world cells; fine triangulation is generated per active chunk.
-import {curbHeight,curbWalls} from './curbs.js?v=0.0.172';
-import {coastalGraph,PROMENADE,END} from './orla.js?v=0.0.172';
-import { CHUNK_SIZE, chunkAt,chunkKey } from './chunks.js?v=0.0.172';
-import { MAP_SIZE, HALF_MAP, SEA_LEVEL, OFFICIAL_SPAWNS, officialElevation, officialTerrainHeight, constrainCoast, coastDistance, isOfficialLand, canDriveOfficial, stopAtOfficialBoundary } from './official-map.js?v=0.0.172';
+import {curbHeight,curbWalls} from './curbs.js?v=0.0.173';
+import {coastalGraph,PROMENADE,END} from './orla.js?v=0.0.173';
+import { CHUNK_SIZE, chunkAt,chunkKey } from './chunks.js?v=0.0.173';
+import { MAP_SIZE, HALF_MAP, SEA_LEVEL, OFFICIAL_SPAWNS, officialElevation, officialTerrainHeight, constrainCoast, coastDistance, isOfficialLand, canDriveOfficial, stopAtOfficialBoundary } from './official-map.js?v=0.0.173';
 
-import { urbanBaseElevation,officialDistrictAt } from './official-urban.js?v=0.0.172';
-import { ribbonPolygons,isCovered,pointInConvex,indexFootprints,surfaceTiles,meshFromTiles,intersectConvex,polygonArea,subtractConvex } from './road-surface.js?v=0.0.172';
+import { urbanBaseElevation,officialDistrictAt } from './official-urban.js?v=0.0.173';
+import { ribbonPolygons,isCovered,pointInConvex,indexFootprints,surfaceTiles,meshFromTiles,intersectConvex,polygonArea,subtractConvex } from './road-surface.js?v=0.0.173';
 
 export const ROAD_TYPES=Object.freeze({
   diagonal:{width:21,lanes:3,laneWidth:3.5,sidewalk:7},
@@ -80,7 +80,7 @@ function cornerFans(node,sidewalk){
     const half=road.width/2,outer=sidewalk?road.sidewalk:0;
     const left=half+(sidewalk&&road.kind==='collector'&&sign>0?PROMENADE:outer);
     const right=half+(sidewalk&&road.kind==='collector'&&sign<0?PROMENADE:outer);
-    return {x,z,left,right,angle:Math.atan2(z,x)};
+    return {x,z,left,right,road,sign,s:p.s,angle:Math.atan2(z,x)};
   });
   // An uninterrupted parent contributes two independent arms at a T or X.
   if(node.residentialJunction){
@@ -88,11 +88,25 @@ function cornerFans(node,sidewalk){
     const half=road.width/2+(sidewalk?road.sidewalk:0);
     for(const sign of [-1,1]){
       const x=p.tx*sign,z=p.tz*sign;
-      directions.push({x,z,left:half,right:half,angle:Math.atan2(z,x)});
+      directions.push({x,z,left:half,right:half,road,sign,s,angle:Math.atan2(z,x)});
     }
   }
   directions.sort((a,b)=>a.angle-b.angle);
   const fans=[];
+  const actualEdges=node.hill||node.roads.some(r=>r.hill);
+  function edgePath(arm,length,offset){
+    const {road,sign,s}=arm,end=clamp(s+sign*length,0,road.length);
+    const exact=station=>{
+      const samples=road.samples;
+      let lo=0,hi=samples.length-1;
+      while(lo+1<hi){const mid=(lo+hi)>>1;if(samples[mid].s<=station)lo=mid;else hi=mid;}
+      const a=samples[lo],b=samples[hi];
+      return lerp(across(a,offset*sign),across(b,offset*sign),clamp((station-a.s)/(b.s-a.s||1),0,1));
+    };
+    const between=road.samples.filter(p=>p.s>Math.min(s,end)&&p.s<Math.max(s,end));
+    if(sign<0)between.reverse();
+    return [exact(s),...between.map(p=>across(p,offset*sign)),exact(end)];
+  }
   for(let i=0;i<directions.length;i++){
     const a=directions[i],b=directions[(i+1)%directions.length];
     const det=a.x*b.z-a.z*b.x;
@@ -109,6 +123,26 @@ function cornerFans(node,sidewalk){
     const dx=v.x-u.x,dz=v.z-u.z;
     const t=(dx*b.z-dz*b.x)/det,q=(dx*a.z-dz*a.x)/det;
     const c={x:u.x+a.x*t,z:u.z+a.z*t};
+    if(actualEdges){
+      // Follow the actual sampled edges instead of extrapolating a tangent
+      // across a bend. The fan and the road ribbons then share their border.
+      const pa=edgePath(a,clamp(t+6,3,12),a.left);
+      const pb=edgePath(b,clamp(q+6,3,12),-b.right);
+      const start=pa.at(-1),end=pb.at(-1);
+      const radius=distance(node,c),control=radius>10?lerp(node,c,10/radius):c;
+      const boundary=[...pa];
+      for(let j=1;j<12;j++){
+        const f=j/12;
+        boundary.push(lerp(lerp(start,control,f),lerp(control,end,f),f));
+      }
+      boundary.push(...pb.reverse());
+      for(let j=1;j<boundary.length;j++){
+        const polygon=[{x:node.x,z:node.z},boundary[j-1],boundary[j]];
+        if(polygonArea(polygon)<0)polygon.reverse();
+        if(polygonArea(polygon)>1e-9)fans.push({roadId:sidewalk?'sidewalk':'node-'+node.id,polygon});
+      }
+      continue;
+    }
     // At the obtuse corner the wider diagonal may intersect the
     // narrower road just behind its endpoint. Close that small cap too.
     for(const endpoint of [t<0?u:null,q<0?v:null].filter(Boolean)){
@@ -997,15 +1031,11 @@ function chunkCells(entries,cx,cz){
   const x=cx*CHUNK_SIZE,z=cz*CHUNK_SIZE;
   return indexFootprints(entries,{x,z,right:x+CHUNK_SIZE-1,bottom:z+CHUNK_SIZE-1});
 }
-function tilesFor(entries,cx,cz,exclusions,lift,heightAt){
-  const index=chunkCells(entries,cx,cz);
-  return meshFromTiles(surfaceTiles(index,exclusions),heightAt,lift);
-}
 function subSegment(a,b,s){
   const t=clamp((s-a.s)/(b.s-a.s||1),0,1);
   return {...lerp(a,b,t),...norm(a.tx+(b.tx-a.tx)*t,a.tz+(b.tz-a.tz)*t),s};
 }
-function dashPieces(seg,left,right,period,on,tag){
+function dashPieces(seg,left,right,period,on,tag,exactEdge=false){
   const {road,a,b}=seg,s0=Math.max(a.s,road.markStart),s1=Math.min(b.s,road.markEnd);
   if(s1<=s0)return [];
   const out=[];
@@ -1019,7 +1049,10 @@ function dashPieces(seg,left,right,period,on,tag){
     let spans=to<=cross-2||from>=cross+2?[[from,to]]:[[from,cross-2],[cross+2,to]];
     for(const [a,b] of road.junctionGaps??[])spans=spans.flatMap(([l,r])=>r<=a||l>=b?[[l,r]]:[[l,Math.min(r,a)],[Math.max(l,b),r]]);
     for(const [l,r] of spans)if(r>l){
-      const e=section(subSegment(a,b,l),subSegment(a,b,r),left,right,tag);
+      // Interpolate the same offset vertices used by the asphalt ribbon.
+      const at=(station,d)=>lerp(across(a,d),across(b,d),(station-a.s)/(b.s-a.s||1));
+      const polygon=exactEdge?[at(l,left),at(r,left),at(r,right),at(l,right)]:null;
+      const e=exactEdge?(polygonArea(polygon)>1e-9?{roadId:tag,polygon}:null):section(subSegment(a,b,l),subSegment(a,b,r),left,right,tag);
       if(e)out.push(e);
     }
   }
@@ -1054,13 +1087,10 @@ export function buildOfficialRoadChunk(input){
   };
   const white=[...paint],yellow=[...humpPaint];
   const surfaceAt=(x,z)=>heightAt(x,z,true);
-  const slipIds=new Set(segs.filter(s=>s.road.oneWay).map(s=>s.road.id));
-  const slips=all.filter(e=>slipIds.has(e.roadId)),through=all.filter(e=>!slipIds.has(e.roadId));
   function edgePaint(seg,left,right){
-    const entries=dashPieces(seg,left,right,1e6,1e6,seg.road.id);
-    const masks=seg.road.oneWay?through:slips;
-    // At a merge, remove only the interrupted edge stripe. The through
-    // lane dividers stay in place, and the two independent ribbons connect.
+    const entries=dashPieces(seg,left,right,1e6,1e6,seg.road.id,true);
+    const masks=all.filter(e=>e.roadId!==seg.road.id);
+    // The edge stripe stops anywhere another road or corner fan covers it.
     return entries.flatMap(e=>{
       let parts=[e.polygon];
       for(const mask of masks){parts=parts.flatMap(p=>subtractConvex(p,mask.polygon));if(!parts.length)break;}
@@ -1100,6 +1130,23 @@ export function buildOfficialRoadChunk(input){
     (x,z)=>heightAt(x,z,'walk')+curbHeight(x,z,input.cuts)+PAVEMENT_LIFT;
   const bottom=input.ground?(x,z)=>heightAt(x,z,'ground'):heightAt;
   const asphaltIndex=chunkCells(all,cx,cz);
+  function paintSurface(entries){
+    // Clip the paint to the asphalt union in each terrain triangle.
+    const tiles=surfaceTiles(chunkCells(entries,cx,cz));
+    for(const tile of tiles){
+      const masks=asphaltIndex.get(tile.x+','+tile.z)?.entries??[];
+      const union=[];
+      for(const p of tile.polygons)for(const mask of masks){
+        const piece=intersectConvex(p,mask.polygon);
+        if(!piece.length)continue;
+        let parts=[piece];
+        for(const prior of union)parts=parts.flatMap(q=>subtractConvex(q,prior));
+        union.push(...parts);
+      }
+      tile.polygons=union;
+    }
+    return meshFromTiles(tiles,surfaceAt,PAVEMENT_LIFT+.014);
+  }
   const origin=[cx*CHUNK_SIZE,cz*CHUNK_SIZE,CHUNK_SIZE];
   const exclusions=chunkCells([...all,...terraces],cx,cz);
   const walkMesh=curbWalls(meshFromTiles(surfaceTiles(walkIndex,exclusions),walkTop,0),bottom,...origin,paved);
@@ -1122,13 +1169,14 @@ export function buildOfficialRoadChunk(input){
   return {
     asphalt:meshFromTiles(surfaceTiles(asphaltIndex),surfaceAt,PAVEMENT_LIFT),
     sidewalk:walkMesh,
-    white:tilesFor(white,cx,cz,null,PAVEMENT_LIFT+.014,surfaceAt),
-    yellow:tilesFor(yellow,cx,cz,null,PAVEMENT_LIFT+.014,surfaceAt),
+    white:paintSurface(white),
+    yellow:paintSurface(yellow),
     signals,lamps,stops,humpSigns,speedSigns,bridges,
   };
 }
 export function officialRoadChunk(cx,cz,network=getOfficialNetwork()){
   return buildOfficialRoadChunk(prepareOfficialRoadChunk(cx,cz,network));
 }
+
 
 

@@ -1,5 +1,5 @@
 import * as T from 'three';
-import {LUZ_ROUNDABOUT} from './plaza-roundabout.js?v=0.0.172';
+import {LUZ_ROUNDABOUT} from './plaza-roundabout.js?v=0.0.173';
 
 // Eight original campaigns on a single static atlas. Only a clock changes at runtime.
 const campaigns=[
@@ -111,3 +111,4 @@ export function screensForChunk(chunk,lots,material,modules){
   const mesh=new T.Mesh(geometry,material);
   mesh.name='luz-led';chunk.add(mesh);
 }
+

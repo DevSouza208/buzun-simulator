@@ -1,5 +1,5 @@
 // Praça da Luz: metric geometry shared by roads, map and traffic.
-import {AXIS,LENGTH} from './boulevard.js?v=0.0.172';
+import {AXIS,LENGTH} from './boulevard.js?v=0.0.173';
 export const LUZ_ROUNDABOUT=Object.freeze({x:AXIS,z:-LENGTH,inner:24,outer:36,lanes:3,laneWidth:4,approach:64,trim:30});
 const TAU=Math.PI*2;
 export const plazaRadius=(x,z)=>Math.hypot(x-LUZ_ROUNDABOUT.x,z-LUZ_ROUNDABOUT.z);
@@ -53,3 +53,4 @@ export function plazaTrajectory(from,to,inAngle,outAngle,index,covered){
   }
   return null;
 }
+

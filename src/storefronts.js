@@ -1,8 +1,8 @@
-import {officialDrivingHeight} from './official-roads.js?v=0.0.172';
+import {officialDrivingHeight} from './official-roads.js?v=0.0.173';
 import * as T from 'three';
-import {shops,SHOP_ATLAS,shopTile,shopUV} from './boulevard.js?v=0.0.172';
+import {shops,SHOP_ATLAS,shopTile,shopUV} from './boulevard.js?v=0.0.173';
 
-import {shopFront,shopKind,shopStyles} from './shop-design.js?v=0.0.172';
+import {shopFront,shopKind,shopStyles} from './shop-design.js?v=0.0.173';
 
 // One atlas for the entire avenue. Each streamed block owns one strip of signs.
 export function signMaterial(){
@@ -77,5 +77,6 @@ export function shopsForChunk(chunk,lots,material,modules,network){
   const signs=new T.Mesh(geo,material);
   signs.name='shop-signs';chunk.add(signs);
 }
+
 
 

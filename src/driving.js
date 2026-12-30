@@ -1,5 +1,5 @@
-import { vehicleHandling } from './vehicle-handling.js?v=0.0.172';
-import { spring } from './comfort.js?v=0.0.172';
+import { vehicleHandling } from './vehicle-handling.js?v=0.0.173';
+import { spring } from './comfort.js?v=0.0.173';
 // Unidades do mundo: metros, segundos e radianos. A velocidade interna
 // é em m/s reais do mapa; o painel exibe a mesma velocidade em km/h.
 // Cabeçalho 0 aponta para -Z; +PI/2 aponta para +X.
@@ -277,5 +277,6 @@ export function stepVehicle(state, input, dt, grade = 0, smooth = false) {
   state.yaw = Math.atan2(Math.sin(state.yaw), Math.cos(state.yaw));
   return state;
 }
+
 
 
